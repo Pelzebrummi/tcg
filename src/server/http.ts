@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { ApiError } from '#shared/api.ts';
 import { log } from './log.ts';
@@ -26,6 +26,10 @@ export const parse = <T extends z.ZodType>(schema: T, input: unknown): z.output<
   throw badRequest(`Ungültige Angaben: ${where}`);
 };
 
+/** The answer found no client any more, for example because the iPhone was locked meanwhile. */
+const hasLeft = (request: FastifyRequest, error: Error & { code?: string }): boolean =>
+  error.code === 'ERR_STREAM_PREMATURE_CLOSE' && request.socket.destroyed;
+
 export const registerErrors = (app: FastifyInstance): void => {
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     const status = error instanceof HttpError ? error.status : (error.statusCode ?? 500);
@@ -37,7 +41,7 @@ export const registerErrors = (app: FastifyInstance): void => {
           : status < 500
             ? { code: 'bad-request', message: 'Die Anfrage war ungültig.' }
             : { code: 'internal', message: 'Auf dem Server ist ein Fehler aufgetreten.' };
-    if (status >= 500) log.error(`${request.method} ${request.url.split('?')[0]}`, error);
+    if (status >= 500 && !hasLeft(request, error)) log.error(`${request.method} ${request.url.split('?')[0]}`, error);
     return reply.status(status).send(body);
   });
 };

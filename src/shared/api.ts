@@ -162,6 +162,9 @@ export interface SetInfo extends SetRef {
   ownedPrints: number;
 }
 
+/** GET /api/catalog/set?key= answers with every card of the set, by number. */
+export type SetAnswer = PrintSummary[];
+
 /** GET /api/catalog/print?key= */
 export type PrintAnswer = PrintDetail;
 
@@ -198,7 +201,7 @@ export interface ScanInfo {
   id: string;
   createdAt: string;
   state: 'waiting' | 'working' | 'done' | 'failed';
-  /** German explanation when failed. */
+  /** German: why it failed, or what a waiting scan waits for, for example the download of the recognition. */
   message: string | null;
   /** sure: one clear match. unsure: ask the person to choose. none: nothing similar found. */
   certainty: 'sure' | 'unsure' | 'none' | null;

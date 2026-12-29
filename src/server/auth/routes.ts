@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { SessionInfo, UserInfo } from '#shared/api.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict, HttpError, notFound, parse } from '../http.ts';
+import { tidy } from '../scan/tidy.ts';
 import { registerGuard, requireAdmin } from './guard.ts';
 import { hashPassword, UNKNOWN_PASSWORD, verifyPassword } from './passwords.ts';
 import { createSessions } from './sessions.ts';
@@ -129,6 +130,8 @@ export const registerAuth = (app: FastifyInstance, ctx: AppContext): void => {
   app.delete('/api/users/:id', adminOnly, async (request, reply) => {
     const user = otherUser(request, 'Das eigene Konto lässt sich nicht löschen.');
     db.prepare('DELETE FROM main.user WHERE id = ?').run(user.id);
+    // The rows of an account go by themselves, its photos do not.
+    tidy(ctx);
     return reply.status(204).send();
   });
 

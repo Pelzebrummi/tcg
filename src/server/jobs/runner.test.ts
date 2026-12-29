@@ -190,6 +190,25 @@ describe('follow-up work', () => {
     expect(state('fingerprints')).toBeUndefined();
   });
 
+  test('new models do both as well, but not after a failed download', async () => {
+    const reload = vi.fn(async () => {});
+    ctx.recogniser.reload = reload;
+    assets.mockRejectedValueOnce(new Error('github.com ist nicht erreichbar.'));
+    jobs = createJobs(ctx);
+    await jobs.run('assets');
+    expect(reload).not.toHaveBeenCalled();
+    expect(state('fingerprints')).toBeUndefined();
+    await jobs.run('assets');
+    expect(reload).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(state('fingerprints')?.state).toBe('done'));
+  });
+
+  test('the backup ends the work of a day, then new pictures get their turn', async () => {
+    jobs = createJobs(ctx);
+    await jobs.run('backup');
+    await vi.waitFor(() => expect(state('fingerprints')?.state).toBe('done'));
+  });
+
   test('new prices write today’s values, and a failure there does not spoil the job', async () => {
     snapshot.mockImplementation(() => {
       throw new Error('broken on purpose');

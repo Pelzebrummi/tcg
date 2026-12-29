@@ -77,11 +77,13 @@ export const createJobs = (
 
   /** What the server process does after a success. */
   const followUp = (id: JobId, { changed }: WorkResult): void => {
-    if (id === 'assets') void run('fingerprints');
-    if (id.startsWith('catalog:') && changed) {
+    // Both bring something that the running recognition does not know yet.
+    if (id === 'assets' || (id.startsWith('catalog:') && changed)) {
       base.recogniser.reload().catch((error) => log.error('Die Kartenerkennung ließ sich nicht neu laden', error));
       void run('fingerprints');
     }
+    // The backup ends the work of a day. One run only reads a limited number of pictures, so every day continues.
+    if (id === 'backup') void run('fingerprints');
     if (id.startsWith('prices:')) {
       try {
         snapshotDay({ ...base, jobs }, dayOf(base.now()));
