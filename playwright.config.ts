@@ -27,6 +27,8 @@ export default defineConfig({
         // On a developer's computer the installed Chrome is enough.
         ...(!process.env.CI && { channel: 'chrome' }),
         viewport: { width: 1440, height: 900 },
+        // A name without HTTPS that is not localhost, like the address of a server in the home network.
+        launchOptions: { args: ['--host-resolver-rules=MAP kartei.test 127.0.0.1'] },
         permissions: ['clipboard-read', 'clipboard-write'],
       },
     },

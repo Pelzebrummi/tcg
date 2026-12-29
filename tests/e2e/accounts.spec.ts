@@ -10,6 +10,18 @@ test('the first start creates the account and leads into the app', async ({ page
   await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
 });
 
+test('a wrong password is refused, the right one leads to the screen that was asked for', async ({ page, person }) => {
+  await page.context().clearCookies();
+  await page.goto('/mehr');
+  await page.getByLabel('Name').fill(person.name);
+  await page.getByLabel('Passwort', { exact: true }).fill('falsch-geraten');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByText(/stimmt nicht|stimmen nicht|falsch/)).toBeVisible();
+  await page.getByLabel('Passwort', { exact: true }).fill(person.password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Mehr' })).toBeVisible();
+});
+
 test('nobody sees the cards of another person', async ({ open, person, browser, server }) => {
   const { rows } = await person.add({ printKey: 'pokemon/german/perfect-order/120', variantKey: 'holo' });
   const page = await open('/sammlung');
