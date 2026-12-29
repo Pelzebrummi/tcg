@@ -1,0 +1,9 @@
+.detail {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.detail > :last-child {
+  min-width: 0;
+}

@@ -105,6 +105,9 @@
   .screen {
     padding-bottom: 48px;
   }
+  .body {
+    padding-top: 8px;
+  }
   .bar {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-inline: var(--gutter);

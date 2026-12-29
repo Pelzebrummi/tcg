@@ -53,6 +53,9 @@ export const createApp = async (ctx: AppContext): Promise<FastifyInstance> => {
     return { ok: true, version: ctx.config.version };
   });
 
+  // The app comes here when a login page in front of the server, for example Cloudflare Access, wants to be seen.
+  app.get('/api/return', { config: { public: true } }, (_request, reply) => reply.redirect('/'));
+
   registerAuth(app, ctx);
   registerSettings(app, ctx);
   registerCollection(app, ctx);

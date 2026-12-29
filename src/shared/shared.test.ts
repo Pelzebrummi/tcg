@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { addDays, berlinTime, dayFromNumber, dayNumber, dayOf, daysBetween, formatDay, isDay } from './days.ts';
 import { centsOf, formatChange, formatMoney, formatPlain, parseMoney } from './money.ts';
+import { cardName, fullCardName, fullSetName, setName } from './names.ts';
 import { fold, numberSort, shortNumber } from './text.ts';
 import { holdBack, marketValue, type RawPrice } from './valuation.ts';
 
@@ -121,5 +122,21 @@ describe('holdBack', () => {
   });
   test('does not invent a value when there is none today', () => {
     expect(holdBack({ value: 5000, day: '2026-12-28' }, { value: null, flags: [] }, '2026-12-29').value).toBe(null);
+  });
+});
+
+describe('names', () => {
+  test('cards are called by their German or English name, sets as printed if that can be read', () => {
+    const japanese = { name: 'リザードンex', nameAlt: 'Glurak ex' };
+    expect([cardName(japanese), fullCardName(japanese)]).toEqual(['Glurak ex', 'Glurak ex (リザードンex)']);
+    const german = { name: 'Glurak ex', nameAlt: null };
+    expect([cardName(german), fullCardName(german)]).toEqual(['Glurak ex', 'Glurak ex']);
+    const french = { name: 'Dracaufeu ex', nameAlt: 'Glurak ex' };
+    expect(fullCardName(french)).toBe('Glurak ex (Dracaufeu ex)');
+    const germanSet = { name: 'Ewige Rivalen', nameAlt: 'Destined Rivals' };
+    expect([setName(germanSet), fullSetName(germanSet)]).toEqual(['Ewige Rivalen', 'Ewige Rivalen']);
+    const koreanSet = { name: '니힐제로', nameAlt: 'Optimale Ordnung' };
+    expect([setName(koreanSet), fullSetName(koreanSet)]).toEqual(['Optimale Ordnung', 'Optimale Ordnung (니힐제로)']);
+    expect(setName({ name: '始まり', nameAlt: null })).toBe('始まり');
   });
 });

@@ -9,7 +9,10 @@ const build = process.env.KARTEI_BUILD;
 export default defineConfig({
   root: 'src/web',
   build: { outDir: '../../dist', emptyOutDir: true, target: 'es2023', chunkSizeWarningLimit: 700 },
-  server: { port: 5173, proxy: { '/api': `http://localhost:${process.env.KARTEI_PORT ?? 4280}` } },
+  server: {
+    port: 5173, // The server compares the address the browser used with its own, so the host stays as it is.
+    proxy: { '/api': { target: `http://localhost:${process.env.KARTEI_PORT ?? 4280}`, changeOrigin: false } },
+  },
   // Must read exactly like the version in src/server/config.ts, because the app compares the two.
   define: { __VERSION__: JSON.stringify(build ? `${version}+${build.slice(0, 7)}` : version) },
   plugins: [

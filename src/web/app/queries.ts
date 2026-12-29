@@ -2,7 +2,7 @@ import { QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import type { PersistedClient, Persister, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 import { del, get, set } from 'idb-keyval';
 import { createContext, useContext, useMemo } from 'react';
-import type { Bootstrap, Collection, SavedReport, Settings, Status } from '#shared/api.ts';
+import type { Bootstrap, Collection, HistoryPoint, SavedReport, ScanInfo, Settings, Status } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import type { GameMeta } from '#shared/game.ts';
 import { api, send } from './api.ts';
@@ -90,6 +90,24 @@ export const collectionQuery = queryOptions({
 export const statusQuery = queryOptions({
   queryKey: ['status'],
   queryFn: ({ signal }) => api.get<Status>('/api/status', { signal }),
+  staleTime: 5_000,
+});
+
+/** Value on every recorded day, of the whole collection or of some entries. */
+export const historyQuery = (entryIds: number[] | null) =>
+  queryOptions({
+    queryKey: ['history', entryIds],
+    queryFn: async ({ signal }) => {
+      const body = { entryIds, from: null };
+      return (await api.post<{ points: HistoryPoint[] }>('/api/history', body, { signal, repeatable: true })).points;
+    },
+    ...(entryIds === null ? offline : {}),
+  });
+
+/** Photos that are not confirmed yet, oldest first. */
+export const scansQuery = queryOptions({
+  queryKey: ['scans'],
+  queryFn: ({ signal }) => api.get<ScanInfo[]>('/api/scans', { signal }),
   staleTime: 5_000,
 });
 

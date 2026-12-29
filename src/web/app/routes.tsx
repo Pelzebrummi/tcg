@@ -40,6 +40,7 @@ export const ROUTES: readonly Route[] = [
   route('/sets/*setKey', '/sammlung', () => import('../features/catalog/SetScreen.tsx')),
   route('/scannen', '/scannen', () => import('../features/scan/ScanScreen.tsx')),
   route('/auswertung', '/auswertung', () => import('../features/reports/ReportsScreen.tsx')),
+  route('/auswertung/ansicht/:view', '/auswertung', () => import('../features/reports/ReportsScreen.tsx')),
   route('/mehr', '/mehr', () => import('../features/settings/MoreScreen.tsx')),
   route('/mehr/einstellungen', '/mehr', () => import('../features/settings/SettingsScreen.tsx')),
   route('/mehr/konto', '/mehr', () => import('../features/settings/AccountScreen.tsx')),

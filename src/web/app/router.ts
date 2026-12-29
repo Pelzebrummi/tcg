@@ -85,6 +85,7 @@ export const createRouter = (
   // A sheet belongs to what happened before a reload, so the app starts with the screen below it.
   let place: Place = { ...read(), sheets: [] };
   win.history.replaceState(store(place), '');
+  if (place.index === 0) tabs.set(place.path, place.key);
   if (win.history.scrollRestoration) win.history.scrollRestoration = 'manual';
 
   const show = (next: Place, motion: Motion, scrollTo: number | null) => {

@@ -15,12 +15,20 @@ export const Amount = ({ cents, missing = 'kein Preis' }: { cents: Cents | null;
     <span className={css.amount}>{formatMoney(cents)}</span>
   );
 
+export interface ChangeProps {
+  cents: Cents | null;
+  /** As a share, 0.034 for 3.4 %. */
+  percent?: number | null;
+  /** Puts the percentage below the amount, for lists. */
+  stacked?: boolean;
+}
+
 /** A gain or loss with arrow and sign, so that it does not depend on the colour. */
-export const Change = ({ cents, percent }: { cents: Cents | null; percent?: number | null }) => {
+export const Change = ({ cents, percent, stacked }: ChangeProps) => {
   if (cents === null) return null;
   const Arrow = cents > 0 ? ArrowUpIcon : cents < 0 ? ArrowDownIcon : null;
   return (
-    <span className={cx(css.change, cents > 0 && css.gain, cents < 0 && css.loss)}>
+    <span className={cx(css.change, stacked && css.stacked, cents > 0 && css.gain, cents < 0 && css.loss)}>
       {Arrow && <Arrow size={13} weight="bold" aria-hidden />}
       {cents === 0 ? 'unverändert' : formatChange(cents)}
       {percent !== undefined && percent !== null && cents !== 0 && (
