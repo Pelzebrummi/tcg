@@ -28,6 +28,14 @@ html {
   }
 }
 
+/*
+ * Every screen counts as scrollable, also a short one. On computers with visible scrollbars nothing jumps to the side
+ * between a short and a long screen, and WebKit would otherwise crash when a scrollbar appears during a transition.
+ */
+html {
+  overflow-y: scroll;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
