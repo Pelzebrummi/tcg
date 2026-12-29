@@ -1,5 +1,55 @@
-import type { Day } from '#shared/days.ts';
+import { type Day, dayNumber } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
+import type { Db } from '../db/open.ts';
+import { getSettings } from '../settings/service.ts';
+import { followMoves, livingEntries, writeTransaction } from './entries.ts';
+import { type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
+
+/** Stores quantity and value of these entries for the day, together with the current card facts. */
+export const writeDay = (db: Db, entries: readonly ValuedEntry[], day: Day): void => {
+  const number = dayNumber(day);
+  const putDay = db.prepare(
+    'INSERT OR REPLACE INTO main.entry_day (entry_id, day, quantity, value) VALUES (?, ?, ?, ?)',
+  );
+  const putFacts = db.prepare('UPDATE main.entry SET facts = ? WHERE id = ?');
+  for (const v of entries) {
+    const facts: StoredFacts = {
+      ...v.card,
+      variant: v.variant,
+      finish: v.finish,
+      edition: v.edition,
+      market: v.market,
+      basis: v.storedBasis?.key === v.basisKey ? v.storedBasis : { key: v.basisKey, since: number },
+    };
+    const text = JSON.stringify(facts);
+    if (text !== v.entry.facts) putFacts.run(text, v.entry.id);
+    putDay.run(v.entry.id, number, v.entry.quantity, v.price.value);
+  }
+};
+
+const snapshotUser = (db: Db, userId: number, day: Day): void => {
+  const { factors } = getSettings(db, userId);
+  writeDay(db, valueEntries(db, livingEntries(db, userId), factors, day), day);
+};
+
+/**
+ * Makes sure that a day has either no rows or the rows of the whole collection. Without this, a change shortly after
+ * midnight would leave a day on which the collection seems to consist of that one card.
+ */
+export const completeDay = (db: Db, userId: number, day: Day): void => {
+  const missing = db
+    .prepare(
+      `SELECT 1 FROM main.entry e WHERE e.user_id = ? AND e.removed_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM main.entry_day d WHERE d.entry_id = e.id AND d.day = ?) LIMIT 1`,
+    )
+    .get(userId, dayNumber(day));
+  if (missing) snapshotUser(db, userId, day);
+};
 
 /** Writes today's value of every entry and refreshes the stored card facts. Runs after every price update. */
-export const snapshotDay = (_ctx: AppContext, _day: Day): void => {};
+export const snapshotDay = (ctx: AppContext, day: Day): void =>
+  writeTransaction(ctx.db, () => {
+    followMoves(ctx.db);
+    const users = ctx.db.prepare('SELECT id FROM main.user').pluck().all() as number[];
+    for (const userId of users) snapshotUser(ctx.db, userId, day);
+  });

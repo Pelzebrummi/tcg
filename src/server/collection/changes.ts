@@ -1,0 +1,166 @@
+import type { ChangeResult } from '#shared/api.ts';
+import { type Day, dayNumber, dayOf } from '#shared/days.ts';
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/open.ts';
+import { conflict, notFound } from '../http.ts';
+import { getSettings } from '../settings/service.ts';
+import {
+  anyEntries,
+  type EntryDraft,
+  type EntryRow,
+  entryWriter,
+  followMoves,
+  insertEntry,
+  livingEntries,
+  twinFinder,
+  writeTransaction,
+} from './entries.ts';
+import { listEntries } from './rows.ts';
+import { completeDay, writeDay } from './snapshot.ts';
+import { type StoredFacts, valueEntries } from './value.ts';
+
+/** The tools with which a change alters entries. Everything done with them is recorded and can be undone. */
+export interface Edit {
+  /** Living entries; fails when one of them is missing. */
+  get(ids: readonly number[]): EntryRow[];
+  /** Another living line for exactly the same cards. */
+  twin(line: EntryDraft, exceptId?: number): EntryRow | undefined;
+  insert(line: EntryDraft): void;
+  update(entry: EntryRow, change: Partial<EntryDraft>): EntryRow;
+  remove(entry: EntryRow): void;
+  /** Puts a row back exactly as it was. */
+  restore(current: EntryRow, earlier: EntryRow): void;
+}
+
+interface ChangeRow {
+  id: number;
+  rows_before: string;
+  rows_after: string;
+  created_at: string;
+  undone_at: string | null;
+}
+
+/**
+ * Time of a change, later than every change before it. updated_at tells the versions of an entry apart, so two
+ * changes within a millisecond or a clock that was set back must not produce the same one twice.
+ */
+const nextStamp = (db: Db, now: Date): string => {
+  const last = db.prepare('SELECT created_at FROM main.change ORDER BY id DESC LIMIT 1').pluck().get();
+  const earliest = typeof last === 'string' ? Date.parse(last) + 1 : 0;
+  return new Date(Math.max(now.getTime(), earliest)).toISOString();
+};
+
+/** Tells the client the current state of all entries a change has touched. */
+const resultOf = (ctx: AppContext, userId: number, changeId: number, ids: readonly number[]): ChangeResult => {
+  const rows = listEntries(ctx, userId, ids);
+  const living = new Set(rows.map((row) => row.id));
+  return { changeId, rows, removed: ids.filter((id) => !living.has(id)) };
+};
+
+const idsOf = (rows: string): number[] => (JSON.parse(rows) as EntryRow[]).map((row) => row.id);
+
+/**
+ * Runs one change of the collection: all of it or nothing, with the rows before and after it in the log and today's
+ * history up to date. A request that was already carried out is only answered again.
+ */
+export const runChange = (
+  ctx: AppContext,
+  userId: number,
+  kind: 'add' | 'edit' | 'bulk' | 'remove' | 'undo',
+  work: (edit: Edit, today: Day) => void,
+  requestId: string | null = null,
+): ChangeResult =>
+  writeTransaction(ctx.db, () => {
+    const { db } = ctx;
+    if (requestId !== null) {
+      const done = db
+        .prepare('SELECT id, rows_after FROM main.change WHERE user_id = ? AND request_id = ?')
+        .get(userId, requestId) as Pick<ChangeRow, 'id' | 'rows_after'> | undefined;
+      if (done) return resultOf(ctx, userId, done.id, idsOf(done.rows_after));
+    }
+    const now = ctx.now();
+    const today = dayOf(now);
+    const stamp = nextStamp(db, now);
+    followMoves(db, userId);
+    completeDay(db, userId, today);
+
+    const touched = new Set<number>();
+    const before: EntryRow[] = [];
+    const write = entryWriter(db);
+    const store = (current: EntryRow, next: EntryRow) => {
+      if (!touched.has(current.id)) before.push(current);
+      touched.add(current.id);
+      write(next);
+      return next;
+    };
+    work(
+      {
+        get: (ids) => {
+          const unique = [...new Set(ids)];
+          const entries = livingEntries(db, userId, unique);
+          if (entries.length < unique.length)
+            throw notFound('Der Eintrag ist nicht mehr in deiner Sammlung. Bitte aktualisieren.');
+          return entries;
+        },
+        twin: twinFinder(db, userId),
+        insert: (line) => {
+          touched.add(insertEntry(db, { ...line, user_id: userId, updated_at: stamp, removed_at: null }).id);
+        },
+        update: (entry, change) => store(entry, { ...entry, ...change, updated_at: stamp }),
+        remove: (entry) => void store(entry, { ...entry, updated_at: stamp, removed_at: stamp }),
+        restore: (current, earlier) => void store(current, { ...current, ...earlier }),
+      },
+      today,
+    );
+
+    const ids = [...touched].sort((a, b) => a - b);
+    db.prepare('DELETE FROM main.entry_day WHERE day = ? AND entry_id IN (SELECT value FROM json_each(?))').run(
+      dayNumber(today),
+      JSON.stringify(ids),
+    );
+    const { factors } = getSettings(db, userId);
+    writeDay(db, valueEntries(db, livingEntries(db, userId, ids), factors, today), today);
+
+    const { lastInsertRowid } = db
+      .prepare(
+        `INSERT INTO main.change (user_id, kind, request_id, rows_before, rows_after, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(userId, kind, requestId, JSON.stringify(before), JSON.stringify(anyEntries(db, userId, ids)), stamp);
+    return resultOf(ctx, userId, Number(lastInsertRowid), ids);
+  });
+
+/** Entry facts that make the values recorded so far count as not comparable. */
+const withoutBasis = (facts: string): string =>
+  JSON.stringify({ ...(JSON.parse(facts) as StoredFacts), basis: null } satisfies StoredFacts);
+
+/** Puts all entries of a change back into the state before it. Is itself a change that can be undone. */
+export const undoChange = (ctx: AppContext, userId: number, changeId: number): ChangeResult =>
+  runChange(ctx, userId, 'undo', (edit, today) => {
+    const change = ctx.db.prepare('SELECT * FROM main.change WHERE id = ? AND user_id = ?').get(changeId, userId) as
+      | ChangeRow
+      | undefined;
+    if (!change) throw notFound('Diese Änderung gibt es nicht.');
+    if (change.undone_at !== null) throw conflict('Diese Änderung wurde bereits rückgängig gemacht.');
+
+    const after = JSON.parse(change.rows_after) as EntryRow[];
+    const earlier = new Map((JSON.parse(change.rows_before) as EntryRow[]).map((row) => [row.id, row]));
+    const current = new Map(
+      anyEntries(
+        ctx.db,
+        userId,
+        after.map((row) => row.id),
+      ).map((row) => [row.id, row]),
+    );
+    if (after.some((row) => current.get(row.id)?.updated_at !== row.updated_at))
+      throw conflict('Der Eintrag wurde inzwischen geändert. Deshalb lässt sich das nicht mehr rückgängig machen.');
+
+    // The days since an older change were valued with the state that is now taken back.
+    const sameDay = dayOf(new Date(change.created_at)) === today;
+    for (const row of current.values()) {
+      const old = earlier.get(row.id);
+      if (old) edit.restore(row, sameDay ? old : { ...old, facts: withoutBasis(old.facts) });
+      else edit.remove(row);
+    }
+    ctx.db.prepare('UPDATE main.change SET undone_at = ? WHERE id = ?').run(ctx.now().toISOString(), changeId);
+  });

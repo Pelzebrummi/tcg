@@ -1,0 +1,141 @@
+import type { BulkPatch, ChangeResult, EntryPatch, NewEntry } from '#shared/api.ts';
+import type { CollectionRow } from '#shared/card.ts';
+import type { Day } from '#shared/days.ts';
+import type { AppContext } from '../context.ts';
+import { badRequest, conflict } from '../http.ts';
+import { getSettings } from '../settings/service.ts';
+import { type Edit, runChange } from './changes.ts';
+import { type EntryDraft, type EntryRow, livingEntries } from './entries.ts';
+import {
+  bulkPatchInput,
+  type EntryChange,
+  entryPatchInput,
+  idsInput,
+  MAX_QUANTITY,
+  newEntryInput,
+  read,
+} from './input.ts';
+import { rowsOf } from './rows.ts';
+import { catalogTarget, changedTarget, manualTarget } from './target.ts';
+
+/** The whole collection of a user. One transaction, so an import finishing meanwhile cannot mix two catalogues. */
+export const listCollection = (ctx: AppContext, userId: number): CollectionRow[] =>
+  ctx.db.transaction(() => rowsOf(ctx, userId, livingEntries(ctx.db, userId)))();
+
+/** Adds the pieces of `line` to `twin`, a line for exactly the same cards. */
+const pour = (edit: Edit, line: EntryDraft, twin: EntryRow): void => {
+  const quantity = twin.quantity + line.quantity;
+  if (quantity > MAX_QUANTITY) throw badRequest(`Mehr als ${MAX_QUANTITY} Stück pro Eintrag sind nicht möglich.`);
+  const days = [twin.own_price_day, line.own_price_day].filter((day) => day !== null).sort();
+  edit.update(twin, { quantity, photo: twin.photo ?? line.photo, own_price_day: days.at(-1) ?? null });
+};
+
+const place = (edit: Edit, line: EntryDraft): void => {
+  const twin = edit.twin(line);
+  if (twin) pour(edit, line, twin);
+  else edit.insert(line);
+};
+
+/** An edited entry that now equals another line joins it. */
+const mergeEqual = (edit: Edit, entry: EntryRow): void => {
+  const twin = edit.twin(entry, entry.id);
+  if (!twin) return;
+  pour(edit, entry, twin);
+  edit.remove(entry);
+};
+
+/**
+ * Adds cards to the collection. `photo` is the name of a file in the photo folder. If the line already has a photo,
+ * the new one is not used: compare `rows[0].photo`.
+ */
+export const addEntry = (
+  ctx: AppContext,
+  userId: number,
+  input: NewEntry,
+  photo: string | null = null,
+): ChangeResult => {
+  const entry = read(newEntryInput, input);
+  return runChange(
+    ctx,
+    userId,
+    'add',
+    (edit, today) => {
+      const settings = getSettings(ctx.db, userId);
+      const target = entry.manual
+        ? manualTarget(ctx, entry.manual, entry, settings)
+        : catalogTarget(ctx, userId, { ...entry, printKey: entry.printKey! }, settings);
+      const ownPrice = entry.ownPrice ?? null;
+      place(edit, {
+        ...target,
+        condition: entry.condition ?? settings.defaultCondition,
+        grader: entry.grader ?? null,
+        grade: entry.grade ?? null,
+        quantity: entry.quantity ?? 1,
+        location: entry.location ?? null,
+        note: entry.note ?? null,
+        paid: entry.paid ?? null,
+        paid_on: entry.paidOn ?? null,
+        own_price: ownPrice,
+        own_price_day: ownPrice === null ? null : today,
+        photo,
+        added_at: ctx.now().toISOString(),
+      });
+    },
+    entry.requestId,
+  );
+};
+
+const patched = (entry: EntryRow, change: EntryChange, today: Day): Partial<EntryDraft> => {
+  const ownPrice = change.ownPrice === undefined ? entry.own_price : change.ownPrice;
+  return {
+    condition: change.condition ?? entry.condition,
+    grader: change.grader === undefined ? entry.grader : change.grader,
+    grade: change.grade === undefined ? entry.grade : change.grade,
+    quantity: change.quantity ?? entry.quantity,
+    location: change.location === undefined ? entry.location : change.location,
+    note: change.note === undefined ? entry.note : change.note,
+    paid: change.paid === undefined ? entry.paid : change.paid,
+    paid_on: change.paidOn === undefined ? entry.paid_on : change.paidOn,
+    own_price: ownPrice,
+    own_price_day: ownPrice === entry.own_price ? entry.own_price_day : ownPrice === null ? null : today,
+  };
+};
+
+export const patchEntry = (ctx: AppContext, userId: number, id: number, input: EntryPatch): ChangeResult => {
+  const { seen, count, ...change } = read(entryPatchInput, input);
+  return runChange(ctx, userId, 'edit', (edit, today) => {
+    const entry = edit.get([id])[0]!;
+    if (entry.updated_at !== seen)
+      throw conflict('Der Eintrag wurde inzwischen geändert. Bitte sieh ihn dir noch einmal an.');
+    if (count !== undefined && count > entry.quantity)
+      throw badRequest(`Von dieser Karte sind nur ${entry.quantity} Stück eingetragen.`);
+    const next = {
+      ...changedTarget(ctx, userId, entry, change, getSettings(ctx.db, userId)),
+      ...patched(entry, change, today),
+    };
+    if (count === undefined || count === entry.quantity) {
+      mergeEqual(edit, edit.update(entry, next));
+    } else {
+      edit.update(entry, { quantity: entry.quantity - count });
+      place(edit, { ...entry, ...next, quantity: count });
+    }
+  });
+};
+
+/** The same change for many entries. */
+export const patchEntries = (ctx: AppContext, userId: number, input: BulkPatch): ChangeResult => {
+  const { ids, patch } = read(bulkPatchInput, input);
+  return runChange(ctx, userId, 'bulk', (edit, today) => {
+    // All are changed before any are merged. Otherwise a merged sum could be overwritten by the next one's change.
+    const changed = edit.get(ids).map((entry) => edit.update(entry, patched(entry, patch, today)).id);
+    // From the newest to the oldest, so that the oldest line remains.
+    for (const id of changed.reverse()) mergeEqual(edit, edit.get([id])[0]!);
+  });
+};
+
+export const removeEntries = (ctx: AppContext, userId: number, input: { ids: number[] }): ChangeResult => {
+  const { ids } = read(idsInput, input);
+  return runChange(ctx, userId, 'remove', (edit) => {
+    for (const entry of edit.get(ids)) edit.remove(entry);
+  });
+};

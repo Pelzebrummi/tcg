@@ -1,0 +1,258 @@
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { EntryPatch, NewEntry, Settings } from '#shared/api.ts';
+import type { CollectionRow } from '#shared/card.ts';
+import { addDays, type Day, dayNumber } from '#shared/days.ts';
+import { openCatalogDb } from '../db/open.ts';
+import { GUEST, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
+import { valueHistory } from './history.ts';
+import { addEntry, listCollection, patchEntry, removeEntries } from './service.ts';
+import { snapshotDay } from './snapshot.ts';
+
+const DE = 'pokemon/german/perfect-order';
+const SPINARAK = `${DE}/001`;
+const DECIDUEYE = `${DE}/012`;
+const ZYGARDE = `${DE}/120`;
+const ENERGY = `${DE}/086`;
+
+let ctx: TestContext;
+let today: Day;
+beforeEach(async () => {
+  today = TODAY;
+  ctx = await testContext({ now: () => new Date(`${today}T12:00:00Z`) });
+});
+afterEach(() => ctx.close());
+
+let requests = 0;
+const add = (input: Partial<NewEntry> = {}, user = OWNER.id): CollectionRow =>
+  addEntry(ctx, user, { printKey: DECIDUEYE, requestId: `v${++requests}`, ...input }).rows[0]!;
+const row = (id: number) => listCollection(ctx, OWNER.id).find((r) => r.id === id)!;
+const patch = (id: number, change: Omit<EntryPatch, 'seen'>) =>
+  patchEntry(ctx, OWNER.id, id, { ...change, seen: row(id).updatedAt });
+const factors = (on: boolean, percent: Partial<Settings['factors']['percent']> = {}) =>
+  ctx.db
+    .prepare('UPDATE main.user SET settings = ? WHERE id = ?')
+    .run(JSON.stringify({ factors: { on, percent } }), OWNER.id);
+const days = (id: number) =>
+  ctx.db.prepare('SELECT day, quantity, value FROM main.entry_day WHERE entry_id = ? ORDER BY day').raw().all(id);
+/** The night's work of a day: new prices, then the snapshot. */
+const night = (day: Day, prices: Record<number, number> = {}) => {
+  today = day;
+  for (const [product, value] of Object.entries(prices))
+    setPrice(ctx.paths, 'cardmarket', Number(product), '', value, day);
+  snapshotDay(ctx, day);
+};
+const published = (product: number, day: Day, value: number, sub = '') => {
+  const cat = openCatalogDb(ctx.paths.catalogDb);
+  cat.prepare("INSERT INTO price_day VALUES ('cardmarket', ?, ?, ?, ?)").run(product, sub, dayNumber(day), value);
+  cat.close();
+};
+const forget = (sql: string) => {
+  const cat = openCatalogDb(ctx.paths.catalogDb);
+  cat.exec(sql);
+  cat.close();
+};
+
+describe('price', () => {
+  test('the own price wins over the market and never gets a deduction', () => {
+    factors(true, { PO: 20 });
+    expect(add({ ownPrice: 999, condition: 'PO' }).price).toEqual({ value: 999, origin: 'own', day: TODAY, flags: [] });
+  });
+
+  test('the deduction applies only when switched on, not to graded cards, and never down to nothing', () => {
+    const played = add({ condition: 'PL' });
+    const graded = add({ condition: 'PL', grader: 'PSA', grade: '9' });
+    const cheap = add({ printKey: SPINARAK, condition: 'PO' });
+    const values = () => [played, graded, cheap].map(({ id }) => row(id).price.value);
+    expect(values()).toEqual([450, 450, 5]);
+    factors(true, { PL: 35, PO: 1 });
+    expect(values()).toEqual([158, 450, 1]);
+    expect(row(played.id).price).toMatchObject({ origin: 'cardmarket', day: TODAY, flags: [] });
+  });
+
+  test('is missing, not zero, when nothing is known', () => {
+    expect(add({ printKey: ENERGY }).price).toEqual({ value: null, origin: null, day: null, flags: [] });
+    setPrice(ctx.paths, 'cardmarket', 1012, '', null, TODAY, 'offer');
+    expect(add().price).toEqual({ value: null, origin: null, day: null, flags: ['offer'] });
+  });
+
+  test('keeps the last known value when the catalogue has none any more', () => {
+    const { id } = add({ condition: 'EX' });
+    night('2026-12-30', { 1012: 600 });
+    forget('DELETE FROM price');
+    night('2026-12-31');
+    expect(row(id).price).toEqual({ value: 600, origin: 'cardmarket', day: '2026-12-30', flags: ['old'] });
+    // The deduction still follows the settings.
+    factors(true, { EX: 50 });
+    expect(row(id).price).toMatchObject({ value: 300, flags: ['old'] });
+  });
+
+  test('never takes an own price or the price of another card for the last known value', () => {
+    const own = add({ printKey: ENERGY, ownPrice: 5000 });
+    const wrong = add({ printKey: ZYGARDE });
+    night('2026-12-30');
+    expect(patch(own.id, { ownPrice: null }).rows[0]!.price.value).toBeNull();
+    // Joins the energy card.
+    expect(patch(wrong.id, { printKey: ENERGY, note: 'war falsch' }).rows[0]!.price.value).toBeNull();
+  });
+});
+
+test('shows a print from its stored copy when the catalogue is gone', () => {
+  const { id } = add({ printKey: SPINARAK, variantKey: 'reverse-holo' });
+  const before = row(id);
+  forget('DELETE FROM card_set; DELETE FROM print; DELETE FROM variant');
+  expect(row(id)).toEqual({ ...before, price: { ...before.price, flags: ['old'] } });
+  night('2026-12-30');
+  expect(row(id)).toEqual({ ...before, price: { ...before.price, flags: ['old'] }, change7: null });
+});
+
+describe('snapshot', () => {
+  test('writes one row per living entry of every user, however often it runs', () => {
+    const mine = add({ quantity: 2 });
+    const theirs = add({ quantity: 3, ownPrice: 7 }, GUEST.id);
+    const energy = add({ printKey: ENERGY });
+    const gone = add({ printKey: ZYGARDE });
+    removeEntries(ctx, OWNER.id, { ids: [gone.id] });
+    night('2026-12-30', { 1012: 500 });
+    const all = ctx.db.prepare('SELECT * FROM main.entry_day').all();
+    night('2026-12-30');
+    expect(ctx.db.prepare('SELECT * FROM main.entry_day').all()).toEqual(all);
+    const [yesterday, now] = [dayNumber(TODAY), dayNumber('2026-12-30')];
+    expect(days(mine.id)).toEqual([
+      [yesterday, 2, 450],
+      [now, 2, 500],
+    ]);
+    expect(days(theirs.id)).toEqual([
+      [yesterday, 3, 7],
+      [now, 3, 7],
+    ]);
+    expect(days(energy.id).at(-1)).toEqual([now, 1, null]);
+    expect(days(gone.id)).toEqual([]);
+  });
+
+  test('refreshes the stored facts and renamed keys, but not updatedAt', () => {
+    const { id, updatedAt } = add();
+    forget("UPDATE print SET name = 'Neuer Name', key = 'pokemon/new' WHERE key = 'pokemon/german/perfect-order/012'");
+    forget("INSERT INTO moved VALUES ('pokemon/german/perfect-order/012', 'pokemon/new', 'pokemon')");
+    night('2026-12-30');
+    forget('DELETE FROM print');
+    expect(row(id)).toMatchObject({ name: 'Neuer Name', printKey: 'pokemon/new', updatedAt });
+  });
+
+  test('every change is in today’s row at once', () => {
+    const { id } = add({ quantity: 2 });
+    patch(id, { quantity: 5 });
+    expect(days(id)).toEqual([[dayNumber(TODAY), 5, 450]]);
+    patch(id, { ownPrice: 1 });
+    expect(days(id)).toEqual([[dayNumber(TODAY), 5, 1]]);
+    removeEntries(ctx, OWNER.id, { ids: [id] });
+    expect(days(id)).toEqual([]);
+  });
+});
+
+describe('change of the value', () => {
+  test('compares with 7 and 30 days ago', () => {
+    const { id } = add();
+    night(addDays(TODAY, 23), { 1012: 500 });
+    night(addDays(TODAY, 30), { 1012: 800 });
+    expect(row(id)).toMatchObject({ change7: 300, change30: 350 });
+  });
+
+  test('accepts a gap of three days, not more', () => {
+    const { id } = add();
+    night(addDays(TODAY, 10), { 1012: 500 });
+    expect(row(id).change7).toBe(50);
+    today = addDays(TODAY, 11);
+    expect(row(id).change7).toBeNull();
+  });
+
+  test('uses the published history for a new entry, also of the second column', () => {
+    published(1001, addDays(TODAY, -40), 90, 'alt');
+    published(1001, addDays(TODAY, -8), 70, 'alt');
+    published(1001, addDays(TODAY, -2), 30, 'alt');
+    expect(add({ printKey: SPINARAK, variantKey: 'reverse-holo' })).toMatchObject({ change7: -50, change30: -70 });
+    expect(add({ printKey: SPINARAK })).toMatchObject({ change7: null, change30: null });
+  });
+
+  test('is unknown for own prices and without a price', () => {
+    published(1012, addDays(TODAY, -40), 100);
+    expect(add({ ownPrice: 100 })).toMatchObject({ change7: null, change30: null });
+    expect(add({ printKey: ENERGY })).toMatchObject({ change7: null, change30: null });
+  });
+
+  test('a switched deduction does not look like a loss', () => {
+    published(1012, TODAY, 400);
+    const { id } = add({ condition: 'EX' });
+    night(addDays(TODAY, 7), { 1012: 500 });
+    expect(row(id).change7).toBe(50);
+    factors(true, { EX: 50 });
+    expect(row(id).change7).toBe(250 - 200);
+    // Now recorded with the deduction; the older rows are still without it.
+    night(addDays(TODAY, 7));
+    expect(row(id).change7).toBe(250 - 200);
+    night(addDays(TODAY, 14), { 1012: 600 });
+    expect(row(id).change7).toBe(300 - 250);
+  });
+
+  test('a corrected card does not look like a loss', () => {
+    const { id } = add({ printKey: ZYGARDE });
+    night(addDays(TODAY, 7));
+    expect(patch(id, { printKey: DECIDUEYE }).rows).toMatchObject([{ price: { value: 450 }, change7: null }]);
+    night(addDays(TODAY, 14), { 1012: 460 });
+    expect(row(id).change7).toBe(10);
+  });
+});
+
+describe('history', () => {
+  const history = (entryIds: number[] | null = null, from: Day | null = null, user = OWNER.id) =>
+    valueHistory(ctx, user, { entryIds, from });
+
+  test('adds up quantity and value per day and counts cards without a price', () => {
+    add({ quantity: 2 });
+    add({ printKey: ENERGY, quantity: 3 });
+    night('2026-12-30', { 1012: 500 });
+    expect(history()).toEqual([
+      { day: TODAY, value: 900, quantity: 5, withoutPrice: 3 },
+      { day: '2026-12-30', value: 1000, quantity: 5, withoutPrice: 3 },
+    ]);
+    expect(history(null, '2026-12-30')).toHaveLength(1);
+    expect(history(null, '2027-01-01')).toEqual([]);
+  });
+
+  test('is empty without a collection', () => {
+    expect(history()).toEqual([]);
+  });
+
+  test('keeps the days of removed entries and ends with the current state', () => {
+    const a = add();
+    const b = add({ printKey: ZYGARDE });
+    night('2026-12-30');
+    removeEntries(ctx, OWNER.id, { ids: [b.id] });
+    const total = [
+      { day: TODAY, value: 25450, quantity: 2, withoutPrice: 0 },
+      { day: '2026-12-30', value: 450, quantity: 1, withoutPrice: 0 },
+    ];
+    expect(history()).toEqual(total);
+    removeEntries(ctx, OWNER.id, { ids: [a.id] });
+    expect(history()).toEqual([total[0], { day: '2026-12-30', value: 0, quantity: 0, withoutPrice: 0 }]);
+  });
+
+  test('a change just after midnight does not hide the rest of the collection', () => {
+    add({ printKey: ZYGARDE });
+    today = '2026-12-30';
+    expect(history().at(-1)).toMatchObject({ day: today, value: 25000 });
+    add();
+    today = '2026-12-31';
+    expect(history().map((p) => p.value)).toEqual([25000, 25450, 25450]);
+  });
+
+  test('covers only the given entries, and never those of others', () => {
+    const a = add();
+    add({ printKey: ZYGARDE });
+    const theirs = add({ printKey: ZYGARDE }, GUEST.id);
+    night('2026-12-30');
+    expect(history([a.id, theirs.id]).map((p) => p.value)).toEqual([450, 450]);
+    expect(history([theirs.id])).toEqual([]);
+    expect(history([])).toEqual([]);
+    expect(history(null, null, GUEST.id).map((p) => p.quantity)).toEqual([1, 1]);
+  });
+});
