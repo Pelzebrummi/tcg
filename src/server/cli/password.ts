@@ -27,7 +27,7 @@ const main = async (name: string) => {
     replacePassword(db, user.id, await hashPassword(password));
     process.stdout.write(
       `Neues Passwort für ${user.name}: ${password}\n` +
-        'Alle Geräte dieses Kontos sind abgemeldet. Ändere das Passwort nach dem Anmelden in den Einstellungen.\n' +
+        'Alle Geräte dieses Kontos sind abgemeldet. Ändere das Passwort nach dem Anmelden unter Mehr, Konto.\n' +
         'Meldet die App noch zu viele Fehlversuche, warte bis zu 15 Minuten oder starte den Container neu.\n',
     );
   } finally {
