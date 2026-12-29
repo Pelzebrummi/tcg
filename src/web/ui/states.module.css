@@ -1,0 +1,34 @@
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 420px;
+  margin: 8dvh auto;
+  padding-inline: 12px;
+  text-align: center;
+}
+.state svg {
+  margin-bottom: 4px;
+  color: var(--ink-2);
+}
+.state h2 {
+  font-size: var(--size-title);
+}
+.state p {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.state button {
+  margin-top: 10px;
+}
+.waiting {
+  margin: 18dvh auto;
+  color: var(--ink-2);
+  text-align: center;
+  animation: appear 200ms 500ms both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

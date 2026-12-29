@@ -1,0 +1,420 @@
+import { CaretUpDownIcon } from '@phosphor-icons/react/CaretUpDown';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass';
+import { MinusIcon } from '@phosphor-icons/react/Minus';
+import { PlusIcon } from '@phosphor-icons/react/Plus';
+import { XIcon } from '@phosphor-icons/react/X';
+import {
+  createContext,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import type { Day } from '#shared/days.ts';
+import { type Cents, formatPlain, parseMoney } from '#shared/money.ts';
+import { cx } from './cx.ts';
+import css from './fields.module.css';
+
+/*
+ * Forms look like filled-in index cards: every field is a ruled line with its name on the left and the entry on the
+ * right. Put <Field> into <Fields>, and one of the controls below into <Field>.
+ */
+
+interface FieldInfo {
+  id: string;
+  describedBy: string | undefined;
+  invalid: boolean;
+}
+const FieldContext = createContext<FieldInfo | null>(null);
+
+/** Attributes that connect a control with its label, note and error. */
+const useField = () => {
+  const field = useContext(FieldContext);
+  return {
+    id: field?.id,
+    'aria-describedby': field?.describedBy,
+    'aria-invalid': field?.invalid || undefined,
+  };
+};
+
+/** The card around the lines of a form. `bare` leaves the card out when the lines already stand on one. */
+export const Fields = ({ bare, children }: { bare?: boolean; children: ReactNode }) => (
+  <div className={bare ? undefined : css.fields}>{children}</div>
+);
+
+export interface FieldProps {
+  label: string;
+  /** Explains the field below it. */
+  note?: ReactNode;
+  /** Says what is wrong and how to fix it. */
+  error?: string | null;
+  /** Puts the control below the label, for long text and wide controls. */
+  stacked?: boolean;
+  children: ReactNode;
+}
+
+export const Field = ({ label, note, error, stacked, children }: FieldProps) => {
+  const id = useId();
+  const hint = `${id}-hint`;
+  const describedBy = note || error ? hint : undefined;
+  return (
+    <FieldContext value={{ id, describedBy, invalid: Boolean(error) }}>
+      <div className={cx(css.field, stacked && css.stacked)}>
+        <label className={css.label} htmlFor={id}>
+          {label}
+        </label>
+        <div className={css.control}>{children}</div>
+        {describedBy && (
+          <p id={hint} className={cx(css.hint, error && css.error)}>
+            {error || note}
+          </p>
+        )}
+      </div>
+    </FieldContext>
+  );
+};
+
+type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'onChange' | 'value' | 'type'>;
+
+export interface TextFieldProps extends TextInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  type?: 'text' | 'password' | 'url';
+  ref?: Ref<HTMLInputElement>;
+}
+
+export const TextField = ({ value, onChange, type = 'text', ...rest }: TextFieldProps) => (
+  <input
+    autoComplete="off"
+    autoCorrect="off"
+    spellCheck={false}
+    enterKeyHint="done"
+    {...useField()}
+    {...rest}
+    type={type}
+    className={css.input}
+    value={value}
+    onChange={(event) => onChange(event.target.value)}
+  />
+);
+
+export interface TextAreaProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+}
+
+export const TextArea = ({ value, onChange, ...rest }: TextAreaProps) => (
+  <textarea
+    {...useField()}
+    {...rest}
+    className={cx(css.input, css.area)}
+    rows={2}
+    value={value}
+    onChange={(event) => onChange(event.target.value)}
+  />
+);
+
+export interface MoneyFieldProps {
+  value: Cents | null;
+  /** Called with every valid entry and with null when the field is emptied. */
+  onChange: (value: Cents | null) => void;
+  placeholder?: string;
+  /** Called with false while the text is no amount, so that the form cannot be saved. */
+  onValid?: (isValid: boolean) => void;
+}
+
+/** Reads amounts the way people type them: 12,50 or 12.50 or 1.234,50. */
+export const MoneyField = ({ value, onChange, placeholder = '–', onValid }: MoneyFieldProps) => {
+  const [text, setText] = useState(value === null ? '' : formatPlain(value));
+  const [shown, setShown] = useState(value);
+  const [isWrong, setWrong] = useState(false);
+  if (value !== shown) {
+    // The value was changed from outside, for example by a button that empties the form.
+    setShown(value);
+    setText(value === null ? '' : formatPlain(value));
+    setWrong(false);
+  }
+  const field = useField();
+  const problem = useId();
+
+  const change = (next: string) => {
+    setText(next);
+    const amount = next.trim() === '' ? null : parseMoney(next);
+    const isValid = amount !== null || next.trim() === '';
+    onValid?.(isValid);
+    if (!isValid) return;
+    setWrong(false);
+    setShown(amount);
+    onChange(amount);
+  };
+  const leave = () => {
+    const amount = parseMoney(text);
+    if (text.trim() !== '' && amount === null) setWrong(true);
+    else if (amount !== null) setText(formatPlain(amount));
+  };
+  return (
+    <span className={css.money}>
+      <input
+        {...field}
+        aria-invalid={isWrong || field['aria-invalid']}
+        aria-describedby={isWrong ? problem : field['aria-describedby']}
+        className={css.input}
+        type="text"
+        inputMode="decimal"
+        enterKeyHint="done"
+        autoComplete="off"
+        placeholder={placeholder}
+        value={text}
+        onChange={(event) => change(event.target.value)}
+        onFocus={(event) => event.target.select()}
+        onBlur={leave}
+      />
+      <span className={css.unit} aria-hidden>
+        €
+      </span>
+      {isWrong && (
+        <span id={problem} className={css.problem} role="alert">
+          Bitte einen Betrag wie 12,50 eingeben.
+        </span>
+      )}
+    </span>
+  );
+};
+
+export interface DateFieldProps {
+  value: Day | null;
+  onChange: (value: Day | null) => void;
+  max?: Day;
+}
+
+/** Opens the calendar of the system. Safari shows nothing at all in an empty date field, so the text is added. */
+export const DateField = ({ value, onChange, max }: DateFieldProps) => (
+  <span className={cx(css.date, !value && css.empty)}>
+    <input
+      {...useField()}
+      type="date"
+      className={css.input}
+      max={max}
+      value={value ?? ''}
+      onChange={(event) => onChange(event.target.value || null)}
+    />
+    {!value && <span aria-hidden>Datum wählen</span>}
+  </span>
+);
+
+export interface SelectOption<T extends string> {
+  value: T;
+  label: string;
+}
+export interface SelectProps<T extends string> {
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly SelectOption<T>[];
+  /** For a select without a <Field> around it. */
+  label?: string;
+  disabled?: boolean;
+}
+
+/** Looks like the rest of the form and opens the selection menu of the system. */
+export const Select = <T extends string>({ value, onChange, options, label, disabled }: SelectProps<T>) => (
+  <span className={cx(css.select, disabled && css.disabled)}>
+    <span className={css.chosen} aria-hidden>
+      {options.find((option) => option.value === value)?.label ?? '–'}
+    </span>
+    <CaretUpDownIcon size={15} weight="bold" aria-hidden />
+    <select
+      {...useField()}
+      aria-label={label}
+      disabled={disabled}
+      value={value}
+      onChange={(event) => onChange(event.target.value as T)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  </span>
+);
+
+export interface SegmentedProps<T extends string> {
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly SelectOption<T>[];
+  /** What is chosen here, for screen readers. */
+  label: string;
+}
+
+/** Two to four short alternatives, all visible. */
+export const Segmented = <T extends string>({ value, onChange, options, label }: SegmentedProps<T>) => {
+  const name = useId();
+  return (
+    <fieldset className={css.segmented}>
+      <legend className="visually-hidden">{label}</legend>
+      {options.map((option) => (
+        <label key={option.value} className={css.segment}>
+          <input
+            type="radio"
+            name={name}
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+            className="visually-hidden"
+          />
+          <span>{option.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+};
+
+export interface SwitchProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}
+
+/** On iOS this is the switch of the system, which also ticks under the finger. */
+export const Switch = ({ checked, onChange, label, disabled }: SwitchProps) => (
+  <input
+    {...useField()}
+    // Unknown to React's types: turns the checkbox into the system switch in Safari.
+    {...{ switch: '' }}
+    type="checkbox"
+    role="switch"
+    aria-checked={checked}
+    className={css.switch}
+    aria-label={label}
+    checked={checked}
+    disabled={disabled}
+    onChange={(event) => onChange(event.target.checked)}
+  />
+);
+
+export interface StepperProps {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  /** What is counted, for screen readers. */
+  label?: string;
+}
+
+/** Minus and plus with the number in between. Holding a button repeats, tapping the number lets one type it. */
+export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückzahl' }: StepperProps) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  const field = useField();
+  const latest = useRef({ value, onChange });
+  const repeat = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    latest.current = { value, onChange };
+  });
+  useEffect(() => () => clearTimeout(repeat.current), []);
+
+  const step = (by: number) => {
+    const next = Math.min(max, Math.max(min, latest.current.value + by));
+    if (next === latest.current.value) return;
+    latest.current.value = next;
+    latest.current.onChange(next);
+  };
+  const stop = () => clearTimeout(repeat.current);
+  const start = (by: number) => {
+    const again = (delay: number) => {
+      repeat.current = setTimeout(() => {
+        step(by);
+        again(90);
+      }, delay);
+    };
+    stop();
+    again(420);
+  };
+  const button = (by: number, text: string, icon: ReactNode) => (
+    <button
+      type="button"
+      className={css.step}
+      aria-label={text}
+      disabled={by < 0 ? value <= min : value >= max}
+      onClick={() => step(by)}
+      onPointerDown={() => start(by)}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {icon}
+    </button>
+  );
+  const finish = () => {
+    const number = Number.parseInt(typed ?? '', 10);
+    setTyped(null);
+    if (!Number.isNaN(number)) onChange(Math.min(max, Math.max(min, number)));
+  };
+  return (
+    <span className={css.stepper}>
+      {button(-1, 'Eins weniger', <MinusIcon size={18} weight="bold" aria-hidden />)}
+      <input
+        {...field}
+        aria-label={field.id ? undefined : label}
+        className={css.number}
+        type="text"
+        inputMode="numeric"
+        enterKeyHint="done"
+        autoComplete="off"
+        value={typed ?? String(value)}
+        onChange={(event) => setTyped(event.target.value.replace(/\D/g, '').slice(0, 4))}
+        onFocus={(event) => event.target.select()}
+        onBlur={finish}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+          else if (event.key === 'ArrowUp') step(1);
+          else if (event.key === 'ArrowDown') step(-1);
+        }}
+      />
+      {button(1, 'Eins mehr', <PlusIcon size={18} weight="bold" aria-hidden />)}
+    </span>
+  );
+};
+
+export interface SearchFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  autoFocus?: boolean;
+  ref?: Ref<HTMLInputElement>;
+}
+
+export const SearchField = ({ value, onChange, placeholder, autoFocus, ref }: SearchFieldProps) => (
+  <search className={css.search}>
+    <MagnifyingGlassIcon size={18} weight="bold" aria-hidden />
+    <input
+      ref={ref}
+      type="search"
+      enterKeyHint="search"
+      autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="off"
+      spellCheck={false}
+      // biome-ignore lint/a11y/noAutofocus: only for screens whose purpose is searching
+      autoFocus={autoFocus}
+      aria-label={placeholder}
+      placeholder={placeholder}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+      }}
+    />
+    {value !== '' && (
+      <button type="button" aria-label="Suche leeren" onClick={() => onChange('')}>
+        <XIcon size={13} weight="bold" aria-hidden />
+      </button>
+    )}
+  </search>
+);

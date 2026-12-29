@@ -1,0 +1,147 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  min-height: 100dvh;
+  background: var(--veil);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 420ms var(--ease);
+}
+.backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+.backdrop[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 380ms);
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* The popup is longer than visible, so nothing shows below it when it is pulled up. */
+.popup {
+  --bleed: 60px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 620px;
+  max-height: calc(100dvh - 28px + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  padding-bottom: var(--bleed);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--page);
+  outline: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0));
+  transition: transform 420ms var(--ease);
+  will-change: transform;
+}
+.tall {
+  height: calc(100dvh - 28px + var(--bleed));
+}
+.popup[data-swiping] {
+  transition-duration: 0ms;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  transform: translateY(calc(100% - var(--bleed) + 2px));
+}
+.popup[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 380ms);
+}
+
+.grabber {
+  flex: none;
+  width: 38px;
+  height: 5px;
+  margin: 7px auto -4px;
+  border-radius: 3px;
+  background: var(--edge);
+}
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px var(--gutter);
+}
+.title {
+  min-width: 0;
+  font-size: 1.35rem;
+}
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px var(--gutter) calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.body:not(:last-child) {
+  padding-bottom: 16px;
+}
+.foot {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding: 10px var(--gutter) calc(12px + max(env(safe-area-inset-bottom, 0px), var(--drawer-keyboard-inset, 0px)));
+  background: var(--page);
+  box-shadow: 0 -1px 0 var(--edge);
+}
+.question {
+  display: grid;
+  gap: 10px;
+}
+.question p {
+  padding-bottom: 8px;
+  color: var(--ink-2);
+}
+
+/* ---- Desktop ---------------------------------------------------------------------------------------------------- */
+
+.atSide {
+  align-items: stretch;
+  justify-content: flex-end;
+}
+.atSide .popup {
+  width: 460px;
+  max-height: none;
+  margin: 0 calc(-1 * var(--bleed)) 0 0;
+  padding: 0 var(--bleed) 0 0;
+  box-sizing: content-box;
+  border-radius: 0;
+  transform: translateX(var(--drawer-swipe-movement-x, 0));
+}
+.atSide .popup[data-starting-style],
+.atSide .popup[data-ending-style] {
+  transform: translateX(calc(100% - var(--bleed)));
+}
+
+.atCentre {
+  align-items: center;
+}
+.atCentre .popup {
+  width: 420px;
+  max-height: calc(100dvh - 80px);
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-sheet);
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+}
+.atCentre .popup[data-starting-style],
+.atCentre .popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}

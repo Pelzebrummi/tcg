@@ -1,0 +1,9 @@
+.badge {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font: 700 0.76rem / 1.35 var(--font-label);
+  vertical-align: 0.08em;
+}

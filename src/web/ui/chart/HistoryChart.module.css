@@ -1,0 +1,61 @@
+.chart {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ruling {
+  stroke: var(--ruling);
+  shape-rendering: crispEdges;
+}
+.line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wash {
+  fill: var(--mark);
+  opacity: 0.09;
+}
+.dot {
+  fill: var(--mark);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.cross {
+  stroke: var(--ink-3);
+  shape-rendering: crispEdges;
+}
+.amount,
+.day {
+  fill: var(--ink-2);
+  font: 500 0.8rem / 1 var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+/* Written over the line where both meet. */
+.amount {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+}
+.tip {
+  position: absolute;
+  top: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--page);
+  font: 500 0.9rem / 1.25 var(--font-label);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.tip strong {
+  margin-right: 4px;
+  font-weight: 700;
+}

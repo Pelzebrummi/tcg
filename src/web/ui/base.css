@@ -1,0 +1,186 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 15px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* On the iPhone the reading size follows the text size chosen in the iOS settings. */
+@supports (font: -apple-system-body) {
+  @media (hover: none) and (pointer: coarse) {
+    html {
+      /* biome-ignore lint/a11y/useGenericFontNames: a system font style, not a family */
+      font: -apple-system-body;
+    }
+  }
+}
+
+@media (max-width: 1023px) {
+  @supports not (font: -apple-system-body) {
+    html {
+      font-size: 17px;
+    }
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1rem / 1.4 var(--font-read);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+p,
+figure,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-label);
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: var(--pen);
+}
+
+img,
+video,
+canvas,
+svg {
+  display: block;
+}
+
+img {
+  -webkit-touch-callout: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+/* A screen takes the focus after navigation so screen readers announce it. It is no control and needs no ring. */
+[data-screen-title]:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Moving between screens as in iOS: the new one slides over the old one. Bars that stay have their own name. */
+::view-transition-group(root) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease);
+}
+::view-transition-image-pair(root) {
+  isolation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+}
+:root[data-motion="forward"]::view-transition-old(root) {
+  animation-name: slide-under;
+}
+:root[data-motion="forward"]::view-transition-new(root) {
+  animation-name: slide-in;
+}
+:root[data-motion="back"]::view-transition-old(root) {
+  animation-name: slide-out;
+  z-index: 1;
+}
+:root[data-motion="back"]::view-transition-new(root) {
+  animation-name: slide-back;
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-under {
+  to {
+    transform: translateX(-28%);
+    filter: brightness(0.9);
+  }
+}
+@keyframes slide-back {
+  from {
+    transform: translateX(-28%);
+    filter: brightness(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over every component */
+    animation-duration: 1ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: has to win over every component */
+    transition-duration: 1ms !important;
+  }
+}

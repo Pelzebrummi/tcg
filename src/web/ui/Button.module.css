@@ -1,0 +1,115 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.button:active {
+  opacity: 0.55;
+}
+.button:disabled {
+  opacity: 0.45;
+}
+.label {
+  min-width: 0;
+}
+
+.primary {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+.secondary {
+  background: var(--pen-soft);
+  color: var(--pen);
+}
+.plain {
+  padding-inline: 8px;
+  color: var(--pen);
+}
+.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.wide {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+}
+
+.button[aria-busy] .label {
+  animation: breathe 900ms ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--pen);
+}
+.iconButton:active {
+  opacity: 0.45;
+}
+.iconButton:disabled {
+  opacity: 0.35;
+}
+.filled {
+  position: relative;
+  color: var(--ink-2);
+}
+.filled::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--side);
+}
+
+@media (min-width: 1024px) {
+  .button {
+    min-height: 36px;
+    padding-inline: 14px;
+  }
+  .plain {
+    padding-inline: 8px;
+  }
+  .wide {
+    min-height: 42px;
+  }
+  .iconButton {
+    width: 36px;
+    height: 36px;
+  }
+  .filled::before {
+    inset: 3px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled),
+  .danger:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+  .secondary:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--pen) 12%, var(--pen-soft));
+  }
+  .plain:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--pen) 8%, transparent);
+  }
+  .iconButton:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--pen) 10%, transparent);
+  }
+}

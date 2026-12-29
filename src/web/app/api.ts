@@ -1,0 +1,126 @@
+import type { ApiError } from '#shared/api.ts';
+import { createSignal, createStore } from './store.ts';
+
+/** A request that did not work. `message` is German and may be shown as it is. */
+export class ApiFailure extends Error {
+  /** HTTP status, 0 without a connection. */
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** The person has to sign in again. */
+export const signInNeeded = createSignal();
+/** Version of the server, announced with every answer. */
+export const serverVersion = createSignal<string>();
+/** False after a request found no server, true again after the next answer. */
+export const connection = createStore(true);
+
+export interface RequestOptions {
+  /** A Blob is sent as it is, anything else as JSON. */
+  body?: unknown;
+  signal?: AbortSignal;
+  /** Milliseconds until the request counts as failed. */
+  timeout?: number;
+  /** Send again after a lost connection. Always on for reading; for writing only when repeating it is harmless. */
+  repeatable?: boolean;
+  headers?: Record<string, string>;
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const unreachable = () =>
+  new ApiFailure(0, 'offline', 'Kartei ist gerade nicht erreichbar. Prüfe WLAN oder VPN und versuche es noch einmal.');
+
+const failureOf = async (response: Response): Promise<ApiFailure> => {
+  const body = (await response.json().catch(() => null)) as Partial<ApiError> | null;
+  const message = body?.message ?? `Der Server ist gerade nicht bereit (Fehler ${response.status}).`;
+  return new ApiFailure(response.status, body?.code ?? 'unknown', message);
+};
+
+/** Sends a request and answers with the response if it is 2xx or 304. */
+export const send = async (method: string, path: string, options: RequestOptions = {}): Promise<Response> => {
+  const { body, signal, timeout = 20_000, repeatable = method === 'GET' } = options;
+  const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
+  const raw = body instanceof Blob;
+  if (body !== undefined) headers['content-type'] = raw ? body.type : 'application/json';
+  const init: RequestInit = {
+    method,
+    headers,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    // An access page in front of the server answers with a redirect, which would otherwise look like broken data.
+    redirect: 'manual',
+    ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
+  };
+
+  const attempt = async (): Promise<Response> => {
+    const limit = AbortSignal.timeout(timeout);
+    try {
+      return await fetch(path, { ...init, signal: signal ? AbortSignal.any([signal, limit]) : limit });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (limit.aborted) throw new ApiFailure(0, 'timeout', 'Der Server antwortet nicht. Versuche es noch einmal.');
+      throw unreachable();
+    }
+  };
+
+  let response: Response;
+  try {
+    response = await attempt().catch(async (error: unknown) => {
+      // The first request after waking up often meets a connection that no longer exists.
+      const lost = error instanceof ApiFailure && error.code === 'offline';
+      if (!lost || !repeatable) throw error;
+      await pause(400);
+      return attempt();
+    });
+  } catch (error) {
+    if (error instanceof ApiFailure) connection.set(false);
+    throw error;
+  }
+  if (response.type === 'opaqueredirect') {
+    // /api/return leads back into the app once the access page is satisfied.
+    location.assign('/api/return');
+    throw new ApiFailure(0, 'access-page', 'Die Anmeldung vor Kartei ist abgelaufen.');
+  }
+  connection.set(true);
+  const version = response.headers.get('x-kartei-version');
+  if (version) serverVersion.emit(version);
+  if (response.ok || response.status === 304) return response;
+  const failure = await failureOf(response);
+  if (failure.status === 401 && failure.code === 'login-required') signInNeeded.emit();
+  throw failure;
+};
+
+const json = async <T>(method: string, path: string, options?: RequestOptions): Promise<T> => {
+  const response = await send(method, path, options);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+};
+
+export const api = {
+  get: <T>(path: string, options?: RequestOptions) => json<T>('GET', path, options),
+  post: <T = void>(path: string, body?: unknown, options?: RequestOptions) =>
+    json<T>('POST', path, { ...options, body }),
+  put: <T = void>(path: string, body?: unknown, options?: RequestOptions) => json<T>('PUT', path, { ...options, body }),
+  patch: <T = void>(path: string, body?: unknown, options?: RequestOptions) =>
+    json<T>('PATCH', path, { ...options, body }),
+  delete: <T = void>(path: string, options?: RequestOptions) => json<T>('DELETE', path, options),
+};
+
+/** Address with query parameters. Empty values are left out. */
+export const withQuery = (path: string, values: Record<string, string | number | null | undefined>): string => {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== null && value !== undefined && value !== '') query.set(name, String(value));
+  }
+  const text = query.toString();
+  return text ? `${path}?${text}` : path;
+};
+
+/** What to tell the person about any error. */
+export const messageOf = (error: unknown): string =>
+  error instanceof ApiFailure ? error.message : 'Das hat nicht geklappt. Versuche es noch einmal.';

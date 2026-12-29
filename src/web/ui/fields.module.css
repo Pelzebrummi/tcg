@@ -1,0 +1,388 @@
+.fields {
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 1.5px 0 var(--edge);
+}
+
+.field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(auto, 1fr) minmax(0, auto);
+  align-items: center;
+  column-gap: 16px;
+  min-height: 52px;
+  padding: 4px 16px;
+}
+.field + .field::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 16px;
+  height: 1px;
+  background: var(--ruling);
+}
+.label {
+  padding-block: 8px;
+  color: var(--ink-2);
+  line-height: 1.25;
+}
+.control {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+.stacked .label {
+  padding-bottom: 2px;
+}
+.stacked .control {
+  justify-content: stretch;
+}
+.hint {
+  grid-column: 1 / -1;
+  padding-bottom: 9px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  line-height: 1.35;
+}
+.error {
+  color: var(--danger);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  appearance: none;
+  text-align: right;
+  /* Below 16px iOS zooms into the page when the field is tapped. */
+  font-size: max(16px, 1rem);
+}
+.input:focus-visible {
+  outline: none;
+}
+.field:has(.input:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: auto 16px 0;
+  height: 2px;
+  background: var(--pen);
+}
+.input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.stacked .input {
+  text-align: left;
+}
+.area {
+  min-height: 60px;
+  padding-block: 4px 10px;
+  resize: none;
+  field-sizing: content;
+}
+.date {
+  position: relative;
+  min-width: 8.5em;
+}
+.date .input::-webkit-date-and-time-value {
+  text-align: right;
+}
+.date > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  color: var(--pen);
+  pointer-events: none;
+}
+.empty .input:not(:focus) {
+  opacity: 0;
+}
+.empty .input:focus + span {
+  display: none;
+}
+
+.money {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 5px;
+}
+.money .input {
+  flex: 1 1 5em;
+  width: 7em;
+  font-variant-numeric: tabular-nums;
+}
+.unit {
+  color: var(--ink-2);
+}
+.problem {
+  flex-basis: 100%;
+  padding-bottom: 8px;
+  color: var(--danger);
+  font-size: var(--size-note);
+  text-align: right;
+}
+
+/* ---- Select ----------------------------------------------------------------------------------------------------- */
+
+.select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 6px;
+  color: var(--pen);
+}
+.select svg {
+  flex: none;
+}
+.chosen {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
+  font-size: max(16px, 1rem);
+}
+.select option {
+  color: var(--ink);
+  background: var(--card);
+}
+.select:has(select:focus-visible) {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+.disabled {
+  color: var(--ink-3);
+}
+
+/* ---- Segmented -------------------------------------------------------------------------------------------------- */
+
+.segmented {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--side) 75%, var(--page));
+}
+.segment {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.segment span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 2px 12px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.segment:active span {
+  color: var(--pen);
+}
+.segment input:checked + span {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 0 var(--edge);
+}
+.segment input:focus-visible + span {
+  outline: 3px solid var(--pen);
+}
+
+/* ---- Switch ----------------------------------------------------------------------------------------------------- */
+
+.switch {
+  flex: none;
+  width: 50px;
+  height: 30px;
+  margin: 7px 0;
+  border-radius: 15px;
+  background: var(--edge);
+  appearance: none;
+  cursor: pointer;
+  transition: background 180ms ease-out;
+}
+.switch::before {
+  content: "";
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 180ms var(--ease);
+}
+.switch:checked {
+  background: var(--mark);
+}
+.switch:checked::before {
+  transform: translateX(20px);
+}
+.switch:disabled {
+  opacity: 0.45;
+}
+@supports (-webkit-touch-callout: none) {
+  .switch {
+    width: auto;
+    height: auto;
+    background: none;
+    appearance: auto;
+    accent-color: var(--mark);
+  }
+  .switch::before {
+    content: none;
+  }
+}
+
+/* ---- Stepper ---------------------------------------------------------------------------------------------------- */
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+  background: var(--pen-soft);
+  color: var(--pen);
+}
+.step {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 40px;
+  -webkit-touch-callout: none;
+}
+.step:active {
+  opacity: 0.45;
+}
+.step:disabled {
+  opacity: 0.3;
+}
+.number {
+  width: 2.6em;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 max(16px, 1.15rem) / 1 var(--font-label);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.number:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+
+/* ---- Search ----------------------------------------------------------------------------------------------------- */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  min-width: 0;
+  padding-left: 12px;
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink-2);
+  box-shadow: 0 1.5px 0 var(--edge);
+}
+.search:focus-within {
+  outline: 2px solid var(--pen);
+}
+.search svg {
+  flex: none;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  appearance: none;
+  color: var(--ink);
+  font-size: max(16px, 1rem);
+}
+.search input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.search button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  color: var(--card);
+}
+.search button svg {
+  z-index: 1;
+}
+.search button::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+@media (min-width: 1024px) {
+  .field {
+    min-height: 44px;
+  }
+  .input,
+  .select {
+    min-height: 36px;
+  }
+  .input,
+  .search input,
+  .select select {
+    font-size: 1rem;
+  }
+  .search {
+    height: 36px;
+  }
+  .search button {
+    width: 36px;
+    height: 36px;
+  }
+  .search button::before {
+    inset: 8px;
+  }
+}

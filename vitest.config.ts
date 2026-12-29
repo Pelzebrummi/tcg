@@ -11,6 +11,7 @@ export default defineConfig({
         },
       },
       {
+        define: { __VERSION__: '"1.0.0"' },
         test: {
           name: 'web',
           environment: 'happy-dom',

@@ -25,3 +25,6 @@ Thumbs.db
 # Lokale Einstellungen von Werkzeugen
 .claude/settings.local.json
 .claude/launch.json
+
+# Bildschirmfotos aus tools/browser.ts
+/.look/

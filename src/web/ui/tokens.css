@@ -1,0 +1,94 @@
+/*
+ * The look of the app in values. See docs/oberflaeche.md for the ideas behind them.
+ * Light is a filing cabinet in RAL 7035, dark one in RAL 7016. Ink is Königsblau, cards have a red header rule and
+ * blue ruling like the index cards they are named after.
+ */
+@font-face {
+  font-family: "Sofia Sans Condensed";
+  src: url("./fonts/sofia-sans-condensed-latin-wght-normal.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-display: block;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Sofia Sans Condensed";
+  src: url("./fonts/sofia-sans-condensed-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-display: block;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#dfe3e0, #1b2124); /* background, RAL 7035 lightened */
+  --side: light-dark(#cbd0cc, #23292d); /* sidebar and tab bar, RAL 7035 */
+  --card: light-dark(#ffffff, #293236); /* card stock: everything one reads */
+  --field: light-dark(#f0f3f1, #333d42); /* inputs and pressed rows on a card */
+  --line: light-dark(#d8deda, #3a464b); /* separators on a card */
+  --edge: light-dark(#b3bbb6, #12171a); /* visible thickness below a card */
+  --ruling: light-dark(#cfdceb, #3c4d60); /* blue ruling, chart grid */
+  --margin: light-dark(#d0353f, #dc5760); /* red header rule */
+
+  --ink: light-dark(#17201e, #ecf1ee);
+  --ink-2: light-dark(#4c5a55, #a9b5b0);
+  --ink-3: light-dark(#6c7974, #85918c); /* only on --card and only for things that are not needed */
+
+  --pen: light-dark(#2c3fc0, #a3aeff); /* everything one can tap, chart marks */
+  --on-pen: light-dark(#ffffff, #141a3c);
+  --pen-soft: light-dark(#e4e8fb, #363f68);
+  --mark: light-dark(#2c3fc0, #8492f4);
+
+  --gain: light-dark(#176b3f, #6fd49a);
+  --loss: light-dark(#b3261e, #ff9a90);
+  --warn: light-dark(#7a5200, #f2c66d);
+  --warn-soft: light-dark(#fbeecb, #473a1c);
+  --danger: light-dark(#b3261e, #ff9a90);
+  --on-danger: light-dark(#ffffff, #3a0f0b);
+
+  --veil: light-dark(rgb(13 20 18 / 0.45), rgb(0 0 0 / 0.6));
+
+  --font-read: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-label: "Sofia Sans Condensed", "DIN Condensed", Bahnschrift, sans-serif;
+
+  /* 1rem is the reading size: 17px on the phone, adjustable in iOS, 15px on the desktop. */
+  --size-small: 0.765rem;
+  --size-note: 0.8825rem;
+  --size-read: 1rem;
+  --size-lead: 1.2rem;
+  --size-title: 1.5rem;
+  --size-large: 2.12rem;
+  --size-hero: 3.4rem;
+
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-tab: 9px;
+  --radius-sheet: 18px;
+
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --gutter: 16px;
+  --bar: 50px; /* tab bar without the safe area */
+  --top: 46px; /* title bar */
+  --bottom-inset: calc(var(--bar) + env(safe-area-inset-bottom, 0px));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 24px;
+    --bar: 0px;
+    --top: 52px;
+    --bottom-inset: 0px;
+  }
+}

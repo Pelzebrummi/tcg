@@ -1,0 +1,55 @@
+.row {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: inherit;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.row::-webkit-scrollbar {
+  display: none;
+}
+.content {
+  flex: 0 0 100%;
+  min-width: 0;
+  background: var(--card);
+  scroll-snap-align: start;
+}
+.actions {
+  display: flex;
+  flex: none;
+  /* Without the gap a fraction of the first action can show at the edge. */
+  margin-left: 1px;
+  scroll-snap-align: end;
+}
+.actions button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  width: 78px;
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.normal {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+.actions button:active {
+  filter: brightness(0.85);
+}
+
+/* With a mouse the same actions are buttons of the table. */
+@media (hover: hover) and (pointer: fine) {
+  .row {
+    overflow: hidden;
+  }
+  .actions {
+    display: none;
+  }
+}

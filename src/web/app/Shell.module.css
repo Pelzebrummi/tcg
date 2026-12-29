@@ -1,0 +1,154 @@
+.shell {
+  min-height: 100dvh;
+}
+.shell main {
+  min-width: 0;
+  padding-bottom: var(--bottom-inset);
+}
+
+/* ---- Phone: tabs hang from the page like the tabs of a hanging file ---------------------------------------------- */
+
+.bottom {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  background: var(--side);
+  view-transition-name: bottom-bar;
+  /* iOS lays out the first frame without the safe area. The bar appears once it has found its place. */
+  animation: appear 120ms 160ms both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.tabs {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.tabs ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  max-width: 620px;
+  height: var(--bar);
+  margin-inline: auto;
+  padding-inline: 6px;
+}
+.tab {
+  color: var(--ink-2);
+  text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tabs .tab {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  height: 100%;
+  border-radius: 0 0 12px 12px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tabs .active {
+  background: var(--page);
+  color: var(--pen);
+}
+.tabs .tab:active {
+  opacity: 0.6;
+}
+.tabs .tab:focus-visible {
+  outline-offset: -4px;
+}
+
+.offline {
+  padding: 5px var(--gutter);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--size-small);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---- Desktop: dividers in a card box, the active one is part of the page ------------------------------------------ */
+
+.wide {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+}
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100dvh;
+  padding: 16px 0 16px 12px;
+  background: var(--side);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 4px;
+  font: 700 1.6rem / 1 var(--font-label);
+}
+.side ul {
+  display: grid;
+  gap: 2px;
+}
+.side .tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 42px;
+  padding-inline: 12px;
+  border-radius: 10px 0 0 10px;
+  font-weight: 500;
+}
+.side .active {
+  background: var(--page);
+  color: var(--ink);
+  font-weight: 600;
+}
+.side .active svg {
+  color: var(--pen);
+}
+/* Rounded feet where the divider meets the page. */
+.side .active::before,
+.side .active::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 9px;
+  height: 9px;
+}
+.side .active::before {
+  bottom: 100%;
+  background: radial-gradient(circle at 0 0, transparent 8.5px, var(--page) 9px);
+}
+.side .active::after {
+  top: 100%;
+  background: radial-gradient(circle at 0 100%, transparent 8.5px, var(--page) 9px);
+}
+.foot {
+  display: grid;
+  gap: 8px;
+  margin: auto 12px 0 8px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.foot .offline {
+  border-radius: 8px;
+  padding-inline: 8px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:not(.active):hover {
+    color: var(--pen);
+  }
+}

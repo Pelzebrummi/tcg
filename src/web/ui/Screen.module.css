@@ -1,0 +1,128 @@
+.screen {
+  padding-bottom: 28px;
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--page);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.scrolled {
+  box-shadow: 0 1px 0 var(--edge);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  height: var(--top);
+  padding-inline: calc(var(--gutter) - 8px);
+  gap: 8px;
+}
+.start,
+.actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.actions {
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 44px;
+  padding-right: 10px;
+  color: var(--pen);
+}
+.back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back:active {
+  opacity: 0.45;
+}
+
+.compactTitle {
+  overflow: hidden;
+  max-width: 56vw;
+  font: 700 var(--size-lead) / 1.2 var(--font-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(5px);
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+}
+.scrolled .compactTitle {
+  opacity: 1;
+  transform: none;
+}
+
+.largeTitle {
+  margin: 0 var(--gutter) 12px;
+  font-size: var(--size-large);
+}
+
+/* The bar lies over the title and stays clear until the title has left. */
+.inline .top:not(.scrolled) {
+  background: none;
+  pointer-events: none;
+}
+.inline .actions {
+  pointer-events: auto;
+}
+.inline .largeTitle {
+  margin-top: calc(6px - var(--top));
+  margin-right: 104px;
+  padding-top: 2px;
+}
+
+.pinned {
+  position: sticky;
+  top: calc(var(--top) + env(safe-area-inset-top, 0px));
+  z-index: 9;
+  background: var(--page);
+  padding: 0 var(--gutter) 10px;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  padding-inline: var(--gutter);
+}
+
+@media (min-width: 1024px) {
+  .screen {
+    padding-bottom: 48px;
+  }
+  .bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: var(--gutter);
+  }
+  .start {
+    gap: 6px;
+  }
+  .wideTitle {
+    overflow: hidden;
+    font-size: var(--size-title);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .back:not(:hover) {
+    color: var(--ink-2);
+  }
+  .reading .body,
+  .reading .pinned {
+    max-width: calc(680px + 2 * var(--gutter));
+  }
+}
