@@ -1,0 +1,27 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+Thumbs.db
+
+# Laufzeitdaten der App (Datenbank, Bilder, Modelle)
+/data/
+/config/
+*.db
+*.db-wal
+*.db-shm
+
+# Umgebungsdateien mit Zugangsdaten
+.env
+.env.*
+!.env.example
+
+# Lokale Rechercheunterlagen, enthalten Pfade des Entwicklungsrechners
+/docs/research/
+
+# Lokale Einstellungen von Werkzeugen
+.claude/settings.local.json
+.claude/launch.json
