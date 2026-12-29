@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Every job asks for what it needs.
+permissions: {}
+
+# Runs of main go one after another, and of those that wait only the newest is kept.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/pelzebrummi/tcg
+
+jobs:
+  check:
+    name: Types, lint and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+
+  e2e:
+    name: The whole app in WebKit and Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps webkit chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  try-image:
+    name: Image of the pull request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: kartei:pull-request
+          build-args: KARTEI_BUILD=${{ github.sha }}
+          cache-from: type=gha
+      - run: bash docker/smoke.sh kartei:pull-request "$IMAGE:latest"
+
+  release:
+    name: Image for the servers
+    if: github.event_name == 'push'
+    needs: [check, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Day, time and commit, for example 2026.12.29-2114-6e30feb. The app shows the same commit as its version.
+      - id: name
+        run: echo "tag=$IMAGE:$(TZ=Europe/Berlin date +%Y.%m.%d-%H%M)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      # Provenance stays on: with it the tag points to an index, and only that is understood by Unraid before 7.3.6.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.name.outputs.tag }}
+          build-args: KARTEI_BUILD=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Try exactly this image
+        run: bash docker/smoke.sh "$IMAGE@$DIGEST" "$IMAGE:latest"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+      - name: Hand it to the servers as latest
+        run: |
+          # GitHub does not promise the order of runs, and an old run can be started again by hand.
+          newest=$(git ls-remote --exit-code origin refs/heads/main)
+          if [ "${newest:0:40}" != "$GITHUB_SHA" ]; then
+            echo '::notice::main is ahead of this run, latest is left to the newer one.'
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}

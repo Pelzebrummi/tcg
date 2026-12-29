@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>kartei</Name>
+  <Repository>ghcr.io/pelzebrummi/tcg:latest</Repository>
+  <Registry>https://github.com/Pelzebrummi/tcg/pkgs/container/tcg</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Pelzebrummi/tcg/issues</Support>
+  <Project>https://github.com/Pelzebrummi/tcg</Project>
+  <ReadMe>https://github.com/Pelzebrummi/tcg/blob/main/docs/installation.md</ReadMe>
+  <Overview>Kartei verwaltet deine Sammelkarten: Pokémon in vielen Sprachen und das Cyberpunk TCG. Karten per Foto erfassen, täglich neue Marktpreise, Auswertungen bis zur einzelnen Karte.
+
+Beim ersten Start lädt der Server Kartenkatalog, Preise und Kartenerkennung, das dauert einige Minuten. Das Live-Bild der Kamera und der Start ohne Verbindung brauchen eine Adresse mit HTTPS. Wie das geht, steht in der Anleitung (Read Me First).</Overview>
+  <Category>Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:4280]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/Pelzebrummi/tcg/main/unraid/kartei.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/Pelzebrummi/tcg/main/src/web/public/icons/icon-512.png</Icon>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <Config Name="Port der Webseite" Target="4280" Default="4280" Mode="tcp" Description="Unter diesem Port des Servers ist Kartei erreichbar." Type="Port" Display="always" Required="true" Mask="false">4280</Config>
+  <Config Name="Datenordner" Target="/config" Default="/mnt/user/appdata/kartei" Mode="rw" Description="Sammlung, Fotos, Sicherungen und Kartenbilder, etwa 2 GB und mit der Zeit bis zu 6 GB. Am besten ein Ordner direkt auf dem Pool, zum Beispiel /mnt/cache/appdata/kartei, oder eine Freigabe mit exklusivem Zugriff." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/kartei</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Benutzer, dem die Dateien gehören. 99 ist nobody." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppe, der die Dateien gehören. 100 ist users." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>

@@ -1,0 +1,23 @@
+# Only what the image is built from.
+*
+!THIRD-PARTY.md
+!docker/entrypoint.sh
+!docker/healthcheck.mjs
+!package.json
+!package-lock.json
+!src
+!tsconfig*.json
+!vite.config.ts
+
+# Tests, tools, notes for developers and what only they use
+**/*.test.ts
+**/*.test.tsx
+**/sample.ts
+**/samples.ts
+**/test-setup.ts
+**/testing.ts
+**/testing.tsx
+**/testing-setup.ts
+src/**/*.md
+**/*.py
+src/server/reports/fonts/characters.json
