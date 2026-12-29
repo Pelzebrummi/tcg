@@ -206,23 +206,23 @@ describe('history', () => {
   const history = (entryIds: number[] | null = null, from: Day | null = null, user = OWNER.id) =>
     valueHistory(ctx, user, { entryIds, from });
 
-  test('adds up quantity and value per day and counts cards without a price', () => {
+  test('adds up quantity and value per day and counts cards without a price', async () => {
     add({ quantity: 2 });
     add({ printKey: ENERGY, quantity: 3 });
     night('2026-12-30', { 1012: 500 });
-    expect(history()).toEqual([
+    expect(await history()).toEqual([
       { day: TODAY, value: 900, quantity: 5, withoutPrice: 3 },
       { day: '2026-12-30', value: 1000, quantity: 5, withoutPrice: 3 },
     ]);
-    expect(history(null, '2026-12-30')).toHaveLength(1);
-    expect(history(null, '2027-01-01')).toEqual([]);
+    expect(await history(null, '2026-12-30')).toHaveLength(1);
+    expect(await history(null, '2027-01-01')).toEqual([]);
   });
 
-  test('is empty without a collection', () => {
-    expect(history()).toEqual([]);
+  test('is empty without a collection', async () => {
+    expect(await history()).toEqual([]);
   });
 
-  test('keeps the days of removed entries and ends with the current state', () => {
+  test('keeps the days of removed entries and ends with the current state', async () => {
     const a = add();
     const b = add({ printKey: ZYGARDE });
     night('2026-12-30');
@@ -231,28 +231,57 @@ describe('history', () => {
       { day: TODAY, value: 25450, quantity: 2, withoutPrice: 0 },
       { day: '2026-12-30', value: 450, quantity: 1, withoutPrice: 0 },
     ];
-    expect(history()).toEqual(total);
+    expect(await history()).toEqual(total);
     removeEntries(ctx, OWNER.id, { ids: [a.id] });
-    expect(history()).toEqual([total[0], { day: '2026-12-30', value: 0, quantity: 0, withoutPrice: 0 }]);
+    expect(await history()).toEqual([total[0], { day: '2026-12-30', value: 0, quantity: 0, withoutPrice: 0 }]);
   });
 
-  test('a change just after midnight does not hide the rest of the collection', () => {
+  test('a change just after midnight does not hide the rest of the collection', async () => {
     add({ printKey: ZYGARDE });
     today = '2026-12-30';
-    expect(history().at(-1)).toMatchObject({ day: today, value: 25000 });
+    expect((await history()).at(-1)).toMatchObject({ day: today, value: 25000 });
     add();
     today = '2026-12-31';
-    expect(history().map((p) => p.value)).toEqual([25000, 25450, 25450]);
+    expect((await history()).map((p) => p.value)).toEqual([25000, 25450, 25450]);
   });
 
-  test('covers only the given entries, and never those of others', () => {
+  test('covers only the given entries, and never those of others', async () => {
     const a = add();
     add({ printKey: ZYGARDE });
     const theirs = add({ printKey: ZYGARDE }, GUEST.id);
     night('2026-12-30');
-    expect(history([a.id, theirs.id]).map((p) => p.value)).toEqual([450, 450]);
-    expect(history([theirs.id])).toEqual([]);
-    expect(history([])).toEqual([]);
-    expect(history(null, null, GUEST.id).map((p) => p.quantity)).toEqual([1, 1]);
+    expect((await history([a.id, theirs.id])).map((p) => p.value)).toEqual([450, 450]);
+    expect(await history([theirs.id])).toEqual([]);
+    expect(await history([])).toEqual([]);
+    expect((await history(null, null, GUEST.id)).map((p) => p.quantity)).toEqual([1, 1]);
+  });
+
+  test('past days are added up only once, and always give the same sums', async () => {
+    const a = add({ quantity: 2 });
+    const b = add({ printKey: ZYGARDE });
+    night('2026-12-30');
+    const whole = await history();
+    night('2026-12-31', { 1012: 500 });
+    removeEntries(ctx, OWNER.id, { ids: [a.id] });
+    night('2027-01-02', { 1120: 26000 });
+    expect((await history()).slice(0, 2)).toEqual(whole);
+    expect(await history()).toEqual(await history([a.id, b.id]));
+    expect(await history(null, '2026-12-31')).toEqual((await history()).slice(2));
+    const sums = ctx.db.prepare('SELECT count(*) FROM main.user_day WHERE user_id = ?').pluck();
+    expect(sums.get(OWNER.id)).toBe(3);
+    expect(sums.get(GUEST.id)).toBe(0);
+  });
+
+  test('many entries are read in parts, so other requests get their turn', async () => {
+    const ids = Array.from({ length: 450 }, (_, n) => add({ location: `Fach ${n}` }).id);
+    night('2026-12-30');
+    let turns = 0;
+    const others = setInterval(() => turns++, 0);
+    expect(await history(ids)).toMatchObject([
+      { day: TODAY, quantity: 450, value: 450 * 450 },
+      { day: '2026-12-30', quantity: 450 },
+    ]);
+    clearInterval(others);
+    expect(turns).toBeGreaterThan(0);
   });
 });

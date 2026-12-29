@@ -60,7 +60,7 @@ const timed = <T>(name: string, work: () => T): [T, number] => {
 };
 
 // The limits are several times what was measured, so a busy machine does not fail the test.
-test('10,000 entries stay fast', () => {
+test('10,000 entries stay fast', async () => {
   const [rows, first] = timed('list without own history', () => listCollection(ctx, OWNER.id));
   expect(rows).toHaveLength(COUNT);
   expect(rows[7]).toMatchObject({ name: 'Card 7', price: { value: 107 }, change7: 50 });
@@ -75,7 +75,10 @@ test('10,000 entries stay fast', () => {
   expect(list).toBeLessThan(2000);
 
   timed('add one', () => addEntry(ctx, OWNER.id, { printKey: `${SET}/5`, requestId: 'one' }));
-  timed('history', () => valueHistory(ctx, OWNER.id, { entryIds: null, from: null }));
+  await valueHistory(ctx, OWNER.id, { entryIds: null, from: null });
+  const start = performance.now();
+  expect(await valueHistory(ctx, OWNER.id, { entryIds: null, from: null })).toHaveLength(17);
+  expect(performance.now() - start).toBeLessThan(1000);
   const ids = rows.slice(0, 5000).map((row) => row.id);
   const [change, bulk] = timed('change 5000', () => patchEntries(ctx, OWNER.id, { ids, patch: { location: 'X' } }));
   expect(change.rows).toHaveLength(5000);

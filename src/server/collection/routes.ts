@@ -67,7 +67,7 @@ export const registerCollection = (app: FastifyInstance, ctx: AppContext): void 
   app.post(
     '/api/history',
     async (request): Promise<{ points: HistoryPoint[] }> => ({
-      points: valueHistory(ctx, request.user.id, read(historyInput, request.body)),
+      points: await valueHistory(ctx, request.user.id, read(historyInput, request.body)),
     }),
   );
 

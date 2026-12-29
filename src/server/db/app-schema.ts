@@ -107,4 +107,17 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
       ) STRICT, WITHOUT ROWID;
     `);
   },
+  (db) => {
+    db.exec(`
+      -- Sums of entry_day over the whole collection of a person, for past days. Filled when they are first needed.
+      CREATE TABLE user_day (
+        user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+        day INTEGER NOT NULL,
+        value INTEGER NOT NULL,
+        quantity INTEGER NOT NULL,
+        without_price INTEGER NOT NULL,
+        PRIMARY KEY (user_id, day)
+      ) STRICT, WITHOUT ROWID;
+    `);
+  },
 ];
