@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Day, dayFromNumber, dayNumber, formatDay } from '#shared/days.ts';
 import { type Cents, formatMoney } from '#shared/money.ts';
 import css from './HistoryChart.module.css';
@@ -24,6 +24,8 @@ export interface HistoryChartProps {
 const TOP = 30;
 const BOTTOM = 24;
 const RIGHT = 7;
+/** Between the amounts and the line. */
+const GAP = 8;
 
 const axisMoney = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const shortDay = (day: Day, withYear: boolean) => (withYear ? formatDay(day) : formatDay(day).slice(0, 6));
@@ -34,7 +36,10 @@ const shortDay = (day: Day, withYear: boolean) => (withYear ? formatDay(day) : f
  */
 export const HistoryChart = ({ points, label, shape = 'line', height = 190, until }: HistoryChartProps) => {
   const box = useRef<HTMLDivElement>(null);
+  const amounts = useRef<SVGGElement>(null);
   const [width, setWidth] = useState(0);
+  /** Where the line starts: beside the amounts, whose width depends on the text size of the device. */
+  const [left, setLeft] = useState(0);
   const [day, setDay] = useState<number | null>(null);
 
   useEffect(() => {
@@ -45,6 +50,9 @@ export const HistoryChart = ({ points, label, shape = 'line', height = 190, unti
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    if (amounts.current) setLeft(Math.ceil(amounts.current.getBBox().width) + GAP);
+  });
 
   const data = useMemo(() => points.map((point) => ({ at: dayNumber(point.day), value: point.value })), [points]);
   const scale = useMemo(() => scaleFor(data.map((point) => point.value)), [data]);
@@ -55,8 +63,8 @@ export const HistoryChart = ({ points, label, shape = 'line', height = 190, unti
   const end = Math.max(until ? dayNumber(until) : last.at, last.at);
   const span = Math.max(1, end - first.at);
   const isSingle = end === first.at;
-  const plot = Math.max(0, width - RIGHT);
-  const x = (at: number) => (isSingle ? plot : ((at - first.at) / span) * plot);
+  const plot = Math.max(1, width - RIGHT - left);
+  const x = (at: number) => left + (isSingle ? plot : ((at - first.at) / span) * plot);
   const y = (value: number) =>
     TOP + (1 - (value - scale.min) / Math.max(1, scale.max - scale.min)) * (height - TOP - BOTTOM);
 
@@ -80,8 +88,8 @@ export const HistoryChart = ({ points, label, shape = 'line', height = 190, unti
   const shownAt = shown && (shape === 'steps' ? day! : shown.at);
 
   const follow = (event: PointerEvent<HTMLDivElement>) => {
-    const left = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    setDay(Math.round(first.at + Math.min(1, Math.max(0, left / Math.max(1, plot))) * (end - first.at)));
+    const along = event.clientX - event.currentTarget.getBoundingClientRect().left - left;
+    setDay(Math.round(first.at + Math.min(1, Math.max(0, along / plot)) * (end - first.at)));
   };
   const leave = () => setDay(null);
   const move = (event: KeyboardEvent) => {
@@ -121,16 +129,18 @@ export const HistoryChart = ({ points, label, shape = 'line', height = 190, unti
           ))}
           {!isSingle && <path className={css.wash} d={`${line}V${height - BOTTOM}H${x(first.at)}Z`} />}
           {!isSingle && <path className={css.line} d={line} />}
-          {scale.ticks.map((tick) => (
-            <text key={tick} className={css.amount} x={0} y={y(tick) - 4}>
-              {scale.ticks[1]! - scale.ticks[0]! >= 100 ? axisMoney.format(tick / 100) : formatMoney(tick)}
-            </text>
-          ))}
+          <g ref={amounts}>
+            {scale.ticks.map((tick) => (
+              <text key={tick} className={css.amount} x={0} y={y(tick) - 4}>
+                {scale.ticks[1]! - scale.ticks[0]! >= 100 ? axisMoney.format(tick / 100) : formatMoney(tick)}
+              </text>
+            ))}
+          </g>
           {shownAt !== null && shown && (
             <line className={css.cross} x1={x(shownAt)} x2={x(shownAt)} y1={TOP - 6} y2={height - BOTTOM} />
           )}
           <circle className={css.dot} cx={shownAt === null ? endX : x(shownAt)} cy={y(current.value)} r={5} />
-          <text className={css.day} x={0} y={height - 6}>
+          <text className={css.day} x={left} y={height - 6}>
             {isSingle ? '' : shortDay(dayFromNumber(first.at), years)}
           </text>
           <text className={css.day} x={width} y={height - 6} textAnchor="end">

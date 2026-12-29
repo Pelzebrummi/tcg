@@ -40,6 +40,29 @@ describe('history', () => {
     fireEvent.keyDown(chart, { key: 'ArrowLeft' });
     expect(chart.getAttribute('aria-valuetext')).toBe('01.12.2026: 10,00\u00a0€');
   });
+  test('starts beside the amounts, not behind them', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(350);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(SVGGraphicsElement.prototype, 'getBBox').mockReturnValue(new DOMRect(0, 0, 42, 100));
+    const { container } = render(<HistoryChart points={points} label="Wert" />);
+    const starts = [...container.querySelectorAll('path')].map((path) =>
+      Number(/^M([\d.]+)/.exec(path.getAttribute('d')!)![1]),
+    );
+    expect(starts).toHaveLength(2);
+    for (const start of starts) expect(start).toBeGreaterThan(42);
+
+    const chart = screen.getByRole('slider');
+    fireEvent.pointerMove(chart, { clientX: starts[0] });
+    expect(chart.getAttribute('aria-valuetext')).toContain('01.12.2026');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
   test('survives a single day and no data', () => {
     const { container, rerender } = render(<HistoryChart points={points.slice(0, 1)} label="Preis" />);
     expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('01.12.2026: 10,00\u00a0€');

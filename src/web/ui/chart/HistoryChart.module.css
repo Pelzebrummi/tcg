@@ -37,12 +37,6 @@
   font: 500 0.8rem / 1 var(--font-label);
   font-variant-numeric: tabular-nums;
 }
-/* Written over the line where both meet. */
-.amount {
-  paint-order: stroke;
-  stroke: var(--card);
-  stroke-width: 3px;
-}
 .tip {
   position: absolute;
   top: 0;
