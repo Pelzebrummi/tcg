@@ -1,6 +1,90 @@
+import { addDays, berlinTime, type Day, dayOf, daysBetween } from '#shared/days.ts';
+import { snapshotDay } from '../collection/snapshot.ts';
 import type { AppContext } from '../context.ts';
+import { countPrints } from '../db/catalog-writer.ts';
+import { pruneImages } from '../images/cache.ts';
+import { log } from '../log.ts';
+import { lastBackup } from './backup.ts';
+import { readCatalogInfo, readPricesInfo } from './info.ts';
+import type { JobId } from './types.ts';
 
-/** Starts the daily run and catches up on missed ones. Returns a function that stops it. */
-export const startSchedule =
-  (_ctx: AppContext): (() => void) =>
-  () => {};
+/** Berlin time. The first is the daily run, the others fetch what is still missing then. */
+const RUNS = ['04:30', '05:30', '07:30', '09:30', '12:30'];
+/** Minutes after the start for another attempt, because after a power cut the router often needs longer than the server. */
+const AFTER_START = [15, 60, 180];
+const CATALOG_DAYS = 7;
+const IMAGE_CACHE_BYTES = 4 * 1024 ** 3;
+
+/** The latest planned run at a point in time. Before 04:30 that is the last one of the day before. */
+const latestRun = (now: Date): { day: Day; time: string } => {
+  const { day, hour, minute } = berlinTime(now);
+  const clock = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  const time = RUNS.findLast((run) => run <= clock);
+  return time ? { day, time } : { day: addDays(day, -1), time: RUNS.at(-1)! };
+};
+
+/** What is missing for the run of a day, in the order it should be fetched. */
+const dueJobs = ({ db, games, paths, jobs }: AppContext, day: Day): JobId[] => {
+  const failed = new Set(jobs.states().flatMap(({ id, state }) => (state === 'failed' ? id : [])));
+  const due: JobId[] = (['assets', 'fingerprints'] as const).filter((id) => failed.has(id));
+  const outdated: JobId[] = [];
+  for (const { meta, prices } of games) {
+    const catalog = readCatalogInfo(db, meta.id);
+    if (!catalog || countPrints(db, meta.id) === 0) due.push(`catalog:${meta.id}`);
+    else if (daysBetween(catalog.checked, day) >= CATALOG_DAYS) outdated.push(`catalog:${meta.id}`);
+    const priceDay = readPricesInfo(db, meta.id)?.day ?? '';
+    if ((prices.cardmarket || prices.tcgplayer) && priceDay < day) due.push(`prices:${meta.id}`);
+  }
+  if ((lastBackup(paths) ?? '') < day) due.push('backup');
+  return [...due, ...outdated];
+};
+
+/**
+ * Starts the daily run and catches up on missed ones. Returns a function that stops it.
+ * Every run only looks at what is missing, so it does not matter which of them were missed.
+ */
+export const startSchedule = (ctx: AppContext): (() => void) => {
+  const startedAt = ctx.now().getTime();
+  let handled = '';
+  let recordedDay: Day | null = null;
+  let prunedDay: Day | null = null;
+
+  const attempt = (what: string, action: () => void) => {
+    try {
+      action();
+    } catch (error) {
+      log.error(what, error);
+    }
+  };
+
+  const tick = () => {
+    const now = ctx.now();
+    const today = dayOf(now);
+    if (today !== recordedDay) {
+      recordedDay = today;
+      // Price jobs write the day again with new prices. This row is for the day on which none of them succeeds.
+      attempt('Der Tageswert der Sammlung ließ sich nicht speichern', () => snapshotDay(ctx, today));
+    }
+    const run = latestRun(now);
+    const extra = AFTER_START.filter((minutes) => now.getTime() - startedAt >= minutes * 60_000).length;
+    const key = `${run.day} ${run.time} ${extra}`;
+    if (key === handled) return;
+    const first = handled === '';
+    handled = key;
+    if (prunedDay !== run.day) {
+      prunedDay = run.day;
+      pruneImages(ctx.paths.images, IMAGE_CACHE_BYTES).catch((error) =>
+        log.error('Der Bildspeicher ließ sich nicht aufräumen', error),
+      );
+    }
+    // The model also has to be checked after an update of the app, which always is a start.
+    if (first) void ctx.jobs.run('assets');
+    attempt('Die Tagesaufgaben ließen sich nicht starten', () => {
+      for (const id of dueJobs(ctx, run.day)) if (!(first && id === 'assets')) void ctx.jobs.run(id);
+    });
+  };
+
+  tick();
+  const timer = setInterval(tick, 60_000);
+  return () => clearInterval(timer);
+};

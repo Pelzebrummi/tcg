@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { createCopies } from './copies.ts';
+import { type FakeInternet, fakeInternet, sampleGame, type TestWork, testWork } from './testing.ts';
+
+const FILE = 'https://tcgcsv.com/tcgplayer/92/groups';
+const UPDATED = 'https://tcgcsv.com/last-updated.txt';
+
+let web: FakeInternet;
+let work: TestWork;
+let now: Date;
+beforeEach(async () => {
+  web = await fakeInternet();
+  now = new Date('2026-12-28T03:30:10Z');
+  work = testWork(web.net, sampleGame(), () => now);
+  web.pages.set(FILE, '{"results":[1]}');
+  web.pages.set(UPDATED, '2026-12-27T20:05:28+0000');
+});
+afterEach(async () => {
+  work.close();
+  await web.close();
+});
+const read = () => createCopies(work).read(FILE);
+const loaded = () => web.asked.filter((url) => url === FILE).length;
+
+test('fetches a file at most once in 24 hours, also across restarts and jobs', async () => {
+  expect(await read()).toEqual({ text: '{"results":[1]}', day: '2026-12-28' });
+  web.pages.set(FILE, '{"results":[2]}');
+  web.pages.set(UPDATED, '2026-12-28T20:05:28+0000');
+  now = new Date('2026-12-29T02:00:00Z');
+  expect(await read()).toEqual({ text: '{"results":[1]}', day: '2026-12-28' });
+  now = new Date('2026-12-29T03:30:20Z');
+  expect(await read()).toEqual({ text: '{"results":[2]}', day: '2026-12-29' });
+  expect(loaded()).toBe(2);
+});
+
+test('does not fetch again as long as the source has nothing newer', async () => {
+  await read();
+  now = new Date('2026-12-30T03:30:20Z');
+  expect((await read()).day).toBe('2026-12-28');
+  expect(loaded()).toBe(1);
+});
+
+test('waits the few seconds that are missing to a full day, so a daily run is not skipped', async () => {
+  await read();
+  web.pages.set(UPDATED, '2026-12-28T20:05:28+0000');
+  now = new Date('2026-12-29T03:30:09.900Z');
+  await read();
+  expect(loaded()).toBe(2);
+});
+
+test('never keeps a damaged answer', async () => {
+  web.pages.set(FILE, '{"results":[1');
+  await expect(read()).rejects.toThrow('tcgcsv.com');
+  web.pages.set(FILE, '{"results":[1]}');
+  expect((await read()).text).toBe('{"results":[1]}');
+});
+
+test('shows an old copy without asking the source', async () => {
+  const copies = createCopies(work);
+  expect(copies.stored(FILE)).toBeNull();
+  await copies.read(FILE);
+  now = new Date('2027-02-01T00:00:00Z');
+  expect(copies.stored(FILE)).toMatchObject({ text: '{"results":[1]}', at: new Date('2026-12-28T03:30:10Z') });
+  expect(web.asked).toEqual([FILE]);
+});

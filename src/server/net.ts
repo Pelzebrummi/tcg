@@ -36,7 +36,7 @@ export interface Net {
 const PAUSES: Record<string, number> = { 'tcgcsv.com': 120 };
 const WAITS = [1000, 4000, 10_000];
 
-const sha256Of = async (file: string): Promise<string> => {
+export const sha256Of = async (file: string): Promise<string> => {
   const hash = createHash('sha256');
   await pipeline(createReadStream(file), hash);
   return hash.digest('hex');

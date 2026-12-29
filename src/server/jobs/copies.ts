@@ -1,0 +1,75 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { type Day, dayOf } from '#shared/days.ts';
+import { SourceError } from '../net.ts';
+import { readText } from './read-text.ts';
+import type { Work } from './work.ts';
+
+/** Folder of the copies below the download folder of a game. */
+export const COPIES = 'tcgcsv';
+const UPDATED_URL = 'https://tcgcsv.com/last-updated.txt';
+const DAY_MS = 86_400_000;
+/** The daily run starts at the same minute every day. This much is waited for instead of skipping a day. */
+const PATIENCE_MS = 4 * 60_000;
+
+export interface Copies {
+  /** The file, from disk if it was fetched less than 24 hours ago or the source has nothing newer. */
+  read(url: string): Promise<{ text: string; day: Day }>;
+  /** What is on disk, however old it is. */
+  stored(url: string): { text: string; at: Date } | null;
+}
+
+/** Whether an address has to go through the copies. */
+export const needsCopy = (url: string): boolean => new URL(url).host === 'tcgcsv.com' && url !== UPDATED_URL;
+
+/**
+ * tcgcsv.com allows one sync per file in 24 hours. Every access to it goes through these copies, so restarts, retries
+ * and jobs that need the same file keep to that by themselves. The time of the file on disk is the time of the sync.
+ */
+export const createCopies = ({ dir, net, now, signal }: Pick<Work, 'dir' | 'net' | 'now' | 'signal'>): Copies => {
+  const folder = path.join(dir, COPIES);
+  const fileOf = (url: string) => path.join(folder, new URL(url).pathname.slice(1).replaceAll('/', '_'));
+  let updated: Promise<number> | undefined;
+  const lastUpdated = () => {
+    updated ??= readText(net, UPDATED_URL, signal).then(({ text }) => {
+      const time = Date.parse(text?.trim() ?? '');
+      if (Number.isNaN(time)) throw new SourceError('tcgcsv.com nennt keinen Stand seiner Daten.');
+      return time;
+    });
+    return updated;
+  };
+
+  const usable = async (file: string): Promise<boolean> => {
+    if (!existsSync(file)) return false;
+    const at = statSync(file).mtimeMs;
+    const missing = at + DAY_MS - now().getTime();
+    if (missing > PATIENCE_MS && missing <= DAY_MS) return true;
+    if ((await lastUpdated()) <= at) return true;
+    if (missing > 0 && missing <= PATIENCE_MS) await sleep(missing, undefined, { signal });
+    return false;
+  };
+
+  return {
+    read: async (url) => {
+      const file = fileOf(url);
+      if (!(await usable(file))) {
+        const { text } = await readText(net, url, signal);
+        try {
+          JSON.parse(text ?? '');
+        } catch (error) {
+          throw new SourceError('Die Antwort von tcgcsv.com ist unvollständig.', null, error);
+        }
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(`${file}.neu`, text ?? '');
+        utimesSync(`${file}.neu`, now(), now());
+        renameSync(`${file}.neu`, file);
+      }
+      return { text: readFileSync(file, 'utf8'), day: dayOf(statSync(file).mtime) };
+    },
+    stored: (url) => {
+      const file = fileOf(url);
+      return existsSync(file) ? { text: readFileSync(file, 'utf8'), at: statSync(file).mtime } : null;
+    },
+  };
+};
