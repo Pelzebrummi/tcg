@@ -7,18 +7,18 @@
   padding-inline: 12px;
   text-align: center;
 }
-.state svg {
+.state > svg {
   margin-bottom: 4px;
   color: var(--ink-2);
 }
-.state h2 {
+.state > h2 {
   font-size: var(--size-title);
 }
-.state p {
+.state > p {
   color: var(--ink-2);
   text-wrap: pretty;
 }
-.state button {
+.state > button {
   margin-top: 10px;
 }
 .waiting {
