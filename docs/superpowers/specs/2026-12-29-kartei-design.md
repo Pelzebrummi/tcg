@@ -65,9 +65,10 @@ Browser ohne Server, Erkennung über einen Cloud-Dienst, andere App-Sprachen als
 | TCGdex | seit Jahren etabliert | fast nichts auf Koreanisch und Chinesisch, deutsche Bilder nur zu 72 %, mehrere Sets falsch mit Cardmarket verknüpft |
 | pokemontcg.io, Scrydex | | endet am 1. März 2027, beziehungsweise kostenpflichtig |
 
-Gegen das Risiko des jungen Projekts: Modell, Fingerabdrücke und ein Katalogstand liegen als eigene Kopie in den
-Releases dieses Repositorys. Fällt die Quelle weg, laufen Sammlung, Preise und Scan weiter; nur neue Sets fehlen, bis
-ein anderes Katalogmodul sie liefert. Dafür merkt sich der Katalog auch die TCGdex-Nummern.
+Gegen das Risiko des jungen Projekts: Modell und Fingerabdrücke liegen als eigene Kopie in den Releases dieses
+Repositorys, der Katalog liegt in `catalog.db` auf dem eigenen Server. Fällt die Quelle weg, laufen Sammlung, Preise und
+Scan weiter; nur neue Sets fehlen, bis ein anderes Katalogmodul sie liefert. Dafür merkt sich der Katalog auch die
+TCGdex-Nummern. Eine Kopie der Kartendaten wird nicht veröffentlicht, weil die Kartentexte den Verlagen gehören.
 
 ### Wie das Ganze läuft
 

@@ -25,8 +25,11 @@ const Gate = () => {
   return <Waiting text="Verbinde mit deiner Kartei …" />;
 };
 
+/** Every start asks the server for news, also when the stored data is only a moment old. */
+const refresh = () => void queryClient.invalidateQueries();
+
 export const App = () => (
-  <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+  <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={refresh}>
     <Gate />
     <Toaster />
   </PersistQueryClientProvider>
