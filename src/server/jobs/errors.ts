@@ -1,4 +1,5 @@
 import { ImportRefused } from '../db/catalog-writer.ts';
+import { FAULT_MESSAGES, faultOf } from '../faults.ts';
 import { HttpError } from '../http.ts';
 import { SourceError } from '../net.ts';
 
@@ -10,12 +11,9 @@ export const explain = (error: unknown): string => {
   if ([JobError, SourceError, ImportRefused, HttpError].some((known) => error instanceof known)) {
     return (error as Error).message;
   }
-  const code = (error as { code?: unknown } | null)?.code;
-  if (code === 'ENOSPC' || code === 'SQLITE_FULL') return 'Der Speicherplatz reicht nicht aus.';
-  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS' || code === 'SQLITE_READONLY') {
-    return 'Kartei darf im Datenordner nicht schreiben.';
-  }
+  const fault = faultOf(error);
+  if (fault) return FAULT_MESSAGES[fault];
   // Game modules explain in German why they refuse something, with a plain Error.
-  if (error instanceof Error && error.constructor === Error && code === undefined) return error.message;
+  if (error instanceof Error && error.constructor === Error && !('code' in error)) return error.message;
   return `Unerwarteter Fehler: ${error instanceof Error ? error.message : String(error)}`;
 };

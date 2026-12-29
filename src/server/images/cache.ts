@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { ImageWidth } from '#games/types.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
+import { log } from '../log.ts';
 import { SourceError } from '../net.ts';
 import { createLimit } from './limit.ts';
 import { imageType } from './type.ts';
@@ -42,6 +43,7 @@ const limited = createLimit(6);
 const running = new Map<string, Promise<CachedImage>>();
 /** Sources that did not answer, by host, and until when they are left alone. */
 const pausedUntil = new Map<string, number>();
+const isPaused = (host: string): boolean => (pausedUntil.get(host) ?? 0) > Date.now();
 
 /** Age in milliseconds, null when the file does not exist. */
 const ageOf = async (file: string): Promise<number | null> => {
@@ -81,7 +83,7 @@ const readBody = async (answer: Response, silence: NodeJS.Timeout): Promise<Buff
 
 const fetchImage = async (net: Context['net'], url: string, file: string, missing: string): Promise<CachedImage> => {
   const { host } = new URL(url);
-  if ((pausedUntil.get(host) ?? 0) > Date.now()) throw unavailable();
+  if (isPaused(host)) throw unavailable();
   const silent = new AbortController();
   const silence = setTimeout(() => silent.abort(), SILENCE_MS);
   const signal = AbortSignal.any([silent.signal, AbortSignal.timeout(MAX_MS)]);
@@ -94,14 +96,20 @@ const fetchImage = async (net: Context['net'], url: string, file: string, missin
       await writeFile(missing, '');
       throw notFound(NO_PICTURE);
     }
-    if (signal.aborted || (error instanceof SourceError && error.status === null))
+    if (signal.aborted || (error instanceof SourceError && error.status === null)) {
+      // Several pictures were on their way at the same time, one line is enough.
+      if (!isPaused(host)) log.warn(`${host} antwortet nicht. Eine Minute lang kommen von dort keine Kartenbilder.`);
       pausedUntil.set(host, Date.now() + PAUSE_MS);
+    } else log.warn(`Das Kartenbild ${url} ließ sich nicht laden`, (error as Error).message);
     throw unavailable();
   } finally {
     clearTimeout(silence);
   }
   const type = imageType(bytes);
-  if (!type) throw unavailable();
+  if (!type) {
+    log.warn(`Unter ${url} liegt kein Bild.`);
+    throw unavailable();
+  }
   await mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${randomBytes(6).toString('hex')}.part`;
   try {

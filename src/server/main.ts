@@ -1,63 +1,70 @@
+import type { FastifyInstance } from 'fastify';
 import { GAMES } from '#games/index.ts';
 import { createApp } from './app.ts';
 import { createFolders, loadConfig, paths } from './config.ts';
 import type { AppContext } from './context.ts';
-import { MigrationError, openDatabases } from './db/open.ts';
+import { openDatabases } from './db/open.ts';
 import { createJobs } from './jobs/runner.ts';
 import { startSchedule } from './jobs/schedule.ts';
 import { log } from './log.ts';
-import { createMaintenanceApp } from './maintenance.ts';
+import { openOrExplain } from './maintenance.ts';
 import { createNet } from './net.ts';
 import { createRecogniser } from './scan/client.ts';
+import { storageWarnings } from './status/storage.ts';
 
 const config = loadConfig();
 const p = paths(config.dataDir);
-const listen = { host: '::', port: config.port };
 
-/** Stops within the ten seconds Docker allows before it kills the process. */
-const onStop = (stop: () => Promise<void>) => {
-  let stopping = false;
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-    process.on(signal, () => {
-      if (stopping) return;
-      stopping = true;
-      log.info('Kartei wird beendet.');
-      setTimeout(() => process.exit(1), 8000).unref();
-      stop().then(
-        () => process.exit(0),
-        (error) => {
-          log.error('Beim Beenden ist etwas schiefgegangen', error);
-          process.exit(1);
-        },
-      );
-    });
+/** An empty host stands for all addresses. Unlike '::' it also works when the kernel does not know IPv6. */
+const listen = (app: FastifyInstance) => app.listen({ host: '', port: config.port });
+
+/** Ends what is running at the moment. */
+let stop: () => Promise<void> = async () => {};
+let stopping = false;
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    log.info('Kartei wird beendet.');
+    // Docker allows ten seconds before it kills the process.
+    setTimeout(() => process.exit(1), 8000).unref();
+    stop().then(
+      () => process.exit(0),
+      (error) => {
+        log.error('Beim Beenden ist etwas schiefgegangen', error);
+        process.exit(1);
+      },
+    );
+  });
+}
+
+const open = async () => {
+  createFolders(p);
+  const db = openDatabases(p);
+  try {
+    // What is saved has to survive a power cut. The photo of a card, for example, is deleted right afterwards.
+    db.pragma('main.synchronous = FULL');
+    const net = createNet(config.version);
+    const base = { config, paths: p, db, games: GAMES, recogniser: createRecogniser(p), net, now: () => new Date() };
+    const ctx: AppContext = { ...base, jobs: createJobs(base) };
+    return { ctx, app: await createApp(ctx) };
+  } catch (error) {
+    db.close();
+    throw error;
   }
 };
 
-const start = async () => {
-  createFolders(p);
-  const db = openDatabases(p);
-  const net = createNet(config.version);
-  const base = { config, paths: p, db, games: GAMES, recogniser: createRecogniser(p), net, now: () => new Date() };
-  const ctx: AppContext = { ...base, jobs: createJobs(base) };
-  const app = await createApp(ctx);
-  await app.listen(listen);
-  log.info(`Kartei ${config.version} läuft auf Port ${config.port}, Daten in ${config.dataDir}`);
-  const stopSchedule = startSchedule(ctx);
-  onStop(async () => {
-    stopSchedule();
-    await app.close();
-    await Promise.all([ctx.jobs.stop(), ctx.recogniser.stop()]);
-    db.close();
-  });
+const { ctx, app } = await openOrExplain(open, config.version, async (page) => {
+  stop = () => page.close();
+  await listen(page);
+});
+await listen(app);
+log.info(`Kartei ${config.version} läuft auf Port ${config.port}, Daten in ${config.dataDir}`);
+for (const warning of await storageWarnings(config.dataDir)) log.warn(warning);
+const stopSchedule = startSchedule(ctx);
+stop = async () => {
+  stopSchedule();
+  await app.close();
+  await Promise.all([ctx.jobs.stop(), ctx.recogniser.stop()]);
+  ctx.db.close();
 };
-
-try {
-  await start();
-} catch (error) {
-  if (!(error instanceof MigrationError)) throw error;
-  log.error('Die Sammlung konnte nicht geöffnet werden, Kartei zeigt eine Wartungsseite', error);
-  const app = createMaintenanceApp(error.message, config.version);
-  await app.listen(listen);
-  onStop(() => app.close());
-}

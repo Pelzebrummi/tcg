@@ -302,15 +302,15 @@ const load: CatalogSource['load'] = async (io, out) => {
   }
 };
 
-/** Changes with the curated tables too, so that an app update takes effect without waiting for news from the source. */
+/** Changes with the curated tables, so that an app update takes effect without waiting for news from the source. */
 const TABLES = createHash('sha1')
   .update(JSON.stringify([setFile, overrideFile]))
   .digest('hex')
   .slice(0, 8);
 
 export const catalog: CatalogSource = {
-  revision: 1,
+  revision: `1 ${TABLES}`,
   minPrints: 500,
-  version: async (io) => `${await tcgcsvClient(io, TCG_CATEGORY).version()} ${TABLES}`,
+  version: (io) => tcgcsvClient(io, TCG_CATEGORY).version(),
   load,
 };

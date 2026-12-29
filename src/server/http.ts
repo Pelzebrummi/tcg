@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { ApiError } from '#shared/api.ts';
+import { FAULT_MESSAGES, faultOf } from './faults.ts';
 import { log } from './log.ts';
 
 /** An error whose German message may be shown to the user. */
@@ -33,6 +34,7 @@ const hasLeft = (request: FastifyRequest, error: Error & { code?: string }): boo
 export const registerErrors = (app: FastifyInstance): void => {
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     const status = error instanceof HttpError ? error.status : (error.statusCode ?? 500);
+    const fault = faultOf(error);
     const body: ApiError =
       error instanceof HttpError
         ? { code: error.code, message: error.message }
@@ -40,8 +42,15 @@ export const registerErrors = (app: FastifyInstance): void => {
           ? { code: 'too-large', message: 'Die Datei ist zu groß.' }
           : status < 500
             ? { code: 'bad-request', message: 'Die Anfrage war ungültig.' }
-            : { code: 'internal', message: 'Auf dem Server ist ein Fehler aufgetreten.' };
-    if (status >= 500 && !hasLeft(request, error)) log.error(`${request.method} ${request.url.split('?')[0]}`, error);
+            : {
+                code: 'internal',
+                message: fault ? FAULT_MESSAGES[fault] : 'Auf dem Server ist ein Fehler aufgetreten.',
+              };
+    // 502 stands for a source of pictures that does not deliver. The picture cache logs that once and not per picture.
+    if (status >= 500 && status !== 502 && !hasLeft(request, error)) {
+      const place = `${request.method} ${request.url.split('?')[0]}`;
+      log.error(place, error instanceof HttpError ? error.message : error);
+    }
     return reply.status(status).send(body);
   });
 };

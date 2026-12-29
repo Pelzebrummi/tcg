@@ -119,7 +119,7 @@ export const runChange = (
       JSON.stringify(ids),
     );
     const { factors } = getSettings(db, userId);
-    writeDay(db, valueEntries(db, livingEntries(db, userId, ids), factors, today), today);
+    writeDay(db, userId, valueEntries(db, livingEntries(db, userId, ids), factors, today), today);
 
     const { lastInsertRowid } = db
       .prepare(

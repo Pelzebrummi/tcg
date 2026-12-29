@@ -37,6 +37,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   source.closeAllConnections();
   await new Promise((done) => source.close(done));
   ctx.close();
@@ -185,14 +186,17 @@ test.each([403, 404])('remembers for an hour that the source has no picture, ans
 });
 
 test('asks again soon after a temporary failure', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   handle = (_request, response) => response.writeHead(503).end();
   expect((await get('/api/img/pokemon/240/aa01')).statusCode).toBe(502);
+  expect(warned.mock.calls).toEqual([[expect.stringMatching(/Kartenbild.*\/240\/aa01.*503/)]]);
   handle = (_request, response) => response.end(AVIF);
   expect((await get('/api/img/pokemon/240/aa01')).statusCode).toBe(200);
 });
 
 test('waits only once for a source that does not answer, so that the browser has connections left', async () => {
   const { file } = await getImage(ctx, 'pokemon', 240, 'known');
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   // Some get no answer at all, some only the beginning.
   handle = (request, response) => void (request.url!.endsWith('1') && response.write(AVIF.subarray(0, 50)));
@@ -204,6 +208,7 @@ test('waits only once for a source that does not answer, so that the browser has
   await vi.waitFor(() => expect(refused).toEqual(Array(8).fill(502)));
   await expect(getImage(ctx, 'pokemon', 480, 'card-0')).rejects.toMatchObject({ status: 502 });
   expect(asked).toHaveLength(7);
+  expect(warned.mock.calls).toEqual([[expect.stringMatching(/127\.0\.0\.1:\d+ antwortet nicht/)]]);
   expect((await getImage(ctx, 'pokemon', 240, 'known')).file).toBe(file);
   expect(stored()).toEqual(['known']);
 

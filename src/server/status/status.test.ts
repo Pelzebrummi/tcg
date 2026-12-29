@@ -6,7 +6,7 @@ import { openCatalogDb } from '../db/open.ts';
 import { writeCatalogInfo, writePricesInfo } from '../jobs/info.ts';
 import { GUEST, type TestContext, testContext, testServer } from '../testing.ts';
 import { registerStatus } from './routes.ts';
-import { mountType, spaceWarning } from './storage.ts';
+import { mountOf, placeWarning, spaceWarning } from './storage.ts';
 
 let ctx: TestContext;
 beforeEach(async () => {
@@ -111,13 +111,23 @@ describe('storage', () => {
     'shfs /mnt/my\\040folder fuse.shfs rw 0 0',
   ].join('\n');
 
-  test('finds the file system of a folder by the closest mount', () => {
-    expect(mountType(mounts, '/config')).toBe('fuse.shfs');
-    expect(mountType(mounts, '/config/data')).toBe('fuse.shfs');
-    expect(mountType(mounts, '/config/cache/x')).toBe('btrfs');
-    expect(mountType(mounts, '/configuration')).toBe('overlay');
-    expect(mountType(mounts, '/mnt/my folder')).toBe('fuse.shfs');
-    expect(mountType('', '/config')).toBeNull();
+  test('finds the closest mount of a folder', () => {
+    expect(mountOf(mounts, '/config')).toEqual({ target: '/config', type: 'fuse.shfs' });
+    expect(mountOf(mounts, '/config/data')?.type).toBe('fuse.shfs');
+    expect(mountOf(mounts, '/config/cache/x')?.type).toBe('btrfs');
+    expect(mountOf(mounts, '/configuration')).toEqual({ target: '/', type: 'overlay' });
+    expect(mountOf(mounts, '/mnt/my folder')?.type).toBe('fuse.shfs');
+    expect(mountOf('', '/config')).toBeNull();
+  });
+
+  test('warns when the folder is a part of the container, which the next update throws away', () => {
+    const lost = expect.stringContaining('Beim nächsten Update ist deine Sammlung weg.');
+    expect(placeWarning(mounts, '/data', true)).toEqual(lost);
+    expect(placeWarning('/dev/loop2 / btrfs rw 0 0', '/config', true)).toEqual(lost);
+    expect(placeWarning('/dev/sda1 / ext4 rw 0 0', '/home/me/data', false)).toBeNull();
+    expect(placeWarning(mounts, '/config', true)).toContain('/mnt/user');
+    expect(placeWarning(mounts, '/config/cache', true)).toBeNull();
+    expect(placeWarning('', 'D:/data', false)).toBeNull();
   });
 
   test('warns about little space', () => {

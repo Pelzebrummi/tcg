@@ -229,7 +229,8 @@ Darauf kommt es an:
 - **Zuordnungen bleiben bestehen.** `knownPairs` liefert die bisherigen. Sie gelten weiter, solange es das Produkt unter
   diesem Namen gibt.
 - `revision` erhöhst du, wenn das Modul aus derselben Quelle etwas anderes macht, zum Beispiel andere Namen. Nur dann
-  lesen bereits installierte Apps den Katalog neu ein, obwohl sich die Quelle nicht geändert hat.
+  lesen bereits installierte Apps den Katalog nach dem Update neu ein, obwohl sich die Quelle nicht geändert hat. Gibt es
+  Dateien mit eigenen Korrekturen, gehört ihre Prüfsumme dazu, wie in `src/games/cyberpunk/catalog.ts`.
 - `minPrints` schützt die Sammlung: Liefert eine Quelle weniger Karten, bleibt der alte Katalog. Setze die Zahl knapp
   unter die echte Anzahl.
 - `alt` wählt die Preisspalte bei Cardmarket. Bei One Piece stehen alle Preise in der normalen Spalte. Bei Spielen, die

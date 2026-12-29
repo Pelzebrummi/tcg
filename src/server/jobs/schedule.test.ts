@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { JobState } from '#shared/api.ts';
@@ -38,7 +38,7 @@ const setPrices = (day: Day) => {
 };
 const setCatalog = (day: Day) => {
   const cat = openCatalogDb(ctx.paths.catalogDb);
-  writeCatalogInfo(cat, 'pokemon', { version: '1', day, checked: day, sets: 3, prints: 6, notes: [] });
+  writeCatalogInfo(cat, 'pokemon', { version: '1/v1', day, checked: day, sets: 3, prints: 6, notes: [] });
   cat.close();
 };
 const setBackup = (day: Day) => writeFileSync(path.join(ctx.paths.backups, `kartei-${day}.db`), '');
@@ -100,15 +100,36 @@ afterEach(() => {
 });
 
 describe('at start', () => {
-  test('fetches everything that is missing, in a sensible order', () => {
+  test('fetches everything that is missing, first what is needed to look for cards', () => {
+    ctx.games = ['pokemon', 'chess'].map((id) =>
+      sampleGame({
+        meta: { ...sampleGame().meta, id },
+        prices: { cardmarket: { game: 6, alt: '-holo' }, tcgplayer: null },
+      }),
+    );
     begin('2026-12-29T14:00:00Z');
-    expect(log).toEqual(['15:00 assets', '15:00 catalog:pokemon', '15:00 prices:pokemon', '15:00 backup']);
+    expect(log).toEqual([
+      '15:00 catalog:pokemon',
+      '15:00 catalog:chess',
+      '15:00 assets',
+      '15:00 prices:pokemon',
+      '15:00 prices:chess',
+      '15:00 backup',
+    ]);
   });
 
   test('only looks after the recognition when everything else is there', () => {
     settled('2026-12-29');
     begin('2026-12-29T14:00:00Z');
     expect(log).toEqual(['15:00 assets']);
+  });
+
+  test('imports the catalogue again when an update of the app makes something else of it', () => {
+    settled('2026-12-29');
+    const { catalog } = ctx.games[0]!;
+    ctx.games = [sampleGame({ catalog: { ...catalog, revision: 2 } })];
+    begin('2026-12-29T14:00:00Z');
+    expect(log).toEqual(['15:00 catalog:pokemon', '15:00 assets']);
   });
 
   test('before 04:30 yesterday’s run counts, not today’s', () => {
@@ -131,6 +152,19 @@ describe('at start', () => {
       ['15:00', '15:15', '16:00', '18:00'].map((time) => `${time} prices:pokemon`),
     );
     expect(log.filter((line) => line.endsWith('assets'))).toHaveLength(4);
+  });
+
+  test('the folder of the backups may be gone, and a day in the future does not count', () => {
+    settled('2026-12-28');
+    setBackup('2031-01-01');
+    begin('2026-12-29T14:00:00Z');
+    expect(log).toEqual(['15:00 assets', '15:00 prices:pokemon', '15:00 backup']);
+    stop();
+    log = [];
+    rmSync(ctx.paths.backups, { recursive: true });
+    outcome = () => 'failed';
+    begin('2026-12-29T15:00:00Z');
+    expect(log).toEqual(['16:00 assets', '16:00 backup']);
   });
 
   test('skips prices of games without a source', () => {

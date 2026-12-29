@@ -7,7 +7,7 @@ import { addEntry } from '../collection/service.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict, notFound } from '../http.ts';
 import { getSettings } from '../settings/service.ts';
-import { copyPhoto, dropFile, durably, finishPart, photoName, writePart } from './files.ts';
+import { copyPhoto, dropFile, finishPart, photoName, writePart } from './files.ts';
 import { readInfos, type ScanRow } from './info.ts';
 import { createQueue, obstacle } from './queue.ts';
 import { tidy } from './tidy.ts';
@@ -67,7 +67,7 @@ export const createScans = (ctx: AppContext) => {
       const insert = db.prepare(
         `INSERT INTO main.scan (id, user_id, state, created_at) VALUES (?, ?, 'waiting', ?) RETURNING *`,
       );
-      return durably(db, () => insert.get(id, userId, ctx.now().toISOString()) as ScanRow);
+      return insert.get(id, userId, ctx.now().toISOString()) as ScanRow;
     } finally {
       dropFile(part);
     }
@@ -116,17 +116,15 @@ export const createScans = (ctx: AppContext) => {
       const file = fileOf(id);
       const isOpen = find(userId, id).closed_at === null;
       const photo = isOpen && getSettings(db, userId).keepPhotos && existsSync(file) ? photoName(id) : null;
-      const result = durably(db, () =>
-        writeTransaction(db, () => {
-          const close = db.prepare('UPDATE main.scan SET closed_at = ? WHERE id = ? AND closed_at IS NULL');
-          close.run(ctx.now().toISOString(), id);
-          // The request id makes a repetition give the first answer again instead of adding the card twice.
-          const change = addEntry(ctx, userId, { ...input, requestId: `scan-${id}` }, photo);
-          // A line that already has a photo keeps that one.
-          if (photo && change.rows[0]?.photo === photo) copyPhoto(file, path.join(paths.photos, photo));
-          return change;
-        }),
-      );
+      const result = writeTransaction(db, () => {
+        const close = db.prepare('UPDATE main.scan SET closed_at = ? WHERE id = ? AND closed_at IS NULL');
+        close.run(ctx.now().toISOString(), id);
+        // The request id makes a repetition give the first answer again instead of adding the card twice.
+        const change = addEntry(ctx, userId, { ...input, requestId: `scan-${id}` }, photo);
+        // A line that already has a photo keeps that one.
+        if (photo && change.rows[0]?.photo === photo) copyPhoto(file, path.join(paths.photos, photo));
+        return change;
+      });
       dropFile(file);
       waiting.finished(id);
       return result;

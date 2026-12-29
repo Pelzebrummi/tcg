@@ -1,13 +1,24 @@
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  copyFileSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createFolders, type Paths, paths } from '../config.ts';
+import { FAULT_MESSAGES } from '../faults.ts';
 import { pokemonSample } from '../testing.ts';
 import { APP_MIGRATIONS } from './app-schema.ts';
 import { ImportRefused, importCatalog, priceKey, readPriceRefs } from './catalog-writer.ts';
-import { type MigrationError, openAppDb, openCatalogDb } from './open.ts';
+import { backupTo, type MigrationError, openAppDb, openCatalogDb, openDatabases } from './open.ts';
 
 let dir: string;
 let p: Paths;
@@ -32,6 +43,17 @@ const addUser = (file: string) => {
   db.close();
 };
 
+/** Overwrites the first page of a table. */
+const damagePage = (file: string, table: string) => {
+  const db = new BetterSqlite3(file, { readonly: true });
+  const page = db.prepare('SELECT rootpage FROM sqlite_schema WHERE name = ?').pluck().get(table) as number;
+  const size = db.pragma('page_size', { simple: true }) as number;
+  db.close();
+  const fd = openSync(file, 'r+');
+  writeSync(fd, Buffer.alloc(size, 'x'), 0, size, (page - 1) * size);
+  closeSync(fd);
+};
+
 describe('app.db', () => {
   test('gets the current schema and stays as it is on the next start', () => {
     openAppDb(p).close();
@@ -43,7 +65,19 @@ describe('app.db', () => {
     expect(readdirSync(p.backups)).toEqual([]);
   });
 
-  test('is copied before a migration and unchanged when the migration fails', () => {
+  test('is copied before a migration', () => {
+    openAppDb(p).close();
+    addUser(p.appDb);
+    const now = new Date('2026-12-29T02:30:00Z');
+    openAppDb(p, [...APP_MIGRATIONS, (db) => db.exec('DELETE FROM user')], now).close();
+    expect(readdirSync(p.backups)).toEqual(['vor-update-2026-12-29T02-30-00-000Z.db']);
+    const copy = new BetterSqlite3(path.join(p.backups, 'vor-update-2026-12-29T02-30-00-000Z.db'), { readonly: true });
+    expect(copy.pragma('user_version', { simple: true })).toBe(APP_MIGRATIONS.length);
+    expect(copy.prepare('SELECT count(*) FROM user').pluck().get()).toBe(1);
+    copy.close();
+  });
+
+  test('is unchanged when a migration fails, and the attempt leaves no copy behind', () => {
     openAppDb(p).close();
     addUser(p.appDb);
     const broken = [
@@ -54,15 +88,22 @@ describe('app.db', () => {
       },
     ];
     expect(failure(() => openAppDb(p, broken)).reason).toBe('failed');
+    expect(readdirSync(p.backups)).toEqual([]);
     const db = openAppDb(p);
     expect(db.pragma('user_version', { simple: true })).toBe(APP_MIGRATIONS.length);
     expect(db.prepare('SELECT count(*) FROM user').pluck().get()).toBe(1);
     expect(db.prepare(`SELECT count(*) FROM sqlite_schema WHERE name = 'extra'`).pluck().get()).toBe(0);
     db.close();
-    const [backup] = readdirSync(p.backups);
-    const copy = new BetterSqlite3(path.join(p.backups, backup!), { readonly: true });
-    expect(copy.prepare('SELECT count(*) FROM user').pluck().get()).toBe(1);
-    copy.close();
+  });
+
+  test('a copy that breaks off leaves nothing behind', () => {
+    openAppDb(p).close();
+    addUser(p.appDb);
+    damagePage(p.appDb, 'user');
+    const db = new BetterSqlite3(p.appDb);
+    expect(() => backupTo(db, path.join(p.backups, 'kartei-2026-12-28.db'))).toThrow('malformed');
+    db.close();
+    expect(readdirSync(p.backups)).toEqual([]);
   });
 
   test('of a newer app version is refused and not touched', () => {
@@ -76,6 +117,51 @@ describe('app.db', () => {
     expect(readFileSync(p.appDb).equals(before)).toBe(true);
   });
 
+  describe('after the process was killed', () => {
+    const add = (db: BetterSqlite3.Database, name: string) =>
+      db.prepare(`INSERT INTO user (name, password, created_at) VALUES (?, 'x', '2026-12-29')`).run(name);
+    /** Closes a database, but leaves the files as they were before: that is what a killed process leaves behind. */
+    const kill = (db: BetterSqlite3.Database) => {
+      const files = [p.appDb, `${p.appDb}-wal`].map((file) => [file, readFileSync(file)] as const);
+      db.close();
+      for (const [file, content] of files) writeFileSync(file, content);
+    };
+    const names = () => {
+      const db = openAppDb(p);
+      const found = db.prepare('SELECT name FROM user ORDER BY id').pluck().all();
+      expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
+      db.close();
+      return found;
+    };
+
+    test('a backup copied over it does not get the last changes of the old one', () => {
+      const db = openAppDb(p);
+      add(db, 'Anna');
+      const backup = path.join(p.backups, 'kartei-2026-12-28.db');
+      backupTo(db, backup);
+      for (let i = 0; i < 50; i++) add(db, `Accident ${i}`);
+      kill(db);
+      copyFileSync(backup, p.appDb);
+      expect(names()).toEqual(['Anna']);
+    });
+
+    test('its own last changes are still there, also right after a backup was restored', () => {
+      const first = openAppDb(p);
+      add(first, 'Anna');
+      kill(first);
+      expect(names()).toEqual(['Anna']);
+      const db = openAppDb(p);
+      const backup = path.join(p.backups, 'kartei-2026-12-28.db');
+      backupTo(db, backup);
+      db.close();
+      copyFileSync(backup, p.appDb);
+      const restored = openAppDb(p);
+      add(restored, 'Ben');
+      kill(restored);
+      expect(names()).toEqual(['Anna', 'Ben']);
+    });
+  });
+
   test('that is damaged is reported and not replaced', () => {
     writeFileSync(p.appDb, 'this is not a database, but it is somebody’s file '.repeat(100));
     const before = readFileSync(p.appDb);
@@ -85,11 +171,54 @@ describe('app.db', () => {
 });
 
 describe('catalog.db', () => {
-  test('that is damaged is rebuilt', () => {
-    writeFileSync(p.catalogDb, 'garbage '.repeat(1000));
-    const db = openCatalogDb(p.catalogDb);
-    expect(db.prepare('SELECT count(*) FROM print').pluck().get()).toBe(0);
+  test.each<[string, (file: string) => void]>([
+    ['the whole file', (file) => writeFileSync(file, 'garbage '.repeat(1000))],
+    ['one page', (file) => damagePage(file, 'print')],
+    [
+      'an index that no longer fits its table',
+      (file) => {
+        const db = new BetterSqlite3(file).unsafeMode();
+        db.pragma('writable_schema = ON');
+        db.exec(`UPDATE sqlite_schema SET sql = replace(sql, '(image)', '(artist)') WHERE name = 'print_image'`);
+        db.close();
+      },
+    ],
+  ])('is replaced at the start when it is damaged, app.db never: %s', async (_, damage) => {
+    openAppDb(p).close();
+    addUser(p.appDb);
+    const cat = openCatalogDb(p.catalogDb);
+    await importCatalog(cat, 'pokemon', 1, pokemonSample);
+    cat.close();
+    damage(p.catalogDb);
+    openDatabases(p).close();
+    const next = openCatalogDb(p.catalogDb);
+    expect(await importCatalog(next, 'pokemon', 1, pokemonSample)).toMatchObject({ prints: 6 });
+    next.close();
+    const db = openDatabases(p);
+    expect(db.prepare('SELECT count(*) FROM cat.print').pluck().get()).toBe(6);
+    expect(db.prepare('SELECT count(*) FROM main.user').pluck().get()).toBe(1);
     db.close();
+  });
+
+  test('is also replaced when the last import has run into damage that no check finds', async () => {
+    const app = openAppDb(p);
+    app
+      .prepare(
+        `INSERT INTO job (id, state, message, finished_at) VALUES ('catalog:pokemon', 'failed', ?, '2026-12-29')`,
+      )
+      .run(FAULT_MESSAGES.damaged);
+    app.close();
+    const cat = openCatalogDb(p.catalogDb);
+    await importCatalog(cat, 'pokemon', 1, pokemonSample);
+    cat.close();
+    const db = openDatabases(p);
+    expect(db.prepare('SELECT count(*) FROM cat.print').pluck().get()).toBe(0);
+    db.close();
+  });
+
+  test('that is damaged is not replaced by a job, because the server still has the file open', () => {
+    writeFileSync(p.catalogDb, 'garbage '.repeat(1000));
+    expect(() => openCatalogDb(p.catalogDb)).toThrow('file is not a database');
   });
 
   test('takes a catalogue and gives the price references back', async () => {

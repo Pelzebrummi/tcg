@@ -24,19 +24,26 @@ const latestRun = (now: Date): { day: Day; time: string } => {
 };
 
 /** What is missing for the run of a day, in the order it should be fetched. */
-const dueJobs = ({ db, games, paths, jobs }: AppContext, day: Day): JobId[] => {
+const dueJobs = ({ db, games, paths, jobs, now }: AppContext, day: Day, isStart: boolean): JobId[] => {
   const failed = new Set(jobs.states().flatMap(({ id, state }) => (state === 'failed' ? id : [])));
-  const due: JobId[] = (['assets', 'fingerprints'] as const).filter((id) => failed.has(id));
+  const catalogs: JobId[] = [];
   const outdated: JobId[] = [];
-  for (const { meta, prices } of games) {
+  const due: JobId[] = [];
+  // The model also has to be checked after an update of the app, which always is a start.
+  if (isStart || failed.has('assets')) due.push('assets');
+  if (failed.has('fingerprints')) due.push('fingerprints');
+  for (const { meta, prices, catalog: source } of games) {
     const catalog = readCatalogInfo(db, meta.id);
-    if (!catalog || countPrints(db, meta.id) === 0) due.push(`catalog:${meta.id}`);
-    else if (daysBetween(catalog.checked, day) >= CATALOG_DAYS) outdated.push(`catalog:${meta.id}`);
+    // Another revision: an update of the app makes something else of the same source. Nobody has to ask the source.
+    if (!catalog?.version.startsWith(`${source.revision}/`) || countPrints(db, meta.id) === 0) {
+      catalogs.push(`catalog:${meta.id}`);
+    } else if (daysBetween(catalog.checked, day) >= CATALOG_DAYS) outdated.push(`catalog:${meta.id}`);
     const priceDay = readPricesInfo(db, meta.id)?.day ?? '';
     if ((prices.cardmarket || prices.tcgplayer) && priceDay < day) due.push(`prices:${meta.id}`);
   }
-  if ((lastBackup(paths) ?? '') < day) due.push('backup');
-  return [...due, ...outdated];
+  if ((lastBackup(paths, dayOf(now())) ?? '') < day) due.push('backup');
+  // With the catalogue cards can already be searched and added while a new server still fetches the rest.
+  return [...catalogs, ...due, ...outdated];
 };
 
 /**
@@ -77,10 +84,8 @@ export const startSchedule = (ctx: AppContext): (() => void) => {
         log.error('Der Bildspeicher ließ sich nicht aufräumen', error),
       );
     }
-    // The model also has to be checked after an update of the app, which always is a start.
-    if (first) void ctx.jobs.run('assets');
     attempt('Die Tagesaufgaben ließen sich nicht starten', () => {
-      for (const id of dueJobs(ctx, run.day)) if (!(first && id === 'assets')) void ctx.jobs.run(id);
+      for (const id of dueJobs(ctx, run.day, first)) void ctx.jobs.run(id);
     });
   };
 

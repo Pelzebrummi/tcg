@@ -242,9 +242,12 @@ Version läuft, steht in der App unten auf der Seite **Mehr**.
 ### Wenn ein Update misslingt
 
 Ändert eine neue Version die Datenbank, legt Kartei vorher eine Kopie in `backups` ab. Die Änderung läuft ganz oder gar
-nicht. Klappt sie nicht, bleibt deine Sammlung, wie sie war, und Kartei zeigt eine Seite mit der Überschrift „Kartei
-macht eine Pause“ und dem Grund. Der Container gilt dann als **unhealthy**. Du musst nichts tun: Er läuft weiter, und
-Watchtower bringt die korrigierte Version, sobald es sie gibt.
+nicht. Klappt sie nicht, bleibt deine Sammlung, wie sie war. Der Container läuft weiter, gilt aber als **unhealthy**, und
+`http://SERVER:4280` zeigt im Browser die Seite „Kartei macht eine Pause“ mit dem Grund und dem, was zu tun ist. Bei einem
+Fehler in der neuen Version ist das nichts: Watchtower bringt die korrigierte, sobald es sie gibt.
+
+Die App auf dem iPhone startet währenddessen wie gewohnt und zeigt den letzten Stand mit dem Hinweis **Nicht verbunden**.
+Änderungen kann sie erst wieder speichern, wenn der Server läuft.
 
 Willst du nicht warten, kehre zu einer älteren Version zurück:
 
@@ -340,11 +343,12 @@ auf das Symbol des Containers und dann auf **Logs**, sonst `docker logs kartei`.
 | „Die Anfrage kam von einer fremden Adresse.“ | Der Reverse-Proxy gibt den Hostnamen nicht weiter. | Die Zeile mit `Host` aus dem [Beispiel](#eigene-domain-mit-reverse-proxy) ergänzen. |
 | Fotos lassen sich nicht hochladen, Fehler 413 | Der Reverse-Proxy lässt nur kleine Dateien durch. | `client_max_body_size 25m` setzen. |
 | „Zu viele Fehlversuche.“ | Das Passwort war mehrmals falsch. Steht die Anmeldung im Internet, können es auch Fremde versucht haben. | Warten, oder [neu vergeben](#7-passwort-vergessen). Ein Gerät, auf dem du schon einmal angemeldet warst, sperren Fremde nicht aus. |
-| „Kartei macht eine Pause“ | Die Datenbank ließ sich nach einem Update nicht öffnen. | [Wenn ein Update misslingt](#wenn-ein-update-misslingt) |
+| „Kartei macht eine Pause“ | Die Datenbank lässt sich nicht öffnen: Platz fehlt, Rechte fehlen, sie ist beschädigt, oder ein Update ist misslungen. | Die Seite nennt den Grund und was zu tun ist. Mehr dazu unter [Wenn ein Update misslingt](#wenn-ein-update-misslingt) und [Wiederherstellen](#wiederherstellen). |
+| Warnung, dass der Datenordner zum Container gehört | Bei `/config` ist kein Ordner des Servers eingetragen. **Beim nächsten Update wäre alles weg.** | Den Ordner aus dem Container kopieren, zum Beispiel mit `docker cp kartei:/config ./kartei-daten`, und [bei `/config` eintragen](#1-container-anlegen). |
 | Preise sind mehrere Tage alt | Eine Quelle war nicht erreichbar. | Kartei versucht es von selbst wieder. Der Grund steht unter **Daten und Preise**. |
 | Warnung wegen `/mnt/user` | Der Datenordner liegt hinter den gemeinsamen Freigaben. | [Der Datenordner](#der-datenordner) |
 | `disk I/O error` im Protokoll | Das Laufwerk ist voll oder defekt, oder in Unraid ist **Tunable (enable Direct IO)** eingeschaltet. | Platz schaffen. Unter **Settings**, **Global Share Settings** auf **Auto** stellen oder den Pool direkt eintragen. |
-| Der Container startet immer wieder neu | Kartei kann den Datenordner nicht beschreiben. | Pfad prüfen und `PUID` und `PGID` auf 99 und 100 lassen. |
+| Der Container startet immer wieder neu | Meist reicht der Arbeitsspeicher nicht, oder `PUID` oder `PGID` ist keine Zahl. | Den Grund nennt das Protokoll. Ein Speicherlimit des Containers entfernen oder auf mindestens 2 GB setzen, `PUID` und `PGID` auf 99 und 100 lassen. |
 | Unraid zeigt **update ready**, obwohl Kartei aktuell ist | Watchtower hat aktualisiert, Unraid merkt das nicht. | Nichts, oder einmal **apply update** anklicken. |
 
 Hilft das nicht, beschreibe das Problem auf <https://github.com/Pelzebrummi/tcg/issues>. Nimm vorher Namen und Adressen

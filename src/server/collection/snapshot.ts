@@ -1,12 +1,15 @@
-import { type Day, dayNumber } from '#shared/days.ts';
+import { type Day, dayNumber, dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { getSettings } from '../settings/service.ts';
 import { followMoves, livingEntries, writeTransaction } from './entries.ts';
 import { type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
 
-/** Stores quantity and value of these entries for the day, together with the current card facts. */
-export const writeDay = (db: Db, entries: readonly ValuedEntry[], day: Day): void => {
+/** Stores quantity and value of these entries of a user for the day, together with the current card facts. */
+export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[], day: Day): void => {
+  // A day before the account existed comes from a wrong clock, for example after a power cut. It would stay for good.
+  const created = db.prepare('SELECT created_at FROM main.user WHERE id = ?').pluck().get(userId) as string;
+  if (day < dayOf(new Date(created))) return;
   const number = dayNumber(day);
   const putDay = db.prepare(
     'INSERT OR REPLACE INTO main.entry_day (entry_id, day, quantity, value) VALUES (?, ?, ?, ?)',
@@ -29,7 +32,7 @@ export const writeDay = (db: Db, entries: readonly ValuedEntry[], day: Day): voi
 
 const snapshotUser = (db: Db, userId: number, day: Day): void => {
   const { factors } = getSettings(db, userId);
-  writeDay(db, valueEntries(db, livingEntries(db, userId), factors, day), day);
+  writeDay(db, userId, valueEntries(db, livingEntries(db, userId), factors, day), day);
 };
 
 /**

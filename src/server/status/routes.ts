@@ -31,7 +31,7 @@ const ageWarnings = ({ db, now }: AppContext, games: Status['games'], names: str
 };
 
 const readStatus = async (ctx: AppContext): Promise<Status> => {
-  const { db, config, paths } = ctx;
+  const { db, config, paths, now } = ctx;
   const games = ctx.games.map(({ meta: { id } }) => {
     const catalog = readCatalogInfo(db, id);
     const prices = readPricesInfo(db, id);
@@ -46,7 +46,7 @@ const readStatus = async (ctx: AppContext): Promise<Status> => {
   const jobs = ctx.jobs.states();
   const download = jobs.find(({ id, state }) => id === 'assets' && state === 'running');
   const recognition = ctx.recogniser.state();
-  const backupDay = lastBackup(paths);
+  const backupDay = lastBackup(paths, dayOf(now()));
   const names = ctx.games.map(({ meta }) => meta.name);
   return {
     version: config.version,

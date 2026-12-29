@@ -5,6 +5,7 @@ import type { Db } from '../db/open.ts';
 // process (attached as `cat`) as well as in the child process (`main`).
 
 export interface CatalogInfo {
+  /** `<revision of the module>/<version of the source>` */
   version: string;
   /** Day of the last import. */
   day: Day;
@@ -31,7 +32,8 @@ const write = (db: Db, key: string, value: unknown): void => {
   db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));
 };
 
-// The prefix `catalog:` is known to prepareCatalog, which forgets these rows when it drops the card tables.
+// The prefix `catalog:` is known to prepareCatalog, which forgets these rows when it drops the card tables, and
+// `prices:` to PRICE_COLUMNS.
 export const readCatalogInfo = (db: Db, game: string): CatalogInfo | null => read(db, `catalog:${game}`);
 export const writeCatalogInfo = (db: Db, game: string, info: CatalogInfo): void => write(db, `catalog:${game}`, info);
 
