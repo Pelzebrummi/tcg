@@ -1,3 +1,4 @@
+import { cardsText, formatCount } from '#shared/counts.ts';
 import { formatDay } from '#shared/days.ts';
 import { formatChange, formatMoney } from '#shared/money.ts';
 import type { Phrase } from '#shared/report/describe.ts';
@@ -6,11 +7,7 @@ import type { ReportResult } from '#shared/report/run.ts';
 import { ascent, COLORS, type Paper, type Span, STYLES } from './paper.ts';
 import type { PdfTask } from './task.ts';
 
-const count = new Intl.NumberFormat('de-DE');
 const percent = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
-
-/** "1 Karte" or "1.234 Karten". */
-export const pieces = (number: number): string => `${count.format(number)} ${number === 1 ? 'Karte' : 'Karten'}`;
 
 /** What the report contains and how it is ordered. */
 const sentencesOf = (phrases: readonly Phrase[]): string[] => {
@@ -41,14 +38,14 @@ const totalOf = (field: ReportField, totals: ReportResult['totals']): string | n
 const figuresOf = ({ totals, columns }: ReportResult): [string, string][] => {
   const { pieces: all, cards, withoutPrice, estimated, paid, paidPieces, gain, gainPieces, gainPercent } = totals;
   const figures: [string, string][] = [
-    ['Karten', all === cards ? count.format(all) : `${count.format(all)}, davon ${count.format(cards)} verschiedene`],
-    ['Ohne Preis', withoutPrice === 0 ? 'keine' : `${pieces(withoutPrice)}, nicht im Gesamtwert`],
+    ['Karten', all === cards ? formatCount(all) : `${formatCount(all)}, davon ${formatCount(cards)} verschiedene`],
+    ['Ohne Preis', withoutPrice === 0 ? 'keine' : `${cardsText(withoutPrice)}, nicht im Gesamtwert`],
   ];
   if (estimated > 0) figures.push(['Geschätzt', `${formatMoney(estimated)} vom Gesamtwert`]);
-  if (paid !== null) figures.push(['Kaufpreis', `${formatMoney(paid)} für ${pieces(paidPieces)}`]);
+  if (paid !== null) figures.push(['Kaufpreis', `${formatMoney(paid)} für ${cardsText(paidPieces)}`]);
   if (gain !== null) {
     const share = gainPercent === null ? '' : ` (${percent.format(gainPercent)}\u00a0%)`;
-    figures.push(['Gewinn', `${formatChange(gain)}${share} mit ${pieces(gainPieces)}`]);
+    figures.push(['Gewinn', `${formatChange(gain)}${share} mit ${cardsText(gainPieces)}`]);
   }
   for (const field of columns) {
     const total = totalOf(field, totals);

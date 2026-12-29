@@ -1,13 +1,15 @@
-import type { PrintDetail } from '#shared/card.ts';
-import { formatDay } from '#shared/days.ts';
+import type { CollectionRow, PrintDetail } from '#shared/card.ts';
+import { CONDITION_NAMES } from '#shared/conditions.ts';
+import { formatCount } from '#shared/counts.ts';
+import { dayOf, formatDay } from '#shared/days.ts';
 import type { AttrValue, FacetMeta, GameMeta } from '#shared/game.ts';
+import { formatMoney } from '#shared/money.ts';
+import { gradeOf } from '../collection/texts.ts';
 import type { Fact } from './Facts.tsx';
-
-const count = new Intl.NumberFormat('de-DE');
 
 const written = ({ values }: FacetMeta, stored: AttrValue): string => {
   if (typeof stored === 'boolean') return stored ? 'ja' : 'nein';
-  if (typeof stored === 'number') return count.format(stored);
+  if (typeof stored === 'number') return formatCount(stored);
   return [stored]
     .flat()
     .map((value) => values?.[value] ?? value)
@@ -31,3 +33,15 @@ export const cardFacts = (print: PrintDetail, game: GameMeta): Fact[] => {
   const seen = new Set<string>();
   return facts.filter(({ label, value }) => value && !seen.has(label) && seen.add(label));
 };
+
+/** What the owner has noted about these copies of a card. */
+export const copyFacts = (row: CollectionRow, quantity: number): Fact[] => [
+  { label: 'Variante', value: !row.printKey.startsWith('manual/') && row.variant },
+  { label: 'Zustand', value: CONDITION_NAMES[row.condition] },
+  { label: 'Bewertung', value: gradeOf(row) },
+  { label: 'Lagerort', value: row.location },
+  { label: 'Bezahlt', value: row.paid !== null && `${formatMoney(row.paid)}${quantity > 1 ? ' je Stück' : ''}` },
+  { label: 'Gekauft am', value: row.paidOn && formatDay(row.paidOn) },
+  { label: 'Hinzugefügt am', value: formatDay(dayOf(new Date(row.addedAt))) },
+  { label: 'Notiz', value: row.note, stacked: true },
+];

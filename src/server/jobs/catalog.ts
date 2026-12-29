@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { cardsText } from '#shared/counts.ts';
 import { dayOf, formatDay } from '#shared/days.ts';
 import { countPrints, importCatalog } from '../db/catalog-writer.ts';
 import { readCatalogInfo, writeCatalogInfo } from './info.ts';
@@ -51,5 +52,5 @@ export const runCatalog = async (work: Work): Promise<WorkResult> => {
   );
   writeCatalogInfo(db, game, { version, day: today, checked: today, sets, prints, notes });
   removeBigFiles(work.dir);
-  return { changed: true, message: `${prints.toLocaleString('de-DE')} Karten aus ${sets} Sets übernommen.` };
+  return { changed: true, message: `${cardsText(prints)} aus ${sets} Sets übernommen.` };
 };

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import { useWide } from '../../app/screen.ts';
+import { useWide } from '../app/screen.ts';
 
 const GAP = 12;
 /** Room at both ends of a line. */

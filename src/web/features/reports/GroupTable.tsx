@@ -1,3 +1,4 @@
+import { formatCount } from '#shared/counts.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
@@ -6,7 +7,7 @@ import { type TotalField, totalFields, widthOfFigures } from './columns.ts';
 import { type Column, DataTable } from './DataTable.tsx';
 import { Figure } from './Figure.tsx';
 import css from './GroupTable.module.css';
-import { count, formatShare } from './words.ts';
+import { formatShare } from './words.ts';
 
 export interface GroupTableProps {
   result: ReportResult;
@@ -15,7 +16,7 @@ export interface GroupTableProps {
   onOpen: (group: Group) => void;
 }
 
-const Count = ({ children }: { children: number }) => <span className={css.count}>{count.format(children)}</span>;
+const Count = ({ children }: { children: number }) => <span className={css.count}>{formatCount(children)}</span>;
 
 /** The groups of a report on the desktop. The bars compare their value. */
 export const GroupTable = ({ result: { groups, columns, levels, totals }, sort, onSort, onOpen }: GroupTableProps) => {

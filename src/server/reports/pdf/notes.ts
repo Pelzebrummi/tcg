@@ -1,10 +1,10 @@
 import type { CollectionRow } from '#shared/card.ts';
 import { CONDITION_NAMES, CONDITIONS } from '#shared/conditions.ts';
+import { cardsText } from '#shared/counts.ts';
 import { formatDay } from '#shared/days.ts';
 import type { ReportResult } from '#shared/report/run.ts';
 import { MARKS } from './marks.ts';
 import { ascent, lineHeight, type Paper, STYLES, writeHeading } from './paper.ts';
-import { pieces } from './summary.ts';
 import type { PdfTask } from './task.ts';
 
 const fromMarket = ({ price }: CollectionRow): boolean => price.value !== null && price.origin !== 'own';
@@ -49,7 +49,7 @@ export const writeNotes = (paper: Paper, { rows, totals }: ReportResult, { facto
     paragraphs.push({
       name: 'Ohne Preis',
       text:
-        `Für ${pieces(totals.withoutPrice)} ist kein Preis bekannt. ` +
+        `Für ${cardsText(totals.withoutPrice)} ist kein Preis bekannt. ` +
         `Sie ${totals.withoutPrice === 1 ? 'zählt' : 'zählen'} bei den Karten mit, aber nicht im Gesamtwert.`,
     });
 
@@ -72,7 +72,7 @@ export const writeNotes = (paper: Paper, { rows, totals }: ReportResult, { facto
     paper.reserve(2 * lineHeight(STYLES.text));
     const y = paper.y + ascent(STYLES.text);
     paper.type.write(sign, paper.left, y, STYLES.figure);
-    paper.type.write(pieces(count), paper.left + 14, y, STYLES.text);
+    paper.type.write(cardsText(count), paper.left + 14, y, STYLES.text);
     paper.flow(`${name}. ${text}`, STYLES.text, { left: paper.left + 80, right: paper.right });
     paper.y += 2;
   }

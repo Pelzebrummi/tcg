@@ -1,6 +1,6 @@
 import { type Day, dayNumber } from '#shared/days.ts';
 import type { Cents } from '#shared/money.ts';
-import { holdBack, marketValue, type RawPrice } from '#shared/valuation.ts';
+import { HISTORY_FROM, holdBack, marketValue, type RawPrice } from '#shared/valuation.ts';
 import type { Db } from '../db/open.ts';
 
 export type PriceSource = 'cardmarket' | 'tcgplayer';
@@ -12,9 +12,6 @@ export interface PublishedRow {
   sub: string;
   raw: RawPrice;
 }
-
-/** Cheaper products get no history. */
-const HISTORY_FROM: Cents = 50;
 
 /** Stores the prices of a day. The caller wraps it in a transaction. */
 export const writePrices = (db: Db, source: PriceSource, day: Day, rows: Iterable<PublishedRow>): void => {

@@ -1,6 +1,7 @@
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { SetInfo } from '#shared/api.ts';
+import { cardsText } from '#shared/counts.ts';
 import { formatDay } from '#shared/days.ts';
 import { setName } from '#shared/names.ts';
 import { router, setPath } from '../../app/router.ts';
@@ -8,7 +9,6 @@ import { useWide } from '../../app/screen.ts';
 import { List, Row } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Progress } from '../../ui/Progress.tsx';
-import { cardsText } from '../collection/texts.ts';
 import css from './SeriesList.module.css';
 
 const SetRow = ({ set }: { set: SetInfo }) => {

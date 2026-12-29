@@ -1,5 +1,6 @@
 import { type RefObject, type UIEvent, useCallback, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText } from '#shared/counts.ts';
 import type { ReportField, Totals } from '#shared/report/field.ts';
 import { cx } from '../../ui/cx.ts';
 import type { Sort } from './arrange.ts';
@@ -10,7 +11,6 @@ import type { Line } from './lines.ts';
 import { useListWindow } from './listWindow.ts';
 import type { RowActions } from './rowActions.ts';
 import { CardLine, DividerRow, HeadCell, Sizer, Sums } from './TableParts.tsx';
-import { cardsText } from './texts.ts';
 import { useTracks } from './tracks.ts';
 
 /** As in CardsTable.module.css. */

@@ -2,12 +2,12 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/PencilSimple';
 import { TrashIcon } from '@phosphor-icons/react/Trash';
 import { XIcon } from '@phosphor-icons/react/X';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText } from '#shared/counts.ts';
 import { totalsOf } from '#shared/report/totals.ts';
 import { useWide } from '../../app/screen.ts';
 import { Button, IconButton } from '../../ui/Button.tsx';
 import { Amount } from '../../ui/Price.tsx';
 import css from './SelectionBar.module.css';
-import { cardsText } from './texts.ts';
 
 export interface SelectionBarProps {
   /** The chosen entries, also those a filter hides at the moment. */

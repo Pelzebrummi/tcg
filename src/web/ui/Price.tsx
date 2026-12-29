@@ -46,14 +46,12 @@ const percentFormat = new Intl.NumberFormat('de-DE', {
 /** 0.034 becomes "+3,4 %". */
 export const formatPercent = (share: number): string => percentFormat.format(share);
 
-const ORIGINS = { own: 'eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' } as const;
+const ORIGINS = { own: 'Eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' } as const;
 
 /** Where a price comes from and what to know about it, in one line. */
 export const PriceNote = ({ price }: { price: PriceInfo }) => {
-  const parts = [
-    price.origin && ORIGINS[price.origin],
-    price.day && `vom ${formatDay(price.day)}`,
-    ...price.flags.map((flag) => PRICE_FLAGS[flag].label),
-  ].filter(Boolean);
-  return <span className={css.note}>{parts.join(', ')}</span>;
+  const { origin, day, flags } = price;
+  const source = [origin && ORIGINS[origin], day && `vom ${formatDay(day)}`].filter(Boolean).join(' ');
+  const parts = [source, ...flags.map((flag) => PRICE_FLAGS[flag].label)].filter(Boolean);
+  return <span className={css.note}>{parts.join('. ')}</span>;
 };

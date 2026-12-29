@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText } from '#shared/counts.ts';
 import { cardName } from '#shared/names.ts';
 import { messageOf } from '../../app/api.ts';
 import { changeEntry, removeEntries, toastWithUndo } from '../../app/changes.ts';
 import { toast } from '../../ui/Toaster.tsx';
 import { inParts } from './bulk.ts';
-import { cardsText } from './texts.ts';
 
 /** What can be done with cards right where they are listed. */
 export interface CardActions {

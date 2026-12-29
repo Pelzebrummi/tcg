@@ -1,3 +1,4 @@
+import { formatCount } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import { ascent, COLORS, lineHeight, type Paper, STYLES, writeHeading } from './paper.ts';
@@ -17,7 +18,6 @@ const ENDS = { pieces: 196, value: 122, share: 40, page: 0 };
 /** Length of a bar for the whole value. Narrow pages need the room for the names. */
 const BAR = 90;
 
-const count = new Intl.NumberFormat('de-DE');
 const percent = new Intl.NumberFormat('de-DE', {
   style: 'percent',
   minimumFractionDigits: 1,
@@ -76,7 +76,7 @@ export const writeOverview = (paper: Paper, { groups, levels }: ReportResult): (
         .fillOpacity(1);
     const size = style.face === 'label' ? style.size : style.size * 1.06;
     const figure: Style = { face: 'label', size, color: style.color };
-    paper.writeLeftOf(count.format(pieces), right - ENDS.pieces, y, figure);
+    paper.writeLeftOf(formatCount(pieces), right - ENDS.pieces, y, figure);
     paper.writeLeftOf(value === null ? 'kein Preis' : formatMoney(value), right - ENDS.value, y, figure);
     paper.writeLeftOf(shareText(group.shareOfAll), right - ENDS.share, y, figure);
     entries.push({ group, page: paper.page, y, style: figure });

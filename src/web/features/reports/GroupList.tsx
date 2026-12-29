@@ -1,3 +1,4 @@
+import { cardsText, formatCount } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import { BarRow } from '../../ui/chart/BarList.tsx';
@@ -5,7 +6,7 @@ import { totalFields } from './columns.ts';
 import { Figure } from './Figure.tsx';
 import css from './GroupList.module.css';
 import { useWindowRows } from './windowRows.ts';
-import { count, formatShare, pieces } from './words.ts';
+import { formatShare } from './words.ts';
 
 export interface GroupListProps {
   result: ReportResult;
@@ -40,10 +41,10 @@ export const GroupList = ({ result: { groups, columns }, onOpen }: GroupListProp
               note: (
                 <span className={css.note}>
                   <span>
-                    {pieces(totals.pieces)}
+                    {cardsText(totals.pieces)}
                     {totals.value !== null &&
                       totals.withoutPrice > 0 &&
-                      `, ${count.format(totals.withoutPrice)} ohne Preis`}
+                      `, ${formatCount(totals.withoutPrice)} ohne Preis`}
                   </span>
                   <span>{shareOfParent !== null && formatShare(shareOfParent)}</span>
                   {figures.map((field) => (

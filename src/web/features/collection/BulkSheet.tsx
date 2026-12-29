@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import type { BulkPatch } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { CONDITION_NAMES, CONDITIONS, GRADERS } from '#shared/conditions.ts';
+import { cardsText } from '#shared/counts.ts';
 import { dayOf } from '#shared/days.ts';
 import { useAction } from '../../app/action.ts';
 import { changeMany, toastWithUndo } from '../../app/changes.ts';
@@ -23,7 +24,6 @@ import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
 import { usePlaces } from '../entry/EntryForm.tsx';
 import css from './BulkSheet.module.css';
 import { inParts } from './bulk.ts';
-import { cardsText } from './texts.ts';
 
 type Values = Required<BulkPatch['patch']>;
 

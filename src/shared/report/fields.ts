@@ -299,7 +299,7 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
       nameOf: (value) => (isCondition(value) ? CONDITION_NAMES[value] : value),
       order: (value) => (CONDITIONS as readonly string[]).indexOf(value),
     }),
-    list('option', 'grading', 'Grading', (row) => filled([row.grader, row.grade].filter(Boolean).join(' ')), {
+    list('option', 'grading', 'Bewertung', (row) => filled([row.grader, row.grade].filter(Boolean).join(' ')), {
       missing: 'Ungegradet',
       present: 'Gegradet',
     }),

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { HistoryPoint } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText, formatCount } from '#shared/counts.ts';
 import { addDays, type Day, dayOf, formatDay } from '#shared/days.ts';
 import { type Cents, formatChange } from '#shared/money.ts';
 import { READY_REPORTS } from '#shared/report/defaults.ts';
@@ -18,8 +19,6 @@ import { Change } from '../../ui/Price.tsx';
 import { reportPath } from '../reports/link.ts';
 import css from './OverviewScreen.module.css';
 
-const count = new Intl.NumberFormat('de-DE');
-const pieces = (number: number) => `${count.format(number)} ${number === 1 ? 'Karte' : 'Karten'}`;
 const withoutPrice = READY_REPORTS.find(({ id }) => id === 'ohne-preis')!;
 
 const sumOf = (rows: readonly CollectionRow[]): Cents =>
@@ -40,7 +39,7 @@ const Since = ({ rows, points, totals, range, from }: SinceProps) => {
     return (
       <>
         <Change cents={totals.gain} percent={totals.gainPercent === null ? null : totals.gainPercent / 100} />
-        gegenüber dem Kaufpreis von {pieces(totals.gainPieces)}
+        gegenüber dem Kaufpreis von {cardsText(totals.gainPieces)}
       </>
     );
   }
@@ -98,10 +97,10 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
       )}
       <p className={css.foot}>
         <span>
-          {pieces(totals.pieces)}
+          {cardsText(totals.pieces)}
           {totals.withoutPrice > 0 && (
             <>
-              , <Link to={reportPath(withoutPrice.config)}>{count.format(totals.withoutPrice)} ohne Preis</Link>
+              , <Link to={reportPath(withoutPrice.config)}>{formatCount(totals.withoutPrice)} ohne Preis</Link>
             </>
           )}
         </span>

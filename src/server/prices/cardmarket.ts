@@ -1,3 +1,4 @@
+import { formatCount } from '#shared/counts.ts';
 import { type Day, dayOf, formatDay } from '#shared/days.ts';
 import { centsOf } from '#shared/money.ts';
 import { marketValue } from '#shared/valuation.ts';
@@ -59,8 +60,6 @@ const published = function* (rows: PriceFile['rows'], alt: string): Generator<Pu
   }
 };
 
-const inGerman = (count: number): string => count.toLocaleString('de-DE');
-
 /** Takes over Cardmarket's price file of a game completely or not at all. */
 export const loadCardmarket = async (
   { db, net, module, now, signal, events }: Work,
@@ -89,7 +88,7 @@ export const loadCardmarket = async (
     if (newer < 0) throw new SourceError('Die Preisdatei von Cardmarket ist älter als die bereits übernommene.');
     if (prices < known.file.prices * LEAST_SHARE) {
       throw new SourceError(
-        `Die Preisdatei von Cardmarket enthält nur ${inGerman(prices)} statt bisher ${inGerman(known.file.prices)} Preise.`,
+        `Die Preisdatei von Cardmarket enthält nur ${formatCount(prices)} statt bisher ${formatCount(known.file.prices)} Preise.`,
       );
     }
   }
@@ -105,6 +104,6 @@ export const loadCardmarket = async (
   }).immediate();
   return {
     changed: true,
-    message: `${inGerman(prices)} Preise vom ${formatDay(file.day)} übernommen.`,
+    message: `${formatCount(prices)} Preise vom ${formatDay(file.day)} übernommen.`,
   };
 };

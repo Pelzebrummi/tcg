@@ -168,7 +168,7 @@ describe('value', () => {
     show(<Page />);
     expect(screen.getByText('30,00 €')).toBeTruthy();
     expect(screen.getByText(/3 × 10,00 €/)).toBeTruthy();
-    expect(screen.getByText(/eigener Preis/)).toBeTruthy();
+    expect(screen.getByText(/Eigener Preis/)).toBeTruthy();
     expect(screen.getByText(/\+18,00 €/)).toBeTruthy();
     expect(screen.getByText('4,00 € je Stück')).toBeTruthy();
     expect(screen.getByText('02.05.2026')).toBeTruthy();

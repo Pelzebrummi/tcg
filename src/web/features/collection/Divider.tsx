@@ -1,9 +1,9 @@
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown';
+import { cardsText } from '#shared/counts.ts';
 import { cx } from '../../ui/cx.ts';
 import { Amount } from '../../ui/Price.tsx';
 import css from './Divider.module.css';
 import type { CardGroup } from './lines.ts';
-import { cardsText } from './texts.ts';
 
 /** The tab of a divider with the name of the group. */
 export const DividerTab = ({ label, isFolded }: { label: string | null; isFolded: boolean }) => (

@@ -1,4 +1,4 @@
-import { usePlace } from '../../app/router.ts';
+import { usePlace } from './router.ts';
 
 /** The pages about a card are opened from many places. The button only names one when there is nothing to go back to. */
 export const useBack = () => {

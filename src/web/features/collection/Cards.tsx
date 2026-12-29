@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import { useWide } from '../../app/screen.ts';
+import type { PictureGrid } from '../../ui/usePictureGrid.ts';
 import { useReportFields } from '../filter/filters.ts';
 import type { CardActions } from './actions.ts';
 import { type Arrangement, sortBy } from './arrange.ts';
@@ -11,7 +12,6 @@ import { CardsTable } from './CardsTable.tsx';
 import { hiddenFigure } from './columns.ts';
 import { ListRow } from './ListRow.tsx';
 import { PictureCell } from './PictureCell.tsx';
-import type { PictureGrid } from './pictures.ts';
 import type { RowActions } from './rowActions.ts';
 import type { ShownCards } from './shown.ts';
 

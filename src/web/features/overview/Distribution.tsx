@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { formatCount } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { defaultConfig } from '#shared/report/defaults.ts';
@@ -20,8 +21,6 @@ const SPLITS = [
   { id: 'game', label: 'Spiele', next: 'set' },
 ] as const;
 type Split = (typeof SPLITS)[number]['id'];
-
-const count = new Intl.NumberFormat('de-DE');
 
 /** Where the value sits. Every bar opens the evaluation of its part. */
 export const Distribution = ({ rows }: { rows: readonly CollectionRow[] }) => {
@@ -44,7 +43,7 @@ export const Distribution = ({ rows }: { rows: readonly CollectionRow[] }) => {
           label,
           value: totals.value ?? 0,
           text: totals.value === null ? 'kein Preis' : formatMoney(totals.value),
-          detail: `${count.format(totals.pieces)} St.`,
+          detail: `${formatCount(totals.pieces)} St.`,
         }))}
         onSelect={(key) => {
           const { filter } = groups.find((group) => group.key === key)!;
@@ -53,7 +52,7 @@ export const Distribution = ({ rows }: { rows: readonly CollectionRow[] }) => {
       />
       {groups.length > shown.length && (
         <List>
-          <Row title={`Alle ${count.format(groups.length)} anzeigen`} to={reportPath(config)} />
+          <Row title={`Alle ${formatCount(groups.length)} anzeigen`} to={reportPath(config)} />
         </List>
       )}
     </TabbedPaper>

@@ -1,10 +1,10 @@
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import type { Plan } from './columns.ts';
 import type { Places } from './overview.ts';
 import { ascent, COLORS, lineHeight, type Paper, writeHeading } from './paper.ts';
-import { pieces } from './summary.ts';
 import { createTable } from './table.ts';
 import type { Style } from './typesetter.ts';
 
@@ -37,7 +37,7 @@ export const writeCards = (paper: Paper, { rows, groups, totals }: ReportResult,
   const bookmarks: PDFKit.PDFOutline[] = [];
 
   const figuresOf = ({ totals: { pieces: number, value } }: Group): string =>
-    `${pieces(number)}, ${value === null ? 'kein Preis' : formatMoney(value)}`;
+    `${cardsText(number)}, ${value === null ? 'kein Preis' : formatMoney(value)}`;
   const figureStyle = (depth: number): Style => ({ ...NAMES[depth]!, size: Math.min(NAMES[depth]!.size, 11) });
   const nameLines = ({ group, depth }: Heading): string[] => {
     const figures = type.width(figuresOf(group), figureStyle(depth));

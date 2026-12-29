@@ -1,7 +1,7 @@
+import { cardsText, formatCount } from '#shared/counts.ts';
 import type { Totals } from '#shared/report/field.ts';
 import { Amount } from '../../ui/Price.tsx';
 import css from './Summary.module.css';
-import { cardsText } from './texts.ts';
 
 export interface SummaryProps {
   totals: Totals;
@@ -15,7 +15,7 @@ export const Summary = ({ totals: { pieces, value, withoutPrice }, onMissing }: 
     <span>{cardsText(pieces)}</span>
     <Amount cents={value} />
     {value !== null && withoutPrice > 0 && (
-      <button type="button" onClick={onMissing}>{`${withoutPrice.toLocaleString('de-DE')} ohne Preis`}</button>
+      <button type="button" onClick={onMissing}>{`${formatCount(withoutPrice)} ohne Preis`}</button>
     )}
   </p>
 );

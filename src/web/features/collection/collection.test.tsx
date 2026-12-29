@@ -2,6 +2,7 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { reportFields } from '#shared/report/fields.ts';
@@ -12,7 +13,6 @@ import { usePreference } from '../../app/screen.ts';
 import { type Call, fakeServer, refusal, setCollection, show } from '../../testing.tsx';
 import type { Arrangement } from './arrange.ts';
 import CollectionScreen from './CollectionScreen.tsx';
-import { cardsText } from './texts.ts';
 
 const { happyDOM } = window as unknown as { happyDOM: { setViewport(size: { width: number; height: number }): void } };
 

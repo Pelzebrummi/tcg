@@ -1,5 +1,6 @@
 import { WarningIcon } from '@phosphor-icons/react/Warning';
 import type { Status } from '#shared/api.ts';
+import { cardsText } from '#shared/counts.ts';
 import { useGames } from '../../app/queries.ts';
 import { useSheet } from '../../app/router.ts';
 import { List } from '../../ui/List.tsx';
@@ -13,8 +14,6 @@ import { jobsOf } from './jobs.ts';
 import css from './settings.module.css';
 import { useStatus } from './useStatus.ts';
 
-const count = new Intl.NumberFormat('de-DE');
-
 /** What the server has, what it is doing and what is wrong. */
 const ServerPapers = ({ status }: { status: Status }) => {
   const { games, recognition, backup } = jobsOf(status, useGames());
@@ -22,7 +21,7 @@ const ServerPapers = ({ status }: { status: Status }) => {
   return (
     <>
       {games.map(({ id, name, prints, jobs, notes }) => (
-        <Paper key={id} title={name} aside={`${count.format(prints)} Karten`}>
+        <Paper key={id} title={name} aside={cardsText(prints)}>
           <List>
             {jobs.map((job) => (
               <JobRow key={job.id} job={job} onOpen={sheet.open} />

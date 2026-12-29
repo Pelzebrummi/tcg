@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { priceKey } from '#server/db/catalog-writer.ts';
+import { cardsText } from '#shared/counts.ts';
 import { fold, numberSort } from '#shared/text.ts';
 import { type CmProduct, cardmarketSingles, inSecondColumn } from '../lib/cardmarket.ts';
 import { knownPairs, type PairResult, pairByRank, type RankedPrint } from '../lib/pairing.ts';
@@ -64,7 +65,6 @@ interface PlacedCard extends Card {
   number: NonNullable<Card['number']>;
 }
 
-const cards = (count: number): string => (count === 1 ? '1 Karte' : `${count} Karten`);
 const setKey = (set: SetRow): string => `cyberpunk/${set.code}/${set.run}`;
 const groupKey = (group: TcgGroup): string => `cyberpunk/group-${group.id}`;
 /** Key of a card that has no place yet. It uses TCGplayer's product, because numbers can be wrong or missing. */
@@ -270,7 +270,7 @@ const load: CatalogSource['load'] = async (io, out) => {
     for (const card of own) out.moved(looseKey(card), card.key);
     if (problem) {
       const unpriced = entries.filter((entry) => !entry.price?.cardmarket).length;
-      const effect = unpriced > 0 && !set.byHand ? `${cards(unpriced)} ohne Preis von Cardmarket. ` : '';
+      const effect = unpriced > 0 && !set.byHand ? `${cardsText(unpriced)} ohne Preis von Cardmarket. ` : '';
       io.note(`${name}: ${effect}${problem}`);
     }
   }
@@ -284,7 +284,7 @@ const load: CatalogSource['load'] = async (io, out) => {
       own.map((card) => ({ key: looseKey(card), card, price: null })),
     );
     io.note(
-      `TCGplayer-Gruppe „${group.name}“ (${group.id}): ${cards(own.length)} noch keinem Set zugeordnet und deshalb ohne Preis, zum Beispiel „${own[0]!.name.name}“.`,
+      `TCGplayer-Gruppe „${group.name}“ (${group.id}): ${cardsText(own.length)} noch keinem Set zugeordnet und deshalb ohne Preis, zum Beispiel „${own[0]!.name.name}“.`,
     );
   }
 
@@ -292,7 +292,7 @@ const load: CatalogSource['load'] = async (io, out) => {
   for (const [expansion, products] of expansions) {
     if (familiar.has(String(expansion))) continue;
     io.note(
-      `Cardmarket-Edition ${expansion} ist noch unbekannt: ${cards(products.length)} ohne Zuordnung, zum Beispiel „${products[0]!.name}“.`,
+      `Cardmarket-Edition ${expansion} ist noch unbekannt: ${cardsText(products.length)} ohne Zuordnung, zum Beispiel „${products[0]!.name}“.`,
     );
   }
   const rarities = Map.groupBy(all, ({ product }) => product.attributes.get('Rarity') ?? '');

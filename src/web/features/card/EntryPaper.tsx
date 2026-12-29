@@ -1,13 +1,11 @@
 import type { CollectionRow } from '#shared/card.ts';
-import { CONDITION_NAMES } from '#shared/conditions.ts';
-import { dayOf, formatDay } from '#shared/days.ts';
 import { type Cents, formatMoney } from '#shared/money.ts';
 import { useSettings } from '../../app/queries.ts';
 import { Paper } from '../../ui/Paper.tsx';
 import { Change, PriceNote } from '../../ui/Price.tsx';
-import { gradeOf } from '../collection/texts.ts';
 import css from './EntryPaper.module.css';
 import { Facts } from './Facts.tsx';
+import { copyFacts } from './facts.ts';
 import { ValueHead } from './ValueHead.tsx';
 
 export interface EntryPaperProps {
@@ -23,7 +21,6 @@ export const EntryPaper = ({ row, quantity, market }: EntryPaperProps) => {
   const { factors } = useSettings();
   const { price, condition, grader, paid } = row;
   const each = price.value;
-  const isManual = row.printKey.startsWith('manual/');
   const isOwn = price.origin === 'own';
   const deduction = factors.on && !isOwn && grader === null ? 100 - factors.percent[condition] : 0;
   return (
@@ -52,15 +49,8 @@ export const EntryPaper = ({ row, quantity, market }: EntryPaperProps) => {
       </ValueHead>
       <Facts
         facts={[
-          { label: 'Variante', value: !isManual && row.variant },
-          { label: 'Zustand', value: CONDITION_NAMES[condition] },
-          { label: 'Bewertung', value: gradeOf(row) },
-          { label: 'Lagerort', value: row.location },
           { label: 'Marktpreis', value: isOwn && market !== null && formatMoney(market) },
-          { label: 'Bezahlt', value: paid !== null && `${formatMoney(paid)}${quantity > 1 ? ' je Stück' : ''}` },
-          { label: 'Gekauft am', value: row.paidOn && formatDay(row.paidOn) },
-          { label: 'Hinzugefügt am', value: formatDay(dayOf(new Date(row.addedAt))) },
-          { label: 'Notiz', value: row.note, stacked: true },
+          ...copyFacts(row, quantity),
         ]}
       />
     </Paper>

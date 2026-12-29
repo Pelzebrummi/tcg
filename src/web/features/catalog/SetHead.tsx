@@ -1,4 +1,5 @@
 import type { CollectionRow, PrintSummary } from '#shared/card.ts';
+import { cardsText } from '#shared/counts.ts';
 import { dayOf, formatDay } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
 import { setName } from '#shared/names.ts';
@@ -6,7 +7,6 @@ import { totalsOf } from '#shared/report/totals.ts';
 import { useGame } from '../../app/queries.ts';
 import { Paper } from '../../ui/Paper.tsx';
 import { Progress } from '../../ui/Progress.tsx';
-import { cardsText } from '../collection/texts.ts';
 import css from './SetHead.module.css';
 
 export interface SetHeadProps {

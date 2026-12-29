@@ -37,7 +37,9 @@ test('a trainer card has only its text', () => {
 });
 
 test('free retreat is worth knowing', () => {
-  expect(cardText({ retreat: 0 }).facts).toEqual([{ label: 'Rückzug', value: 'kostenlos' }]);
+  expect(cardText({ hp: 60, retreat: 0 }).facts).toContainEqual({ label: 'Rückzug', value: 'kostenlos' });
+  // The source has a zero for thousands of trainer and energy cards as well.
+  expect(cardText({ hp: null, retreat: 0 }).facts).toEqual([]);
 });
 
 test('a name that contains its label is not labelled twice', () => {

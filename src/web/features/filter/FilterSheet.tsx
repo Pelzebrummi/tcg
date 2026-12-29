@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText, formatCount } from '#shared/counts.ts';
 import { addDays, dayOf } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { FieldId, Filter, ReportConfig } from '#shared/report/config.ts';
@@ -145,7 +146,7 @@ const ValuesEditor = ({ field, rows, config, filter, onFilter }: EditorProps) =>
               title={label}
               value={
                 <span className={css.count}>
-                  {pieces.toLocaleString('de-DE')}
+                  {formatCount(pieces)}
                   <small>{value === null ? 'kein Preis' : formatMoney(value)}</small>
                 </span>
               }
@@ -334,9 +335,7 @@ const FilterPage = ({ sheet, rows, config, onChange }: FilterSheetProps) => {
             Zurücksetzen
           </Button>
           <Button kind="primary" wide onClick={sheet.close}>
-            {pieces === 0
-              ? 'Keine Karten'
-              : `${pieces.toLocaleString('de-DE')} ${pieces === 1 ? 'Karte' : 'Karten'} zeigen`}
+            {pieces === 0 ? 'Keine Karten' : `${cardsText(pieces)} zeigen`}
           </Button>
         </div>
       </SheetFooter>

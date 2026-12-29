@@ -2,6 +2,7 @@ import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { TrashIcon } from '@phosphor-icons/react/Trash';
 import { useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { cardsText, formatCount } from '#shared/counts.ts';
 import { defaultConfig, READY_REPORTS } from '#shared/report/defaults.ts';
 import { filterRows } from '#shared/report/filter.ts';
 import { totalsOf } from '#shared/report/totals.ts';
@@ -21,7 +22,6 @@ import { contentsOf } from './names.ts';
 import css from './StartScreen.module.css';
 import { removeReport, useSavedReports } from './savedReports.ts';
 import { viewOf } from './view.ts';
-import { count, pieces } from './words.ts';
 
 /** The reports the owner has saved, with what their cards are worth today. */
 const OwnReports = ({ rows }: { rows: readonly CollectionRow[] }) => {
@@ -65,9 +65,9 @@ const OwnReports = ({ rows }: { rows: readonly CollectionRow[] }) => {
                     rows.length > 0 && (
                       <span className={css.value}>
                         <Amount cents={totals.value} />
-                        <small>{pieces(totals.pieces)}</small>
+                        <small>{cardsText(totals.pieces)}</small>
                         {totals.value !== null && totals.withoutPrice > 0 && (
-                          <small>{count.format(totals.withoutPrice)} ohne Preis</small>
+                          <small>{formatCount(totals.withoutPrice)} ohne Preis</small>
                         )}
                       </span>
                     )

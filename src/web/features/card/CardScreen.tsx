@@ -2,10 +2,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { PrintDetail, PrintSummary } from '#shared/card.ts';
 import { dayOf } from '#shared/days.ts';
 import { cardName, fullCardName } from '#shared/names.ts';
+import { HISTORY_FROM } from '#shared/valuation.ts';
 import { ApiFailure } from '../../app/api.ts';
 import { priceHistoryQuery, useCollection } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
 import { useKept } from '../../app/screen.ts';
+import { useBack } from '../../app/useBack.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Screen } from '../../ui/Screen.tsx';
 import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
@@ -21,12 +23,8 @@ import { OwnEntries } from './OwnEntries.tsx';
 import { PricePaper } from './PricePaper.tsx';
 import { PrintedText } from './PrintedText.tsx';
 import { Siblings } from './Siblings.tsx';
-import { useBack } from './useBack.ts';
 import { useCard } from './useCard.ts';
 import { Variants } from './Variants.tsx';
-
-/** Cheaper cards have no history, because the server does not record their prices. */
-const RECORDED_FROM = 50;
 
 interface CardProps {
   print: PrintSummary;
@@ -49,7 +47,7 @@ const Card = ({ print, detail, error, reload, isMoved }: CardProps) => {
   const history = useQuery({ ...priceHistoryQuery(print.key, variant.key), placeholderData: keepPreviousData });
   // A failed history is missing below, everything else about the card is still worth showing.
   const isComplete = detail && !history.isPending;
-  const isTooCheap = history.data?.length === 1 && value !== null && value < RECORDED_FROM;
+  const isTooCheap = history.data?.length === 1 && value !== null && value < HISTORY_FROM;
 
   return (
     <Screen title={fullCardName(print)} back={back}>

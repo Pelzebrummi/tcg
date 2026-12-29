@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { formatCount } from '#shared/counts.ts';
 import { dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import { HttpError } from '../http.ts';
@@ -44,8 +45,6 @@ const fetchPicture = async (net: Net, url: string, signal: AbortSignal): Promise
   }
 };
 
-const count = (n: number): string => n.toLocaleString('de-DE');
-
 /** Computes fingerprints for pictures of the catalogue that the gallery lacks. Returns a German summary. */
 export const readNewPictures = async (
   { db, games, net, now, paths, recogniser }: Omit<AppContext, 'jobs'>,
@@ -87,7 +86,7 @@ export const readNewPictures = async (
   let inARow = 0;
   try {
     for (const [i, picture] of wanted.entries()) {
-      report(i / wanted.length, `${count(i)} von ${count(wanted.length)} Bildern eingelesen`);
+      report(i / wanted.length, `${formatCount(i)} von ${formatCount(wanted.length)} Bildern eingelesen`);
       try {
         portion.push(await read(picture));
         unreadable.remove(picture.image);
@@ -109,8 +108,8 @@ export const readNewPictures = async (
   }
   const rest = due.length - wanted.length;
   return `Neue Kartenbilder: ${[
-    `${count(added)} eingelesen`,
-    ...(failed > 0 ? [`${count(failed)} nicht lesbar`] : []),
-    ...(rest > 0 ? [`${count(rest)} für die nächsten Tage übrig`] : []),
+    `${formatCount(added)} eingelesen`,
+    ...(failed > 0 ? [`${formatCount(failed)} nicht lesbar`] : []),
+    ...(rest > 0 ? [`${formatCount(rest)} für die nächsten Tage übrig`] : []),
   ].join(', ')}.`;
 };

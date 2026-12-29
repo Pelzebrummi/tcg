@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { statfs } from 'node:fs/promises';
 import path from 'node:path';
+import { formatCount } from '#shared/counts.ts';
 import type { AppContext } from '../context.ts';
 import { JobError } from '../jobs/errors.ts';
 import { type Net, sha256Of } from '../net.ts';
@@ -25,7 +26,7 @@ const readManifest = (dir: string): Manifest | null => {
 /** Zero when the file does not exist. */
 const sizeOf = (file: string): number => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
 
-const megabytes = (bytes: number): string => Math.round(bytes / 1e6).toLocaleString('de-DE');
+const megabytes = (bytes: number): string => formatCount(Math.round(bytes / 1e6));
 
 /** Files the folder does not have in this version. The manifest spares reading all of them at every start. */
 const missingFiles = async (dir: string, files: readonly ModelFile[], signal: AbortSignal): Promise<ModelFile[]> => {

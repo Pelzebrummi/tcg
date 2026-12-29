@@ -1,6 +1,7 @@
 import { CardsIcon } from '@phosphor-icons/react/Cards';
 import { useQuery } from '@tanstack/react-query';
 import type { Status } from '#shared/api.ts';
+import { cardsText } from '#shared/counts.ts';
 import { statusQuery, useGames } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -9,7 +10,6 @@ import { Paper } from '../../ui/Paper.tsx';
 import { EmptyState } from '../../ui/states.tsx';
 import { ScanButton } from '../scan/ScanButton.tsx';
 
-const count = new Intl.NumberFormat('de-DE');
 const percent = new Intl.NumberFormat('de-DE', { style: 'percent' });
 
 interface Step {
@@ -28,7 +28,7 @@ const stepsOf = ({ games, jobs, recognition }: Status, names: ReadonlyMap<string
     return {
       id,
       title: `Karten für ${names.get(id) ?? id}`,
-      state: prints > 0 ? `${count.format(prints)} Karten` : waiting,
+      state: prints > 0 ? cardsText(prints) : waiting,
       isDone: prints > 0,
     };
   });

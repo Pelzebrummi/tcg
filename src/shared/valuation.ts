@@ -28,6 +28,9 @@ export const PRICE_FLAGS: Record<PriceFlag, { label: string; text: string }> = {
   },
 };
 
+/** Cheaper products get no history of prices. */
+export const HISTORY_FROM: Cents = 50;
+
 /** One finish of one product as published. Zero and missing both mean "no value". */
 export interface RawPrice {
   trend: Cents | null;

@@ -1,7 +1,5 @@
 import { XIcon } from '@phosphor-icons/react/X';
 import type { CollectionRow } from '#shared/card.ts';
-import { CONDITION_NAMES } from '#shared/conditions.ts';
-import { dayOf, formatDay } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
 import { cardName } from '#shared/names.ts';
 import { router } from '../../app/router.ts';
@@ -11,10 +9,10 @@ import { Stepper } from '../../ui/fields.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { PriceNote } from '../../ui/Price.tsx';
 import { Caption } from '../card/Caption.tsx';
+import { copyFacts } from '../card/facts.ts';
 import { useQuantity } from '../card/useQuantity.ts';
 import { ValueHead } from '../card/ValueHead.tsx';
 import css from './Details.module.css';
-import { gradeOf } from './texts.ts';
 
 export interface DetailsProps {
   row: CollectionRow;
@@ -25,17 +23,7 @@ export interface DetailsProps {
 /** The chosen card beside the table. */
 export const Details = ({ row, onEdit, onClose }: DetailsProps) => {
   const { quantity, change, save } = useQuantity(row);
-  const { price, paid } = row;
-  const facts: [label: string, value: string | null][] = [
-    ['Variante', row.variant],
-    ['Zustand', CONDITION_NAMES[row.condition]],
-    ['Bewertung', gradeOf(row)],
-    ['Lagerort', row.location],
-    ['Bezahlt', paid === null ? null : `${formatMoney(paid)}${quantity > 1 ? ' je Stück' : ''}`],
-    ['Gekauft am', row.paidOn && formatDay(row.paidOn)],
-    ['Hinzugefügt am', formatDay(dayOf(new Date(row.addedAt)))],
-    ['Notiz', row.note],
-  ];
+  const { price } = row;
   return (
     <aside className={css.details} aria-label="Einzelheiten">
       <div className={css.close}>
@@ -52,8 +40,8 @@ export const Details = ({ row, onEdit, onClose }: DetailsProps) => {
           {price.value !== null && <PriceNote price={price} />}
         </ValueHead>
         <dl className={css.facts}>
-          {facts.map(
-            ([label, value]) =>
+          {copyFacts(row, quantity).map(
+            ({ label, value }) =>
               value && (
                 <div key={label}>
                   <dt>{label}</dt>

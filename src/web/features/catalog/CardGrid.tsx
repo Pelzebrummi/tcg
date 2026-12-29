@@ -6,7 +6,7 @@ import { cardPath, router } from '../../app/router.ts';
 import { CardPicture } from '../../ui/CardPicture.tsx';
 import { cx } from '../../ui/cx.ts';
 import { Link } from '../../ui/Link.tsx';
-import { usePictureGrid } from '../collection/pictures.ts';
+import { usePictureGrid } from '../../ui/usePictureGrid.ts';
 import css from './CardGrid.module.css';
 
 /** Height of the line below a picture, with the distance to the next one. */

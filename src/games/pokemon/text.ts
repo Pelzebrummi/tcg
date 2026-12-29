@@ -27,12 +27,15 @@ const byType = (values: RawText['weakness']): string =>
 
 /** The printed text of a card with German names for everything that is a symbol or a label on the card. */
 export const cardText = (raw: RawText): CardText => {
+  const { hp, retreat } = raw;
+  // Trainer and energy cards have a zero in the source, although nothing on them can retreat.
+  const free = retreat === 0 && hp ? 'kostenlos' : '';
   const facts = [
-    { label: 'KP', value: raw.hp ? String(raw.hp) : '' },
+    { label: 'KP', value: hp ? String(hp) : '' },
     { label: 'Entwickelt sich aus', value: raw.evolvesFrom ?? '' },
     { label: 'Schwäche', value: byType(raw.weakness) },
     { label: 'Resistenz', value: byType(raw.resistance) },
-    { label: 'Rückzug', value: raw.retreat == null ? '' : raw.retreat === 0 ? 'kostenlos' : `${raw.retreat}× Farblos` },
+    { label: 'Rückzug', value: retreat ? `${retreat}× Farblos` : free },
   ].filter(({ value }) => value !== '');
   const blocks = [
     ...(raw.abilities ?? []).map((a) => block('ability', { title: title(a.label, a.name), text: readable(a.text) })),

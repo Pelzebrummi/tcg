@@ -1,3 +1,4 @@
+import { cardsText } from '#shared/counts.ts';
 import type { CatalogSource, CatalogWriter, SourceIo } from '../types.ts';
 import { type Archive, openArchive } from './archive.ts';
 import { createPrints } from './card.ts';
@@ -69,7 +70,7 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
 
   for (const [i, file] of files.entries()) {
     io.signal.throwIfAborted();
-    if (i % 20 === 0) io.progress(0.3 + (0.7 * i) / files.length, `${total.toLocaleString('de-DE')} Karten gelesen`);
+    if (i % 20 === 0) io.progress(0.3 + (0.7 * i) / files.length, `${cardsText(total)} gelesen`);
     const set = await readFile(archive, `sets/${file}`, setFile);
     // Prices and texts are extras: without them the cards are still worth having.
     const market = marketplaceFile.safeParse(await archive.json(`marketplaces/${file}`)).data?.cards;
