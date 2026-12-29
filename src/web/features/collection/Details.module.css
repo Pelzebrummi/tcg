@@ -1,0 +1,45 @@
+/* The list beside it may be endless. Whatever finds no room in the window would never come into sight otherwise. */
+.details {
+  position: sticky;
+  top: var(--covered);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-self: start;
+  max-height: calc(100dvh - var(--covered));
+  margin: -8px -6px -28px;
+  padding: 8px 6px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.close {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+}
+/* The rest has to find room below the picture in a low window, too. */
+.picture {
+  width: min(100%, max(120px, (100dvh - 620px) * 63 / 88));
+}
+.facts {
+  padding: 5px 16px 8px;
+  font-size: var(--size-note);
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  padding-block: 4px;
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts dd {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}

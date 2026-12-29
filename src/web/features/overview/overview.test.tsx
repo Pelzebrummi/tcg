@@ -73,6 +73,26 @@ test('works without the history and keeps new cards apart from gains', async () 
   expect(screen.getByText('Neue Karten +20,00 €, vorhandene +5,00 €')).toBeTruthy();
 });
 
+test('after a gap the line starts with the last value before it', async () => {
+  const user = userEvent.setup();
+  const day = new Date().toISOString().slice(0, 10);
+  const point = { quantity: 6, withoutPrice: 2 };
+  fakeServer({
+    'POST /api/history': {
+      points: [
+        { day: addDays(day, -300), value: 5000, ...point },
+        { day: addDays(day, -44), value: 7500, ...point },
+        { day, value: 8000, ...point },
+      ],
+    },
+  });
+  setCollection(rows);
+  show(<OverviewScreen />);
+  await user.click(await screen.findByRole('button', { name: '30 Tage' }));
+  await waitFor(() => expect(screen.getByText('+5,00 €', { exact: false })).toBeTruthy());
+  expect(screen.queryByText(/Der Verlauf beginnt heute/)).toBeNull();
+});
+
 test('an empty collection leads to the first card and shows what is still being fetched', async () => {
   const user = userEvent.setup();
   fakeServer({

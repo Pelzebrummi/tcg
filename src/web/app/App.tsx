@@ -4,13 +4,34 @@ import { useEffect } from 'react';
 import WelcomeScreen from '../features/login/WelcomeScreen.tsx';
 import { ErrorState, Waiting } from '../ui/states.tsx';
 import { Toaster } from '../ui/Toaster.tsx';
-import { ApiFailure } from './api.ts';
+import { ApiFailure, api, connection } from './api.ts';
 import { bootstrapQuery, persistOptions, queryClient } from './queries.ts';
 import { Shell } from './Shell.tsx';
+import { useStore } from './store.ts';
 import { applyTheme } from './theme.ts';
+
+const refresh = () => void queryClient.invalidateQueries();
+
+/** While the server cannot be reached, looks for it every few seconds. When it is back, everything is asked for anew. */
+const useReconnect = () => {
+  const isConnected = useStore(connection);
+  useEffect(() => {
+    if (isConnected) return;
+    const look = () => {
+      if (!document.hidden) api.get('/api/health', { timeout: 4000, repeatable: false }).then(refresh, () => {});
+    };
+    const timer = setInterval(look, 5000);
+    addEventListener('online', look);
+    return () => {
+      clearInterval(timer);
+      removeEventListener('online', look);
+    };
+  }, [isConnected]);
+};
 
 /** Shows the app with what is stored on the device, or asks for the account. */
 const Gate = () => {
+  useReconnect();
   const isRestoring = useIsRestoring();
   const { data, error, refetch } = useQuery(bootstrapQuery);
   const theme = data?.settings.theme;
@@ -25,10 +46,8 @@ const Gate = () => {
   return <Waiting text="Verbinde mit deiner Kartei …" />;
 };
 
-/** Every start asks the server for news, also when the stored data is only a moment old. */
-const refresh = () => void queryClient.invalidateQueries();
-
 export const App = () => (
+  // Every start asks the server for news, also when the stored data is only a moment old.
   <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={refresh}>
     <Gate />
     <Toaster />

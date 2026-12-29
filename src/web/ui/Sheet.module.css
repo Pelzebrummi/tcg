@@ -18,10 +18,11 @@
   transition-duration: calc(var(--drawer-swipe-strength, 1) * 380ms);
 }
 
+/* On the layer of the backdrop, so that a second sheet with its backdrop lies above the first one. */
 .viewport {
   position: fixed;
   inset: 0;
-  z-index: 31;
+  z-index: 30;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -120,6 +121,13 @@
 .foot:empty {
   display: none;
 }
+/* A message about the last action must not cover the main button of the next sheet. */
+:root:has(.popup[data-open] > .foot:not(:empty)) {
+  --action-bar: 22px;
+}
+:root:has(.atSide > .popup[data-open] > .foot:not(:empty)) {
+  --action-side: 460px;
+}
 .question {
   display: grid;
   gap: 10px;
@@ -127,6 +135,11 @@
 .question p {
   padding-bottom: 8px;
   color: var(--ink-2);
+}
+/* Above the messages: one about the last action would cover the answers on the phone. */
+.backdrop:has(~ .viewport .question),
+.viewport:has(.question) {
+  z-index: 61;
 }
 
 /* ---- Desktop ---------------------------------------------------------------------------------------------------- */
@@ -162,6 +175,9 @@
   border-radius: var(--radius-sheet);
   transition-property: transform, opacity;
   transition-duration: 180ms;
+}
+.atCentre .foot {
+  border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
 }
 .atCentre .popup[data-starting-style],
 .atCentre .popup[data-ending-style] {

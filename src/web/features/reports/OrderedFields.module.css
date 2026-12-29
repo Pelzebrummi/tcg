@@ -1,0 +1,62 @@
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  padding-left: 4px;
+  background: var(--card);
+}
+.field + .field {
+  box-shadow: inset 0 1px 0 var(--ruling);
+}
+.moving .field {
+  transition: transform 160ms var(--ease);
+}
+.moving .taken {
+  z-index: 1;
+  box-shadow:
+    0 1.5px 0 var(--edge),
+    0 -1px 0 var(--ruling);
+  transition: none;
+}
+.moving .settling {
+  transition: transform 160ms var(--ease);
+}
+.position {
+  width: 1.3em;
+  color: var(--ink-2);
+  font: 700 var(--size-lead) / 1 var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.handle {
+  display: grid;
+  flex: none;
+  align-self: stretch;
+  place-items: center;
+  width: 56px;
+  color: var(--ink-2);
+  cursor: grab;
+  touch-action: none;
+}
+.taken .handle {
+  color: var(--pen);
+  cursor: grabbing;
+}
+.handle:focus-visible {
+  outline-offset: -3px;
+}
+@media (min-width: 1024px) {
+  .field {
+    min-height: 42px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .handle:hover {
+    color: var(--pen);
+  }
+}

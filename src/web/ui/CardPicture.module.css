@@ -50,12 +50,21 @@
       rgb(255 90 120 / 0.55)
     )
     calc(var(--x) * 100%) calc(var(--y) * 100%) / 260% 260%;
+  /* The masks are opaque pictures: white is foil, black is not. */
+  mask-mode: luminance;
   mask-size: 100% 100%;
   mix-blend-mode: color-dodge;
-  opacity: 0.6;
+  opacity: 0.35;
+  transition: opacity 300ms var(--ease);
   touch-action: pan-y;
 }
+.foil[data-lit] {
+  opacity: 0.7;
+}
 /* Without a mask nobody knows where the foil is, so only a faint light moves over the whole card. */
-.sheen {
-  opacity: 0.22;
+.foil.sheen {
+  opacity: 0.1;
+}
+.foil.sheen[data-lit] {
+  opacity: 0.25;
 }

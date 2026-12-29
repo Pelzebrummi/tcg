@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { router, useSheet } from '../app/router.ts';
+import { SearchField } from './fields.tsx';
 import { ConfirmSheet, Sheet } from './Sheet.tsx';
 
 const Edit = ({ content }: { content: (data: { name: string }) => string }) => {
@@ -28,6 +29,19 @@ test('a sheet works out its content only when it is open and closes with the bac
   act(() => router.closeSheet());
   await waitFor(() => expect(screen.queryByText('Karte Glurak')).toBe(null));
   expect(router.place().sheets).toHaveLength(0);
+});
+
+test('a press beside the sheet closes it, but not the second click of a double click on what opened it', async () => {
+  const user = userEvent.setup();
+  render(<Edit content={({ name }) => `Karte ${name}`} />);
+  await user.click(screen.getByText('Öffnen'));
+  await screen.findByText('Karte Glurak');
+  await user.click(document.body);
+  expect(router.place().sheets).toHaveLength(1);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
+  await user.click(document.body);
+  clock.mockRestore();
+  await waitFor(() => expect(router.place().sheets).toHaveLength(0));
 });
 
 const Steps = () => {
@@ -61,6 +75,30 @@ test('a sheet can lead one page deeper; back returns, closing leaves all pages',
   await user.click(await screen.findByRole('button', { name: 'Schließen' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   expect(router.place().sheets).toHaveLength(0);
+});
+
+const Find = () => {
+  const sheet = useSheet('find');
+  return (
+    <>
+      <button type="button" onClick={() => sheet.open(undefined)}>
+        Suchen
+      </button>
+      <Sheet sheet={sheet} title="Suche">
+        <SearchField value="" onChange={() => {}} placeholder="Name" autoFocus />
+      </Sheet>
+    </>
+  );
+};
+
+test('the focus returns to where it was, also when a field of the sheet has taken it at once', async () => {
+  const user = userEvent.setup();
+  render(<Find />);
+  await user.click(screen.getByText('Suchen'));
+  expect(document.activeElement).toBe(await screen.findByPlaceholderText('Name'));
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  expect(document.activeElement).toBe(screen.getByText('Suchen'));
 });
 
 const Remove = ({ onConfirm }: { onConfirm: (id: number) => void }) => {

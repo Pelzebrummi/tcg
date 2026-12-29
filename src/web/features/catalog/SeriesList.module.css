@@ -1,0 +1,16 @@
+.list {
+  position: relative;
+}
+.series {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+/* The same width in every row, so that the bars can be compared. */
+.count {
+  display: grid;
+  gap: 5px;
+  width: 5.4rem;
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+}

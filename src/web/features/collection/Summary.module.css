@@ -1,0 +1,22 @@
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-height: 24px;
+  white-space: nowrap;
+}
+.summary button {
+  position: relative;
+  margin-left: auto;
+  color: var(--pen);
+}
+/* A larger area for the finger than the line is high. */
+.summary button::after {
+  content: "";
+  position: absolute;
+  inset: -10px -12px;
+}
+.summary button:active {
+  opacity: 0.45;
+}

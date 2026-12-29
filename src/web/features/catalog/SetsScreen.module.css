@@ -1,0 +1,20 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: -7px;
+}
+.choices > div {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.list {
+  scroll-margin-top: calc(var(--covered) + 8px);
+}
+.stale {
+  opacity: 0.6;
+  transition: opacity 150ms 200ms;
+}

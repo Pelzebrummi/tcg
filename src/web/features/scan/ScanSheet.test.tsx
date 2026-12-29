@@ -1,0 +1,269 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test } from 'vitest';
+import type { ScanCandidate, ScanInfo } from '#shared/api.ts';
+import type { PrintDetail } from '#shared/card.ts';
+import { sampleRow } from '#shared/report/sample.ts';
+import { queryClient, scansQuery } from '../../app/queries.ts';
+import { lookAround, samplePrint } from '../../testing.tsx';
+import { CALM_MS } from './confirm.ts';
+import { onPhone, openScan, sampleScan } from './testing.tsx';
+
+const flame = samplePrint();
+const water = samplePrint({ key: 'pokemon/german/testset/002', name: 'Wasserling', number: '002/100' });
+const candidate = (print: PrintDetail, variantKey: string | null = null): ScanCandidate => {
+  return { print, variantKey, numberFits: true };
+};
+const scan = (id: string, changes: Partial<ScanInfo> = {}) => sampleScan({ id, ...changes });
+const nothing: Partial<ScanInfo> = { certainty: 'none', lang: null, candidates: [] };
+
+const open = async (scans: ScanInfo[], changes = {}) => {
+  const server = await openScan(scans, changes);
+  server.on('GET /api/catalog/print', ({ url }: { url: string }) =>
+    url.includes(encodeURIComponent(water.key)) ? water : flame,
+  );
+  for (const [index, { id }] of scans.entries()) {
+    const change = { changeId: index + 1, rows: [sampleRow({ id: index + 1 })], removed: [] };
+    server.on(`POST /api/scans/${id}/confirm`, change);
+    server.on(`DELETE /api/scans/${id}`, new Response(null, { status: 204 }));
+  }
+  const confirmed = (id: string) => server.sent(`POST /api/scans/${id}/confirm`).map(({ body }) => body);
+  return { ...server, confirmed };
+};
+
+let x = 0;
+/** Taps a button where the finger has just been. */
+const tapThere = async (name: string | RegExp) => {
+  const target = await screen.findByRole('button', { name });
+  await userEvent.pointer({ keys: '[MouseLeft]', target, coords: { clientX: x, clientY: 0 } });
+};
+/** Taps a button somewhere else. */
+const tap = async (name: string | RegExp) => {
+  x += 100;
+  await tapThere(name);
+};
+const title = async (name: string) => within(await screen.findByRole('dialog', { name }));
+const isClosed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+
+describe('one photo', () => {
+  test('a clear match is added once, however fast one taps, and can be taken back', async () => {
+    const server = await open([scan('a', { candidates: [candidate(flame, 'reverse')] })]);
+    await tap('Flammpfote');
+    await title('Neue Karte');
+    const save = screen.getByRole('button', { name: 'In die Sammlung' });
+    act(() => {
+      save.click();
+      save.click();
+    });
+    await isClosed();
+    expect(server.confirmed('a')).toHaveLength(1);
+    expect(server.confirmed('a')[0]).toMatchObject({
+      printKey: flame.key,
+      variantKey: 'reverse',
+      lang: 'de',
+      condition: 'NM',
+      quantity: 1,
+    });
+    server.on('POST /api/changes/1/undo', { changeId: 2, rows: [], removed: [1] });
+    expect(screen.getByText('1 × Flammpfote hinzugefügt')).toBeTruthy();
+    await tap('Rückgängig');
+    expect(server.sent('POST /api/changes/1/undo')).toHaveLength(1);
+  });
+
+  test('is added with what the recognition knows, also when the details of the card do not load', async () => {
+    const server = await open([scan('a')]);
+    server.on('GET /api/catalog/print', new Response(null, { status: 503 }));
+    await tap('Flammpfote');
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([{ printKey: flame.key, variantKey: 'normal' }]);
+  });
+
+  test('an unsure result starts with the cards to choose from, never with a filled-in form', async () => {
+    const server = await open([
+      scan('a', { certainty: 'unsure', candidates: [candidate(flame), candidate(water, 'reverse')] }),
+    ]);
+    expect(screen.queryByRole('button', { name: /übernehmen/ })).toBe(null);
+    await tap('Nicht sicher erkannt');
+    await title('Welche Karte ist es?');
+    expect(screen.queryByRole('button', { name: 'In die Sammlung' })).toBe(null);
+    await tap(/^Wasserling/);
+    await title('Neue Karte');
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([{ printKey: water.key, variantKey: 'reverse' }]);
+  });
+
+  test('a wrong match leads to the other candidates', async () => {
+    const server = await open([scan('a', { candidates: [candidate(flame), candidate(water)] })]);
+    await tap('Flammpfote');
+    await tap('Nicht die richtige?');
+    const others = await title('Welche Karte ist es?');
+    expect(others.queryByRole('button', { name: /^Flammpfote/ })).toBe(null);
+    await tap(/^Wasserling/);
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([{ printKey: water.key }]);
+  });
+
+  test('without a match the search opens, and a card without a place there is entered by hand', async () => {
+    const server = await open([scan('a', nothing)]);
+    server.on('GET /api/catalog/search', { total: 1, prints: [water] });
+    await tap('Keine passende Karte gefunden');
+    await title('Karte suchen');
+    await userEvent.type(screen.getByRole('searchbox'), 'wasser');
+    expect(await screen.findByRole('button', { name: /^Wasserling/ })).toBeTruthy();
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await tap('Selbst eintragen');
+    await title('Selbst eintragen');
+    await userEvent.type(screen.getByLabelText('Name'), 'Sonderdruck');
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([{ manual: { name: 'Sonderdruck' }, quantity: 1 }]);
+    expect(server.confirmed('a')[0]).not.toHaveProperty('printKey');
+  });
+
+  test('the search is as it was after going back from a card that was not the right one', async () => {
+    const server = await open([scan('a', nothing)]);
+    server.on('GET /api/catalog/search', { total: 1, prints: [water] });
+    await tap('Keine passende Karte gefunden');
+    await title('Karte suchen');
+    await userEvent.type(screen.getByRole('searchbox'), 'wasser');
+    await tap(/^Wasserling/);
+    await title('Neue Karte');
+    await tap('Zurück');
+    await title('Karte suchen');
+    expect(screen.getByRole('searchbox')).toHaveProperty('value', 'wasser');
+    expect(await screen.findByRole('button', { name: /^Wasserling/ })).toBeTruthy();
+  });
+
+  test('that could not be added keeps its form and can be added again', async () => {
+    const server = await open([scan('a')]);
+    const answer = { code: 'internal', message: 'Auf dem Server ist ein Fehler aufgetreten.' };
+    server.on('POST /api/scans/a/confirm', new Response(JSON.stringify(answer), { status: 500 }));
+    await tap('Flammpfote');
+    await tap('Eins mehr');
+    await tap('In die Sammlung');
+    expect(await screen.findByText('Auf dem Server ist ein Fehler aufgetreten.')).toBeTruthy();
+    server.on('POST /api/scans/a/confirm', { changeId: 1, rows: [sampleRow({ id: 1 })], removed: [] });
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([{ quantity: 2 }, { quantity: 2 }]);
+  });
+
+  test('a failed recognition says why and can be tried again', async () => {
+    const failed: Partial<ScanInfo> = {
+      state: 'failed',
+      certainty: null,
+      candidates: [],
+      message: 'Das Foto ist unscharf.',
+    };
+    const server = await open([scan('a', failed)]);
+    server.on('POST /api/scans/a/retry', scan('a', { state: 'waiting', certainty: null, candidates: [] }));
+    server.on('GET /api/scans/a', scan('a'));
+    await tap('Karte nicht erkannt');
+    const sheet = await title('Neue Karte');
+    expect(sheet.getByText('Das Foto ist unscharf.')).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Karte suchen' })).toBeTruthy();
+    await tap('Noch einmal versuchen');
+    expect(await sheet.findByRole('button', { name: 'In die Sammlung' })).toBeTruthy();
+  });
+
+  test('is only discarded after a question', async () => {
+    const server = await open([scan('a')]);
+    await tap('Flammpfote');
+    await tap('Verwerfen');
+    await title('Foto verwerfen?');
+    await tap('Abbrechen');
+    await title('Neue Karte');
+    expect(server.sent('DELETE /api/scans/a')).toHaveLength(0);
+    await tap('Verwerfen');
+    await userEvent.click((await title('Foto verwerfen?')).getByRole('button', { name: 'Verwerfen' }));
+    await isClosed();
+    expect(server.sent('DELETE /api/scans/a')).toHaveLength(1);
+  });
+
+  test('is not added by the second of two quick taps that was meant for something else', async () => {
+    const server = await open([scan('a')]);
+    await tap('Flammpfote');
+    await tap('Verwerfen');
+    await tap('Abbrechen');
+    await title('Neue Karte');
+    await tapThere('In die Sammlung');
+    expect(server.confirmed('a')).toHaveLength(0);
+    lookAround(CALM_MS);
+    await tapThere('In die Sammlung');
+    expect(server.confirmed('a')).toHaveLength(1);
+  });
+
+  test('that was finished on another device leaves the screen', async () => {
+    await open([scan('a')]);
+    await tap('Flammpfote');
+    await title('Neue Karte');
+    act(() => queryClient.setQueryData(scansQuery.queryKey, []));
+    await isClosed();
+  });
+});
+
+describe('several photos', () => {
+  const two = [scan('a'), scan('b', { candidates: [candidate(water)] })];
+
+  test('on the phone every photo is a matter of its own', async () => {
+    onPhone();
+    const server = await open(two);
+    await tap('Flammpfote');
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toHaveLength(1);
+    expect(server.confirmed('b')).toHaveLength(0);
+  });
+
+  test('in series mode the next one follows, and a second quick tap does not count for it', async () => {
+    onPhone();
+    const server = await open(two, { seriesMode: true });
+    await tap('Flammpfote');
+    await tap('In die Sammlung');
+    await screen.findByRole('heading', { name: 'Wasserling' });
+    await tap('In die Sammlung');
+    expect(server.confirmed('b')).toHaveLength(0);
+    lookAround(CALM_MS);
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('b')).toMatchObject([{ printKey: water.key }]);
+  });
+
+  test('on the desktop Enter confirms one after the other, but not when the key is held down', async () => {
+    const server = await open(two);
+    await tap('Flammpfote');
+    await title('Neue Karte');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
+    await screen.findByRole('heading', { name: 'Wasserling' });
+    lookAround(CALM_MS);
+    const save = screen.getByRole('button', { name: 'In die Sammlung' });
+    expect(document.activeElement).toBe(save);
+    expect(fireEvent.keyDown(save, { key: 'Enter', repeat: true })).toBe(false);
+    await userEvent.keyboard('{Enter}');
+    await isClosed();
+    expect(server.confirmed('a')).toHaveLength(1);
+    expect(server.confirmed('b')).toHaveLength(1);
+  });
+
+  test('clear matches are taken over from the list as they usually are, one tap for each', async () => {
+    const server = await open([
+      ...two,
+      scan('c', { certainty: 'unsure', candidates: [candidate(flame), candidate(water)] }),
+    ]);
+    const accept = await screen.findAllByRole('button', { name: /übernehmen$/ });
+    expect(accept).toHaveLength(2);
+    await userEvent.click(accept[0]!);
+    await screen.findByText('1 × Flammpfote hinzugefügt');
+    expect(server.confirmed('a')).toMatchObject([{ variantKey: 'normal', condition: 'NM', quantity: 1, lang: 'de' }]);
+    await tap('Wasserling übernehmen');
+    expect(server.confirmed('b')).toHaveLength(0);
+    lookAround(CALM_MS);
+    await tap('Wasserling übernehmen');
+    await screen.findByText('1 × Wasserling hinzugefügt');
+    expect(server.confirmed('b')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Nicht sicher erkannt' })).toBeTruthy();
+  });
+});

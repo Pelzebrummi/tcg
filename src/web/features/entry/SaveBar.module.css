@@ -1,6 +1,6 @@
 .bar {
   display: grid;
-  grid-template-columns: minmax(7.2em, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(min(7.2em, 33%), auto) minmax(0, 1fr);
   align-items: center;
   gap: 14px;
 }

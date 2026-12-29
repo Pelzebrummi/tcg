@@ -1,0 +1,27 @@
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.split {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+/* Messages stay beside the details, whose buttons they would cover. */
+:root:has(.split) {
+  --action-side: 324px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  scroll-margin-top: calc(var(--covered) + 8px);
+}
+.cards:focus {
+  outline: none;
+}
+@media (max-width: 1023px) {
+  /* The bar with the actions is higher than the tab bar. The last cards keep clear of it. */
+  .choosing {
+    padding-bottom: 58px;
+  }
+}

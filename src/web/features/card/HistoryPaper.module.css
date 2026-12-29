@@ -1,0 +1,23 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 13px 16px 9px;
+  border-bottom: 2px solid var(--margin);
+}
+.head h2 {
+  font-size: var(--size-lead);
+}
+/* As high as the chart, so that nothing moves when it arrives. */
+.chart {
+  min-height: 206px;
+  padding: 8px 16px;
+}
+.hint {
+  max-width: 62ch;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  text-wrap: pretty;
+}

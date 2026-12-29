@@ -1,0 +1,24 @@
+/* Stays in view while the results scroll. The sheet has a little room above its content. */
+.box {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--gutter)) -10px;
+  padding: 4px var(--gutter) 2px;
+  background: var(--page);
+}
+.otherwise {
+  align-content: start;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-block: 20px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 1023px) {
+  /* Enough for the search to reach the top of the sheet, whatever it finds. */
+  .below {
+    min-height: calc(100dvh - 210px);
+  }
+}

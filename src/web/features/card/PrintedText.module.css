@@ -1,0 +1,39 @@
+.blocks {
+  border-bottom: 1px solid var(--ruling);
+}
+.block {
+  padding: 11px 16px 12px;
+}
+.block + .block {
+  border-top: 1px solid var(--ruling);
+}
+.block h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--size-lead);
+}
+.value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.text {
+  max-width: 62ch;
+  margin-top: 3px;
+  line-height: 1.42;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+.block[data-kind="rule"] .text {
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.block[data-kind="flavor"] .text {
+  color: var(--ink-2);
+  font-style: italic;
+}

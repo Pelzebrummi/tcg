@@ -1,0 +1,15 @@
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  justify-content: center;
+  gap: 14px;
+}
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+}
+.side > div {
+  width: 100%;
+}

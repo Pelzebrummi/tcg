@@ -1,0 +1,9 @@
+.owned {
+  margin-top: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.moved {
+  margin-top: 6px;
+  font-size: var(--size-note);
+}

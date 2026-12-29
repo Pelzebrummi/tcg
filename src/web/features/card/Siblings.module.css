@@ -1,0 +1,8 @@
+/* Keeps its place until the price is there, so that the text beside it does not wrap anew. */
+.price {
+  display: block;
+  min-width: 4.6em;
+}
+.more {
+  color: var(--pen);
+}

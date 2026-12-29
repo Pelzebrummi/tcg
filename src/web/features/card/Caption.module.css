@@ -1,0 +1,22 @@
+.caption {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-2);
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.set {
+  color: var(--ink);
+}
+/* A line of text is too low for a thumb. The space around it takes taps but no room. */
+.set a {
+  padding-block: 11px;
+  text-underline-offset: 0.18em;
+}
+@media (min-width: 1024px) {
+  .caption {
+    text-align: left;
+    text-wrap: pretty;
+  }
+}

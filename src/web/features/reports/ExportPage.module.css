@@ -1,0 +1,12 @@
+.state,
+.problem {
+  display: block;
+  margin-top: 3px;
+}
+.problem {
+  color: var(--danger);
+}
+.foot {
+  display: grid;
+  gap: 10px;
+}

@@ -78,6 +78,13 @@ const Pages = <T,>({ sheet, title, children }: Pick<SheetProps<T>, 'sheet' | 'ti
   );
 };
 
+/** Where the focus goes when a sheet closes: back to what had it before, unless somebody has already moved it on. */
+const focusAfter = (before: Element | null) => {
+  const { activeElement: now, body } = document;
+  if (now && now !== body && !now.closest('[role=dialog]')) return false;
+  return before instanceof HTMLElement && before !== body && before.isConnected ? before : true;
+};
+
 /** Slides up from the bottom on the phone and can be dragged down. */
 export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: SheetProps<T>) => {
   const wide = useWide();
@@ -85,15 +92,25 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
   const [isClosing, setClosing] = useState(false);
   if (!sheet.isOpen && isClosing) setClosing(false);
   const isOpen = sheet.isOpen && !isClosing;
+  // Base UI looks for the focus too late when a field of the sheet takes it at once with autoFocus.
+  const [last, setLast] = useState<{ isOpen: boolean; before: Element | null }>({ isOpen: false, before: null });
+  if (isOpen !== last.isOpen) setLast({ isOpen, before: isOpen ? document.activeElement : last.before });
 
-  useEffect(() => (isOpen ? holdUpdates() : undefined), [isOpen]);
+  const openedAt = useRef(0);
+  useEffect(() => {
+    if (!isOpen) return;
+    openedAt.current = performance.now();
+    return holdUpdates();
+  }, [isOpen]);
 
   const sideways = wide && shape === 'panel';
   return (
     <Drawer.Root
       open={isOpen}
-      onOpenChange={(next) => {
+      onOpenChange={(next, { reason }) => {
         if (next) return;
+        // The second click of a double click on what opened the sheet lands beside it.
+        if (reason === 'outside-press' && performance.now() - openedAt.current < 500) return;
         setClosing(true);
         sheet.close();
       }}
@@ -101,9 +118,10 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
     >
       <Drawer.VirtualKeyboardProvider>
         <Drawer.Portal>
-          <Drawer.Backdrop className={css.backdrop} />
+          {/* A question above a sheet dims the sheet, too. */}
+          <Drawer.Backdrop className={css.backdrop} forceRender />
           <Drawer.Viewport className={cx(css.viewport, wide && (sideways ? css.atSide : css.atCentre))}>
-            <Drawer.Popup className={cx(css.popup, tall && css.tall)}>
+            <Drawer.Popup className={cx(css.popup, tall && css.tall)} finalFocus={() => focusAfter(last.before)}>
               {!wide && <div className={css.grabber} aria-hidden />}
               <Pages sheet={sheet} title={title}>
                 {children}

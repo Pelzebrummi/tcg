@@ -275,6 +275,8 @@ export const DateField = ({ value, onChange, max }: DateFieldProps) => (
 export interface SelectOption<T extends string> {
   value: T;
   label: string;
+  /** In a <Select>, options with the same group stand together under its name. */
+  group?: string;
 }
 export interface SelectProps<T extends string> {
   value: T;
@@ -299,11 +301,20 @@ export const Select = <T extends string>({ value, onChange, options, label, disa
       value={value}
       onChange={(event) => onChange(event.target.value as T)}
     >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
+      {[...Map.groupBy(options, ({ group }) => group)].map(([group, members]) => {
+        const lines = members.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ));
+        return group === undefined ? (
+          lines
+        ) : (
+          <optgroup key={group} label={group}>
+            {lines}
+          </optgroup>
+        );
+      })}
     </select>
   </span>
 );

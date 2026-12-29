@@ -50,12 +50,17 @@ export const removeEntries = async (ids: number[]): Promise<ChangeResult> =>
 export const undoChange = async (changeId: number): Promise<ChangeResult> =>
   applyChange(await api.post<ChangeResult>(`/api/changes/${changeId}/undo`));
 
-/** Says what happened and offers to take it back. */
-export const toastWithUndo = (text: string, { changeId }: ChangeResult): void =>
+/** Takes several changes back, the newest first. */
+export const undoChanges = async (changes: readonly ChangeResult[]): Promise<void> => {
+  for (const { changeId } of changes.toReversed()) await undoChange(changeId);
+};
+
+/** Says what happened and offers to take it back. Several results belong to one action that was done in parts. */
+export const toastWithUndo = (text: string, ...results: ChangeResult[]): void =>
   toast(text, {
     action: {
       label: 'Rückgängig',
-      run: () => undoChange(changeId).catch((error: unknown) => toast(messageOf(error), { kind: 'error' })),
+      run: () => undoChanges(results).catch((error: unknown) => toast(messageOf(error), { kind: 'error' })),
     },
   });
 
@@ -81,7 +86,7 @@ export const changeEntry = (id: number, patch: Omit<EntryPatch, 'seen'>): Promis
   const run = async () => {
     try {
       const body: EntryPatch = { ...patch, seen: rowOf(id)?.updatedAt ?? before?.updatedAt ?? '' };
-      return applyChange(await api.patch<ChangeResult>(`/api/entries/${id}`, body));
+      return applyChange(await api.patch<ChangeResult>(`/api/entries/${id}`, body, { keepalive: true }));
     } catch (error) {
       if (before && whole) updateRows((rows) => rows.map((row) => (row.id === id ? before : row)));
       throw error;

@@ -1,0 +1,49 @@
+.grid {
+  padding-top: 14px;
+}
+.grid > div {
+  position: relative;
+}
+.line {
+  position: absolute;
+  inset: 0 12px auto;
+  display: flex;
+  gap: 12px;
+}
+
+.tile {
+  flex: none;
+  color: var(--ink);
+  text-decoration: none;
+}
+.tile:active > :first-child {
+  opacity: 0.6;
+  transition: opacity 0s 60ms;
+}
+.missing > :first-child {
+  opacity: 0.36;
+}
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  /* No wider than the picture, however long the number is. */
+  width: 0;
+  min-width: 100%;
+  padding: 4px 2px 0;
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.caption > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caption strong {
+  flex: none;
+  font-weight: 600;
+}
+.missing .caption {
+  color: var(--ink-2);
+}

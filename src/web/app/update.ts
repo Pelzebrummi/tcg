@@ -1,4 +1,5 @@
-import { serverVersion } from './api.ts';
+import { toast } from '../ui/Toaster.tsx';
+import { api, messageOf, serverVersion } from './api.ts';
 import { createStore } from './store.ts';
 
 /*
@@ -33,13 +34,36 @@ const reload = () => {
   location.reload();
 };
 
-/** Switches to the new version. */
-export const applyUpdate = (): void => {
+const ignore = () => {};
+
+let asked: Promise<unknown> | null = null;
+/** Asks the server whether it is there, and which version it has. */
+const askServer = (): Promise<unknown> => {
+  asked ??= api.get('/api/health', { timeout: 4000 }).finally(() => {
+    asked = null;
+  });
+  return asked;
+};
+
+/**
+ * Fails when a reload would lead out of the app: only a service worker brings it back without the server. The browser
+ * would show an error page instead, and on the home screen nothing leads back from there.
+ */
+const ensureReturn = async (): Promise<unknown> => navigator.serviceWorker?.controller ?? askServer();
+
+const switchOver = () => {
   sessionStorage.setItem(RELOADED_FOR, newest);
   // With a waiting service worker the reload follows on controllerchange.
   if (registration?.waiting) registration.waiting.postMessage('activate');
   else reload();
 };
+
+/** Loads the app anew, in the newest version there is. */
+export const applyUpdate = (): Promise<void> =>
+  ensureReturn().then(switchOver, (error: unknown) => toast(messageOf(error), { kind: 'error' }));
+
+/** False when a reload would disturb, or was already tried for this version. */
+const mayReload = () => isQuiet() && sessionStorage.getItem(RELOADED_FOR) !== newest;
 
 const check = async (): Promise<void> => {
   if (Date.now() - lastCheck < 60_000) return;
@@ -51,17 +75,23 @@ const check = async (): Promise<void> => {
 /** Coming back to the app is the moment at which a reload disturbs least. */
 const onReturn = () => {
   if (document.hidden) return;
-  const already = sessionStorage.getItem(RELOADED_FOR) === newest;
-  if (updateReady.get() && !already && isQuiet()) applyUpdate();
+  if (updateReady.get() && mayReload()) ensureReturn().then(() => mayReload() && switchOver(), ignore);
   else void check();
 };
 
+/** A part of the app that is loaded later is missing. Only a new version is a reason to reload, not a lost connection. */
+const onMissingPart = () => void askServer().then(() => newest !== __VERSION__ && mayReload() && switchOver(), ignore);
+
 const follow = (worker: ServiceWorker | null) =>
   worker?.addEventListener('statechange', () => {
-    if (worker.state === 'installed' && navigator.serviceWorker.controller) updateReady.set(true);
+    const { controller } = navigator.serviceWorker;
+    // In WebKit the first worker can be in control already. It is not a new version.
+    if (worker.state === 'installed' && controller && controller !== worker) updateReady.set(true);
   });
 
 export const startUpdates = async (): Promise<void> => {
+  // The last reload has brought what it was for.
+  if (sessionStorage.getItem(RELOADED_FOR) === __VERSION__) sessionStorage.removeItem(RELOADED_FOR);
   serverVersion.on((version) => {
     if (version === __VERSION__ || version === newest) return;
     newest = version;
@@ -71,22 +101,19 @@ export const startUpdates = async (): Promise<void> => {
     } else updateReady.set(true);
   });
   document.addEventListener('visibilitychange', onReturn);
-  // A part of the app that is loaded later is gone after an update on the server.
-  addEventListener('vite:preloadError', (event) => {
-    if (sessionStorage.getItem(RELOADED_FOR) === newest) return;
-    event.preventDefault();
-    applyUpdate();
-  });
+  addEventListener('vite:preloadError', onMissingPart);
 
   // Service workers need HTTPS. Without them the app still works, only not offline.
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  const wasControlled = navigator.serviceWorker.controller !== null;
+  // The first installation takes over the page it came with. Every change after that means another version.
+  let isControlled = navigator.serviceWorker.controller !== null;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (wasControlled) reload();
+    if (isControlled) reload();
+    isControlled = true;
   });
   registration = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => undefined);
   if (!registration) return;
-  if (registration.waiting && wasControlled) updateReady.set(true);
+  if (registration.waiting && isControlled) updateReady.set(true);
   follow(registration.installing);
   registration.addEventListener('updatefound', () => follow(registration?.installing ?? null));
 };

@@ -1,0 +1,25 @@
+.empty {
+  display: grid;
+  place-content: center;
+  min-height: 60dvh;
+  border: 2px dashed var(--ink-3);
+  border-radius: var(--radius-card);
+}
+.more {
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  text-wrap: pretty;
+}
+/* The whole window takes the photos, also while a sheet is open. */
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--pen);
+  background: color-mix(in srgb, var(--page) 90%, transparent);
+  color: var(--ink);
+  font: 700 var(--size-title) / 1.2 var(--font-label);
+  pointer-events: none;
+}

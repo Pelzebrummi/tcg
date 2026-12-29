@@ -1,0 +1,11 @@
+.worth {
+  display: grid;
+  justify-items: end;
+}
+.worth small {
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.32;
+  white-space: nowrap;
+}

@@ -1,0 +1,299 @@
+/*
+ * Blocks and grids instead of table boxes: this way head and totals stay in place while the page scrolls. Every part
+ * that moves sideways is a grid of its own, and .sizer brings all of them to the same widths.
+ */
+/* The margin leaves the line above it in sight when the table gets the focus. */
+.table {
+  display: block;
+  scroll-margin-top: calc(var(--covered) + 48px);
+  font-size: var(--size-note);
+  line-height: 1.3;
+}
+/* The table is higher than the window. Its head, which is always in sight, or the active row shows the focus. */
+.table:focus-visible {
+  outline: none;
+}
+.table:not([aria-activedescendant]):focus-visible .top::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 36px;
+  border: 2px solid var(--pen);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.labels,
+.ruled,
+.held,
+.body,
+.totals {
+  display: grid;
+  grid-template-columns: var(--columns);
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+/* ---- Cells ------------------------------------------------------------------------------------------------------- */
+
+.table th {
+  padding: 0;
+  font-weight: 400;
+  text-align: left;
+}
+.sizer {
+  display: block;
+  visibility: hidden;
+  overflow: hidden;
+  height: 0;
+  max-width: 15rem;
+}
+/* Letters stand a little closer or further apart than measured one by one. */
+.sizer > span {
+  display: block;
+  width: max-content;
+  padding-right: 2px;
+}
+.table td {
+  padding-inline: 8px;
+}
+/* What a cell contains does not count for the width. While one scrolls the columns would move otherwise. */
+.cell {
+  overflow: hidden;
+  contain: inline-size;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.open {
+  contain: none;
+}
+.end,
+.table .end {
+  text-align: right;
+}
+/* A text right behind a figure needs more distance to it. */
+.table .end + .cell:not(.end),
+.table .end + .headCell:not(.end) {
+  padding-left: 22px;
+}
+
+/* Tick and name stay in sight when a wide table is moved sideways. */
+.table .tick,
+.name,
+.group {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  background: inherit;
+}
+.table .tick {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.tick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--pen);
+  cursor: pointer;
+}
+.table .name {
+  left: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-right: 8px;
+}
+.table[data-moved] :is(.name, .headCell:nth-child(2)) {
+  box-shadow: 1px 0 0 var(--line);
+}
+.name a {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-read);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Head -------------------------------------------------------------------------------------------------------- */
+
+.top {
+  position: sticky;
+  top: var(--covered);
+  z-index: 3;
+  display: block;
+}
+.labels,
+.ruled {
+  position: relative;
+  z-index: 1;
+  align-items: end;
+  background: var(--page);
+}
+/* An undivided table is a single index card, and its head is the head of the card. */
+.ruled {
+  border-bottom: 2px solid var(--margin);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--card);
+}
+.table .headCell {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.table .headCell:nth-child(2) {
+  position: sticky;
+  left: 44px;
+  z-index: 1;
+  padding-left: 0;
+  background: inherit;
+}
+.headCell > :first-child,
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 36px;
+  color: var(--ink-2);
+  font: 600 1rem / 1 var(--font-label);
+}
+/* Room for the arrow, so that sorting moves nothing. */
+.head {
+  padding-right: 15px;
+}
+.end > :first-child {
+  flex-direction: row-reverse;
+}
+.headCell .sorted {
+  color: var(--pen);
+}
+
+/* ---- Rows -------------------------------------------------------------------------------------------------------- */
+
+/* The margin is what head, divider, totals and the actions for chosen cards cover. */
+.body {
+  align-content: start;
+  scroll-margin: calc(var(--covered) + 86px) 0 84px;
+}
+.card {
+  height: 40px;
+  border-bottom: 1px solid var(--ruling);
+  background: var(--card);
+}
+.last {
+  border-bottom: 1.5px solid var(--edge);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+.last .tick {
+  border-bottom-left-radius: var(--radius-card);
+}
+.chosen {
+  background: var(--pen-soft);
+}
+.active:not(.chosen) {
+  background: var(--field);
+}
+.active .tick {
+  box-shadow: inset 3px 0 0 var(--pen);
+}
+
+/* ---- Dividers and totals ----------------------------------------------------------------------------------------- */
+
+.divider {
+  position: relative;
+  align-items: end;
+  height: 50px;
+  padding-bottom: 8px;
+  background: var(--page);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+}
+.divider::before {
+  height: 8px;
+  border-radius: 0 var(--radius-tab) 0 0;
+  background: var(--card);
+}
+.divider::after {
+  height: 2px;
+  background: var(--margin);
+}
+.folded::before {
+  border-radius: 0 var(--radius-tab) var(--radius-tab) var(--radius-tab);
+  box-shadow: 0 1.5px 0 var(--edge);
+}
+.folded::after {
+  content: none;
+}
+/* It scrolls sideways by itself, and only a background stays in place then. */
+.held {
+  position: absolute;
+  inset: 100% 0 auto;
+  background:
+    linear-gradient(var(--margin), var(--margin)) 0 100% / 100% 2px no-repeat,
+    linear-gradient(var(--card), var(--card)) 0 100% / calc(100% - 8px) 8px no-repeat,
+    radial-gradient(circle at 0 100%, var(--card) 7.5px, transparent 8px) 100% 100% / 8px 8px no-repeat,
+    var(--page);
+}
+.held::before,
+.held::after {
+  content: none;
+}
+/* The name may reach over columns that have no total. */
+.group {
+  align-self: end;
+  justify-self: start;
+  max-width: 100%;
+}
+.group button {
+  display: flex;
+  max-width: 100%;
+}
+.divider .cell {
+  line-height: 34px;
+}
+
+/* Messages stay above the totals. */
+:root:has(.foot) {
+  --totals: 42px;
+}
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: block;
+}
+.totals {
+  grid-auto-rows: 42px;
+  align-items: center;
+  border-top: 1.5px solid var(--ink-3);
+  background: var(--page);
+  scrollbar-width: auto;
+}
+.table .totals .group {
+  align-self: center;
+  padding-left: 12px;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .headCell button:hover,
+  .name a:hover {
+    color: var(--pen);
+  }
+  .card:hover:not(.chosen) {
+    background: var(--field);
+  }
+}

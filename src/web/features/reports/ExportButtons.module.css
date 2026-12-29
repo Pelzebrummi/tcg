@@ -1,0 +1,15 @@
+/* Most files are ready before one could read this. */
+.running {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  white-space: nowrap;
+  animation: appear 120ms 450ms both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

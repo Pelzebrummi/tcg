@@ -62,3 +62,17 @@ test('without a result there is another way, and a failure can be tried again', 
   expect(await screen.findByText('Nichts gefunden')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Selbst eintragen' })).toBeTruthy();
 });
+
+test('says that nothing was found only when the server has said so for this text', async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<unknown>();
+  fakeServer({
+    [SEARCH]: (call: Call) => (asked(call).q === 'glurak' ? answer.promise : { prints: [], next: null }),
+  });
+  show(<Search />);
+  await screen.findByText('Nichts gefunden');
+  await user.type(screen.getByPlaceholderText('Name, Set oder Nummer'), 'glurak');
+  expect(screen.queryByText('Nichts gefunden')).toBeNull();
+  answer.resolve({ prints: [samplePrint()], next: null });
+  expect(await screen.findByText('Flammpfote')).toBeTruthy();
+});

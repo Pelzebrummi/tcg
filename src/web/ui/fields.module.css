@@ -343,7 +343,7 @@
   opacity: 1;
 }
 .search input::-webkit-search-cancel-button {
-  appearance: none;
+  display: none;
 }
 .search button {
   position: relative;

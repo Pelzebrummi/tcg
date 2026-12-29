@@ -29,21 +29,24 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | --- | --- | --- |
 | `Screen` | `Screen` | Rahmen jeder Ansicht: Titel, Zurück, Knöpfe rechts oben, `pinned` für Suche und Filter |
 | `Paper` | `Paper`, `TabbedPaper` | Karteikarte, mit Titel und roter Linie oder mit Reitern |
-| `List` | `List`, `Row` | Zeilen auf einer Karte; `to` öffnet eine Ansicht, `onClick` tut etwas anderes |
+| `List` | `List`, `Row` | Zeilen auf einer Karte; `to` öffnet eine Ansicht, `href` eine fremde Seite, `onClick` tut etwas anderes, `action` ist ein eigener Knopf am Ende der Zeile |
 | `CardRow` | `CardRow` | Zeile mit Kartenbild, Name, Sprache und Nummer |
 | `Choice` | `Choices`, `Choice` | Zeilen zum Ankreuzen, mit `name` nur eine davon |
 | `fields` | `Fields`, `Field` mit `TextField`, `TextArea`, `MoneyField`, `NumberField`, `DateField`, `Select`, `Segmented`, `Switch`, `Stepper`; `SearchField` | Formulare als ausgefüllte Karte |
+| `form` | `goToNextField`, `goToProblem` | Eingabetaste springt ins nächste leere Feld, nach einem Fehler steht der Cursor im falschen Feld |
 | `Button` | `Button`, `IconButton` | Pro Ansicht höchstens ein `primary` |
 | `Chip` | `Chip`, `Chips` | Filter und schnelle Auswahl |
 | `Sheet` | `Sheet`, `SheetFooter`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
 | `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage |
 | `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
 | `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte |
-| `Price` | `Amount`, `Change`, `PriceNote`, `FLAGS` | Beträge, Veränderungen, Herkunft und Hinweise |
+| `Price` | `Amount`, `Change`, `PriceNote` | Beträge, Veränderungen und Herkunft; Namen und Erklärungen der Hinweise stehen in `PRICE_FLAGS` in `src/shared/valuation.ts` |
+| `HeroAmount` | `HeroAmount` | Der eine große Betrag einer Karteikarte, wird kleiner statt umzubrechen |
 | `LangBadge` | `LangBadge` | Sprache in zwei Buchstaben |
 | `SwipeRow` | `SwipeRow` | Zusätzliche Wischaktionen, die es auch woanders gibt |
+| `Progress` | `Progress` | Schmaler Balken für einen Anteil; die Zahlen stehen daneben |
 | `states` | `EmptyState`, `ErrorState`, `Waiting` | Leer, Fehler, dauert länger |
-| `chart` | `HistoryChart`, `BarList` | Verlauf und Vergleich |
+| `chart` | `HistoryChart`, `BarList`, `BarRow` | Verlauf und Vergleich; `BarRow` ist eine einzelne Zeile für lange Listen |
 
 Symbole: `import { PlusIcon } from '@phosphor-icons/react/Plus'`. Nie aus `@phosphor-icons/react`, das lädt alle 3000.
 
@@ -51,9 +54,10 @@ Bausteine, die mehrere Bereiche brauchen, aber mehr wissen als `ui`:
 
 | Ordner | Bausteine | Wofür |
 | --- | --- | --- |
-| `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Zustand, Stückzahl, Kauf, Lagerort |
+| `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `VariantChoice`, `EditionField`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Sprache, Zustand, Stückzahl, Kauf, Lagerort |
+| `features/card` | `Caption`, `ValueHead`, `useQuantity`, `useBack` | Set und Nummer unter dem Bild, Wert als Überschrift einer Karteikarte, Stückzahl mit einem Mal speichern, Zurück für Ansichten, die man von vielen Stellen öffnet |
 | `features/filter` | `FilterBar`, `FilterSheet`, `useReportFields`, `fieldSections` | Filter für alles, was eine `ReportConfig` hat, und geordnete Feldlisten |
-| `features/catalog` | `useCardSearch`, `SearchBox`, `SearchResults`; `ManualCardForm` | Karten im Katalog suchen, als Ansicht oder in einem Blatt; Karten, die der Katalog nicht kennt |
+| `features/catalog` | `useCardSearch`, `useKeptCardSearch`, `SearchBox`, `SearchResults`; `ManualCardForm` | Karten im Katalog suchen, in einem Blatt oder als Ansicht, die ihre Suche behält; Karten, die der Katalog nicht kennt |
 | `features/reports/link` | `reportPath(config)` | Öffnet die Auswertung mit genau diesem Filter |
 
 Styles stehen in CSS-Modulen neben der Komponente. Ein Baustein, der etwas nicht kann, wird erweitert und nicht
@@ -64,13 +68,21 @@ nachgebaut.
 Alles in `src/web/app/router.ts`. Jede Ansicht und jedes Blatt ist ein Schritt im Verlauf des Browsers. Dadurch schließt
 die Wischgeste vom linken Rand immer genau das Oberste.
 
-- `<Link to>` und `router.push(path)` öffnen eine Ansicht, `cardPath(key)` baut die Adresse einer Karte.
+- `<Link to>` und `router.push(path)` öffnen eine Ansicht, `cardPath(key)` baut die Adresse einer Karte,
+  `setPath(key)` die eines Sets.
 - `const edit = useSheet<Daten>('name')`, dazu `<Sheet sheet={edit} title="…">{(daten) => …}</Sheet>` und
   `edit.open(daten)`. Die Daten müssen klein und serialisierbar sein, am besten nur eine Id. Ein zweites `open` auf
   demselben Blatt führt darin eine Seite tiefer, mit Zurück-Knopf; `title` darf deshalb eine Funktion der Daten sein.
+  `edit.exchange(daten)` zeigt darin etwas anderes, zum Beispiel das nächste Foto, ohne neuen Schritt im Verlauf.
+- `router.finish(path, from)` zeigt `path` anstelle einer Ansicht, die ihre Aufgabe erledigt hat, und der Ansicht `from`
+  darunter. Zurück führt danach zu keiner von beiden mehr.
+- `router.rename(path)` ändert die Adresse der offenen Ansicht, ohne sie neu aufzubauen, für Einstellungen, die in der
+  Adresse stehen. `router.backTo(passt, path)` geht über mehrere Schritte zurück zur nächsten Ansicht, die passt.
 - Ansichten stehen in `src/web/app/routes.tsx` und bekommen die Teile der Adresse als Props.
 - Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useWindowVirtualizer` mit
   `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet.
+- Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
+  und `pinned`.
 - `useKept` behält Filter und Ähnliches, solange die Ansicht im Verlauf liegt. `usePreference` merkt sich eine
   Einstellung auf dem Gerät.
 
@@ -82,11 +94,12 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
   fängt Doppeltipps ab und zeigt Fehler an.
 - Abfragen stehen in `src/web/app/queries.ts`: `collectionQuery`, `historyQuery`, `printQuery`, `scansQuery`,
-  `reportsQuery`, `statusQuery`.
+  `priceHistoryQuery`, `reportsQuery`, `statusQuery`.
 - Namen: `cardName(karte)` in Listen, `fullCardName` mit dem gedruckten Namen in Klammern, wo Platz ist, ebenso
   `setName` und `fullSetName` (`src/shared/names.ts`).
 - `useGame(id)`, `useSettings()`, `saveSettings()` stehen in `src/web/app/queries.ts`. Was zwischen den Spielen
   verschieden ist, kommt immer aus `GameMeta`, nie aus einer Abfrage auf `'pokemon'`.
+- `saveSettings()` gilt sofort und nimmt die Änderung zurück, wenn der Server sie ablehnt.
 - Fehlertexte vom Server sind deutsch und fertig: `messageOf(error)`.
 - `holdUpdates()` verhindert, dass eine neue App-Version mitten in einer Aufgabe lädt. Offene Blätter tun das von selbst.
 
@@ -98,6 +111,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Kein `alert`, `confirm`, `window.print`. `crypto.randomUUID`, Kamera, Teilen und Service Worker gibt es nur mit HTTPS;
   ohne muss die Ansicht trotzdem funktionieren.
 - `view-transition-name` nur für einzelne kleine Elemente, nie für Listen.
+- Eine Ansicht mit eigener Knopfleiste über den Reitern setzt `--action-bar` auf deren Höhe, damit Meldungen sie nicht
+  verdecken: `:root:has(.leiste) { --action-bar: 72px; }`. Blätter mit `SheetFooter` tun das von selbst. Der Wert ist
+  nur für Meldungen da: Hinge die Höhe der Ansicht davon ab, spränge sie, sobald sich ein Blatt öffnet.
 
 ## Desktop
 

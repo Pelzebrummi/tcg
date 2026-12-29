@@ -1,0 +1,50 @@
+/* One line that can be pushed sideways. It is as high as a finger needs, without pushing the card below away. */
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: -12px calc(-1 * var(--gutter)) -20px;
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.trail::-webkit-scrollbar {
+  display: none;
+}
+.trail li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+}
+.trail button {
+  min-height: 44px;
+  color: var(--pen);
+}
+.trail button:active {
+  opacity: 0.45;
+}
+
+/* On the phone the last step stands above in large type, as the title of the screen. */
+@media (max-width: 1023px) {
+  .trail li:last-child,
+  .trail li:nth-last-child(2) svg {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .trail {
+    flex-wrap: wrap;
+    margin-block: -8px -14px;
+  }
+  .trail button {
+    min-height: 32px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .trail button:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+}

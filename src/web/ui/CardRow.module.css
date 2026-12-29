@@ -7,3 +7,13 @@
 .detail > :last-child {
   min-width: 0;
 }
+
+/* On the narrowest phones the text needs the room below the language as well. */
+@media (max-width: 359px) {
+  .detail {
+    display: block;
+  }
+  .detail > :first-child {
+    margin-right: 6px;
+  }
+}

@@ -1,0 +1,12 @@
+.menu {
+  display: grid;
+  gap: 16px;
+}
+.danger {
+  color: var(--danger);
+}
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

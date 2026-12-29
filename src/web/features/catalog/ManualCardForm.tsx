@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import type { ManualCard } from '#shared/api.ts';
 import { useGames } from '../../app/queries.ts';
 import { Field, Fields, Select, TextField } from '../../ui/fields.tsx';
@@ -16,10 +16,12 @@ export interface ManualCardFormProps {
   onChange: (card: ManualCard) => void;
   /** False as long as the card has no name. */
   onValid: (valid: boolean) => void;
+  /** Further lines on the same card, for example the language. */
+  children?: ReactNode;
 }
 
 /** Facts of a card the catalogue does not know. */
-export const ManualCardForm = ({ value, onChange, onValid }: ManualCardFormProps) => {
+export const ManualCardForm = ({ value, onChange, onValid, children }: ManualCardFormProps) => {
   const games = useGames();
   const isValid = value.name.trim() !== '';
   useEffect(() => onValid(isValid), [isValid, onValid]);
@@ -37,16 +39,29 @@ export const ManualCardForm = ({ value, onChange, onValid }: ManualCardFormProps
         </Field>
       )}
       <Field label="Name">
-        <TextField value={value.name} onChange={(name) => set({ name })} placeholder="Wie auf der Karte" />
+        <TextField
+          value={value.name}
+          onChange={(name) => set({ name })}
+          placeholder="Wie auf der Karte"
+          size={40}
+          maxLength={200}
+        />
       </Field>
       <Field label="Set">
-        <TextField value={value.setName} onChange={(setName) => set({ setName })} placeholder="freiwillig" />
+        <TextField
+          value={value.setName}
+          onChange={(setName) => set({ setName })}
+          placeholder="freiwillig"
+          size={40}
+          maxLength={200}
+        />
       </Field>
       <Field label="Nummer">
         <TextField
           value={value.number ?? ''}
           onChange={(number) => set({ number: number || null })}
           placeholder="freiwillig"
+          maxLength={50}
         />
       </Field>
       <Field label="Seltenheit">
@@ -54,8 +69,10 @@ export const ManualCardForm = ({ value, onChange, onValid }: ManualCardFormProps
           value={value.rarity ?? ''}
           onChange={(rarity) => set({ rarity: rarity || null })}
           placeholder="freiwillig"
+          maxLength={100}
         />
       </Field>
+      {children}
     </Fields>
   );
 };

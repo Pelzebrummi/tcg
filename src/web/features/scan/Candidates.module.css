@@ -1,0 +1,39 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 18px 12px;
+}
+.grid button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  line-height: 1.3;
+  text-align: left;
+}
+.grid button:active {
+  opacity: 0.55;
+}
+.grid button > :first-child {
+  margin-bottom: 6px;
+}
+.grid strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.set {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .grid button:hover strong {
+    color: var(--pen);
+  }
+}

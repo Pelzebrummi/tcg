@@ -1,0 +1,50 @@
+.strip {
+  display: flex;
+  gap: 6px;
+  height: 100%;
+  margin-inline: -13px;
+  padding-inline: 13px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 13px;
+  scrollbar-width: none;
+}
+.strip li {
+  flex: none;
+}
+.strip button {
+  position: relative;
+  display: block;
+  width: 44px;
+}
+.strip button:active {
+  opacity: 0.6;
+}
+
+/* How far the photo is, on a corner of its picture. */
+.mark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.sure {
+  background: var(--gain);
+  color: var(--card);
+}
+.busy {
+  background: var(--ink-3);
+  animation: breathe 700ms ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.35;
+  }
+}

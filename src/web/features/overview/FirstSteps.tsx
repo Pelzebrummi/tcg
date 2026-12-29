@@ -1,4 +1,3 @@
-import { CameraIcon } from '@phosphor-icons/react/Camera';
 import { CardsIcon } from '@phosphor-icons/react/Cards';
 import { useQuery } from '@tanstack/react-query';
 import type { Status } from '#shared/api.ts';
@@ -8,6 +7,7 @@ import { Button } from '../../ui/Button.tsx';
 import { List, Row } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { EmptyState } from '../../ui/states.tsx';
+import { ScanButton } from '../scan/ScanButton.tsx';
 
 const count = new Intl.NumberFormat('de-DE');
 const percent = new Intl.NumberFormat('de-DE', { style: 'percent' });
@@ -65,9 +65,7 @@ export const FirstSteps = () => {
         text="Fotografiere deine erste Karte. Nach deiner Bestätigung steht sie mit ihrem Preis in der Sammlung."
         action={
           <>
-            <Button kind="primary" icon={<CameraIcon size={20} weight="fill" />} onClick={() => router.tab('/scannen')}>
-              Karte scannen
-            </Button>
+            <ScanButton />
             <Button kind="plain" onClick={() => router.push('/suchen')}>
               Ohne Foto suchen
             </Button>

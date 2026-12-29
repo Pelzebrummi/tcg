@@ -1,0 +1,10 @@
+.frame {
+  container-type: inline-size;
+}
+.amount {
+  /* A character of the label typeface is 0.46 em wide. */
+  font: 700 min(var(--size-hero), 100cqi / (var(--length) * 0.46)) / 1 var(--font-label);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}

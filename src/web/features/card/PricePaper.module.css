@@ -1,0 +1,21 @@
+.foot {
+  padding: 6px 16px 8px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.foot p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+.foot p + p {
+  margin-top: 4px;
+}
+.foot a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  font-size: var(--size-read);
+  text-underline-offset: 0.18em;
+}

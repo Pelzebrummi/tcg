@@ -1,0 +1,9 @@
+.bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.danger {
+  color: var(--danger);
+}

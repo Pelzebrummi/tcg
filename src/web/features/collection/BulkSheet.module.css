@@ -1,0 +1,8 @@
+.form {
+  display: grid;
+  gap: 12px;
+}
+.hint {
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}

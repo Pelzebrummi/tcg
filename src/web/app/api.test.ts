@@ -70,10 +70,13 @@ describe('failures', () => {
   test('ask for a new sign-in only when the session is gone', async () => {
     const asked = vi.fn();
     const stop = signInNeeded.on(asked);
-    fetchMock.mockResolvedValue(answer(401, { code: 'login-failed', message: 'Name oder Passwort stimmt nicht.' }));
+    const own = { 'x-kartei-version': '1.0.0' };
+    fetchMock.mockResolvedValue(
+      answer(401, { code: 'login-failed', message: 'Name oder Passwort stimmt nicht.' }, own),
+    );
     await failure(api.post('/api/login', {}));
     expect(asked).not.toHaveBeenCalled();
-    fetchMock.mockResolvedValue(answer(401, { code: 'login-required', message: 'Bitte melde dich an.' }));
+    fetchMock.mockResolvedValue(answer(401, { code: 'login-required', message: 'Bitte melde dich an.' }, own));
     await failure(api.get('/api/collection'));
     expect(asked).toHaveBeenCalledOnce();
     stop();
@@ -97,6 +100,17 @@ describe('lost connections', () => {
     expect(connection.get()).toBe(false);
   });
 
+  test('a proxy answers for a server that is away', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502 }));
+    await failure(api.get('/api/status'));
+    expect(connection.get()).toBe(false);
+    // The same status from Kartei itself is about this one request.
+    const body = { code: 'image-unavailable', message: 'Das Bild konnte nicht geladen werden.' };
+    fetchMock.mockResolvedValue(answer(502, body, { 'x-kartei-version': '1.0.0' }));
+    await failure(api.get('/api/status'));
+    expect(connection.get()).toBe(true);
+  });
+
   test('a server that never answers ends the wait', async () => {
     vi.useRealTimers();
     fetchMock.mockImplementation(
@@ -117,6 +131,39 @@ describe('lost connections', () => {
     stop.abort();
     await expect(request).rejects.toMatchObject({ name: 'AbortError' });
     expect(connection.get()).toBe(true);
+  });
+});
+
+describe('a sign-in page in front of Kartei', () => {
+  const refusals: Record<string, () => Response> = {
+    redirects: () => Object.defineProperty(new Response(null), 'type', { value: 'opaqueredirect' }),
+    'answers with 401': () => new Response('Unauthorized', { status: 401 }),
+  };
+  const refuse = (how: string) => fetchMock.mockImplementation(async () => refusals[how]!());
+  const assign = vi.spyOn(location, 'assign');
+  beforeEach(() => void assign.mockReset());
+
+  test.each(Object.keys(refusals))('appears when it %s', async (how) => {
+    refuse(how);
+    expect(await failure(api.get('/api/collection'))).toMatchObject({ code: 'access-page' });
+    expect(assign).toHaveBeenCalledWith('/api/return');
+  });
+
+  test('is not opened again and again when it lets the browser through, but not the app', async () => {
+    refuse('answers with 401');
+    // What /api/return leaves behind for a minute.
+    vi.spyOn(document, 'cookie', 'get').mockReturnValueOnce('kartei_returned=1');
+    expect((await failure(api.get('/api/collection'))).message).toContain('lässt die App nicht durch');
+    await failure(api.get('/api/collection'));
+    expect(assign).not.toHaveBeenCalled();
+    expect(connection.get()).toBe(false);
+
+    fetchMock.mockResolvedValue(answer(200, {}, { 'x-kartei-version': '1.0.0' }));
+    await api.get('/api/health');
+    // From now on it is a session that has expired.
+    refuse('answers with 401');
+    await failure(api.get('/api/collection'));
+    expect(assign).toHaveBeenCalledOnce();
   });
 });
 

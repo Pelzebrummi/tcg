@@ -1,0 +1,217 @@
+import { type ReactNode, useState } from 'react';
+import type { BulkPatch } from '#shared/api.ts';
+import type { CollectionRow } from '#shared/card.ts';
+import { CONDITION_NAMES, CONDITIONS, GRADERS } from '#shared/conditions.ts';
+import { dayOf } from '#shared/days.ts';
+import { useAction } from '../../app/action.ts';
+import { changeMany, toastWithUndo } from '../../app/changes.ts';
+import { useSettings } from '../../app/queries.ts';
+import { Button } from '../../ui/Button.tsx';
+import {
+  DateField,
+  Field,
+  Fields,
+  MoneyField,
+  Segmented,
+  Select,
+  Stepper,
+  Switch,
+  TextArea,
+  TextField,
+} from '../../ui/fields.tsx';
+import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
+import { usePlaces } from '../entry/EntryForm.tsx';
+import css from './BulkSheet.module.css';
+import { inParts } from './bulk.ts';
+import { cardsText } from './texts.ts';
+
+type Values = Required<BulkPatch['patch']>;
+
+/** What one switch turns on. A grade means nothing without the company that gave it. */
+const PARTS = {
+  condition: ['condition'],
+  location: ['location'],
+  note: ['note'],
+  grading: ['grader', 'grade'],
+  paid: ['paid'],
+  paidOn: ['paidOn'],
+  ownPrice: ['ownPrice'],
+  quantity: ['quantity'],
+} as const satisfies Record<string, readonly (keyof Values)[]>;
+type Part = keyof typeof PARTS;
+
+/** The value that all chosen entries have in common. */
+const common = <K extends keyof Values>(rows: readonly CollectionRow[], field: K): Values[K] | null => {
+  const value = rows[0]![field] as Values[K];
+  return rows.every((row) => row[field] === value) ? value : null;
+};
+
+interface SwitchedProps {
+  label: string;
+  isOn: boolean;
+  onSwitch: (on: boolean) => void;
+  /** The fields for the new value. */
+  children: ReactNode;
+}
+
+const Switched = ({ label, isOn, onSwitch, children }: SwitchedProps) => (
+  <>
+    <Field label={label}>
+      <Switch checked={isOn} onChange={onSwitch} />
+    </Field>
+    {isOn && children}
+  </>
+);
+
+const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: () => void }) => {
+  const { defaultCondition } = useSettings();
+  const places = usePlaces();
+  const [isSaving, run] = useAction();
+  const [on, setOn] = useState<ReadonlySet<Part>>(new Set());
+  const [wrong, setWrong] = useState<ReadonlySet<Part>>(new Set());
+  const [values, setValues] = useState<Values>(() => ({
+    condition: common(rows, 'condition') ?? defaultCondition,
+    location: common(rows, 'location'),
+    note: common(rows, 'note'),
+    grader: common(rows, 'grader'),
+    grade: common(rows, 'grade'),
+    paid: common(rows, 'paid'),
+    paidOn: common(rows, 'paidOn'),
+    ownPrice: common(rows, 'ownPrice'),
+    quantity: common(rows, 'quantity') ?? 1,
+  }));
+  const change = (changes: Partial<Values>) => setValues((now) => ({ ...now, ...changes }));
+  const report = (part: Part) => (isValid: boolean) =>
+    setWrong((now) => (isValid ? now.difference(new Set([part])) : now.union(new Set([part]))));
+  const part = (id: Part) => ({
+    isOn: on.has(id),
+    onSwitch: (next: boolean) => {
+      setOn((now) => (next ? now.union(new Set([id])) : now.difference(new Set([id]))));
+      report(id)(true);
+    },
+  });
+
+  const save = async () => {
+    const fields = [...on].flatMap((id): readonly (keyof Values)[] => PARTS[id]);
+    const patch: BulkPatch['patch'] = Object.fromEntries(fields.map((field) => [field, values[field]]));
+    const results = await inParts(
+      rows.map(({ id }) => id),
+      (ids) => changeMany({ ids, patch }),
+    );
+    onSaved();
+    toastWithUndo(`${cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0))} geändert`, ...results);
+  };
+
+  return (
+    <div className={css.form}>
+      <p className={css.hint}>Geändert wird nur, was du einschaltest. Ein leeres Feld löscht die Angabe.</p>
+      <Fields>
+        <Switched label="Zustand" {...part('condition')}>
+          <Field label="Neuer Zustand" stacked note={CONDITION_NAMES[values.condition]}>
+            <Segmented
+              label="Neuer Zustand"
+              value={values.condition}
+              onChange={(condition) => change({ condition })}
+              options={CONDITIONS.map((code) => ({ value: code, label: code }))}
+            />
+          </Field>
+        </Switched>
+        <Switched label="Lagerort" {...part('location')}>
+          <Field label="Neuer Lagerort">
+            <TextField
+              value={values.location ?? ''}
+              onChange={(location) => change({ location: location || null })}
+              suggestions={places}
+              placeholder="Zum Beispiel Ordner 1"
+              maxLength={100}
+            />
+          </Field>
+        </Switched>
+        <Switched label="Notiz" {...part('note')}>
+          <Field label="Neue Notiz" stacked>
+            <TextArea value={values.note ?? ''} onChange={(note) => change({ note: note || null })} maxLength={2000} />
+          </Field>
+        </Switched>
+        <Switched label="Bewertung" {...part('grading')}>
+          <Field label="Bewertet von">
+            <Select
+              value={values.grader ?? ''}
+              onChange={(grader) => change(grader ? { grader } : { grader: null, grade: null })}
+              options={[
+                { value: '', label: 'nicht bewertet' },
+                ...[...new Set([...GRADERS, ...(values.grader ? [values.grader] : [])])].map((name) => ({
+                  value: name,
+                  label: name,
+                })),
+              ]}
+            />
+          </Field>
+          {values.grader && (
+            <Field label="Note">
+              <TextField
+                value={values.grade ?? ''}
+                onChange={(grade) => change({ grade: grade || null })}
+                inputMode="decimal"
+                placeholder="Zum Beispiel 9,5"
+                maxLength={20}
+              />
+            </Field>
+          )}
+        </Switched>
+        <Switched label="Kaufpreis" {...part('paid')}>
+          <Field label="Bezahlt für ein Stück">
+            <MoneyField value={values.paid} onChange={(paid) => change({ paid })} onValid={report('paid')} />
+          </Field>
+        </Switched>
+        <Switched label="Kaufdatum" {...part('paidOn')}>
+          <Field label="Gekauft am">
+            <DateField value={values.paidOn} max={dayOf(new Date())} onChange={(paidOn) => change({ paidOn })} />
+          </Field>
+        </Switched>
+        <Switched label="Eigener Preis" {...part('ownPrice')}>
+          <Field label="Preis für ein Stück" note="Zählt statt des Marktpreises.">
+            <MoneyField
+              value={values.ownPrice}
+              onChange={(ownPrice) => change({ ownPrice: ownPrice || null })}
+              onValid={report('ownPrice')}
+            />
+          </Field>
+        </Switched>
+        <Switched label="Stückzahl" {...part('quantity')}>
+          <Field label="Je Eintrag">
+            <Stepper value={values.quantity} max={9999} onChange={(quantity) => change({ quantity })} />
+          </Field>
+        </Switched>
+      </Fields>
+      <SheetFooter>
+        <Button
+          kind="primary"
+          wide
+          busy={isSaving}
+          disabled={on.size === 0 || [...on].some((id) => wrong.has(id))}
+          onClick={() => run(save)}
+        >
+          Speichern
+        </Button>
+      </SheetFooter>
+    </div>
+  );
+};
+
+export interface BulkSheetProps {
+  /** const bulk = useSheet('alle-bearbeiten') */
+  sheet: SheetControl<undefined>;
+  /** The chosen entries. */
+  rows: readonly CollectionRow[];
+  onSaved: () => void;
+}
+
+/** Changes the same things on many entries at once. */
+export const BulkSheet = ({ sheet, rows, onSaved }: BulkSheetProps) => {
+  const pieces = rows.reduce((sum, { quantity }) => sum + quantity, 0);
+  return (
+    <Sheet sheet={sheet} title={`${cardsText(pieces)} bearbeiten`} tall>
+      {() => rows.length > 0 && <BulkForm rows={rows} onSaved={onSaved} />}
+    </Sheet>
+  );
+};

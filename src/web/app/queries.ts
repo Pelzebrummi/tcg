@@ -2,10 +2,19 @@ import { QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import type { PersistedClient, Persister, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 import { del, get, set } from 'idb-keyval';
 import { createContext, useContext, useMemo } from 'react';
-import type { Bootstrap, Collection, HistoryPoint, SavedReport, ScanInfo, Settings, Status } from '#shared/api.ts';
+import type {
+  Bootstrap,
+  Collection,
+  HistoryPoint,
+  PriceHistory,
+  SavedReport,
+  ScanInfo,
+  Settings,
+  Status,
+} from '#shared/api.ts';
 import type { CollectionRow, PrintDetail } from '#shared/card.ts';
 import type { GameMeta } from '#shared/game.ts';
-import { api, send } from './api.ts';
+import { api, send, withQuery } from './api.ts';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +72,11 @@ export const forgetEverything = async (): Promise<void> => {
   await persister.removeClient();
   if ('caches' in window)
     for (const name of await caches.keys()) if (name.startsWith('kartei-')) await caches.delete(name);
+  try {
+    localStorage.clear();
+  } catch {
+    // Where storage is forbidden, nothing was stored.
+  }
 };
 
 // ---- Queries -------------------------------------------------------------------------------------------------------
@@ -112,6 +126,17 @@ export const printQuery = (printKey: string) =>
     staleTime: 5 * 60_000,
   });
 
+/** What a variant of a card was worth, oldest first: the days on which that changed, and the current price. */
+export const priceHistoryQuery = (printKey: string, variantKey: string) =>
+  queryOptions({
+    queryKey: ['prices', printKey, variantKey],
+    queryFn: async ({ signal }) => {
+      const path = withQuery('/api/prices/history', { print: printKey, variant: variantKey });
+      return (await api.get<PriceHistory>(path, { signal })).points;
+    },
+    staleTime: 5 * 60_000,
+  });
+
 /** Photos that are not confirmed yet, oldest first. */
 export const scansQuery = queryOptions({
   queryKey: ['scans'],
@@ -155,12 +180,50 @@ const unknownGame = (id: string): GameMeta => ({
   notice: '',
 });
 
-/** Saves some settings. The answer carries all of them. */
-export const saveSettings = async (changes: Partial<Settings>): Promise<void> => {
-  const settings = await api.patch<Settings>('/api/settings', changes);
-  queryClient.setQueryData(bootstrapQuery.queryKey, (old) => old && { ...old, settings });
-  // Own prices and deductions change values of the whole collection.
-  if (changes.factors) await queryClient.invalidateQueries({ queryKey: collectionQuery.queryKey });
+/** Settings to change. Inner objects only need what changes, for example { factors: { on: true } }. */
+export interface SettingsChange extends Partial<Omit<Settings, 'factors'>> {
+  factors?: { on?: boolean; percent?: Partial<Settings['factors']['percent']> };
+}
+
+const withChange = (settings: Settings, { preferredLang, factors, ...rest }: SettingsChange): Settings => ({
+  ...settings,
+  ...rest,
+  preferredLang: { ...settings.preferredLang, ...preferredLang },
+  factors: { ...settings.factors, ...factors, percent: { ...settings.factors.percent, ...factors?.percent } },
+});
+
+/** What the server has said last, while it still owes answers to these changes. */
+let confirmed: Settings | undefined;
+const unanswered: SettingsChange[] = [];
+let lastRequest: Promise<unknown> = Promise.resolve();
+
+const showSettings = () => {
+  // An older answer that is still on its way must not overwrite the change.
+  void queryClient.cancelQueries({ queryKey: bootstrapQuery.queryKey });
+  queryClient.setQueryData(
+    bootstrapQuery.queryKey,
+    (old) => old && { ...old, settings: unanswered.reduce(withChange, confirmed ?? old.settings) },
+  );
+};
+
+/** Saves some settings. They count at once; if the server refuses them, they go back and the promise fails. */
+export const saveSettings = async (change: SettingsChange): Promise<void> => {
+  if (unanswered.length === 0) confirmed = queryClient.getQueryData(bootstrapQuery.queryKey)?.settings;
+  unanswered.push(change);
+  showSettings();
+  // One after the other, so that the last choice is also the last one on the server.
+  const request = lastRequest.then(() => api.patch<Settings>('/api/settings', change));
+  lastRequest = request.catch(() => {});
+  try {
+    confirmed = await request;
+  } finally {
+    unanswered.splice(unanswered.indexOf(change), 1);
+    showSettings();
+  }
+  if (!change.factors) return;
+  // Deductions change the value of the whole collection, and with it today's point of the history.
+  void queryClient.invalidateQueries({ queryKey: ['history'] });
+  await queryClient.invalidateQueries({ queryKey: collectionQuery.queryKey });
 };
 
 const NO_ROWS: CollectionRow[] = [];

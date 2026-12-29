@@ -1,4 +1,6 @@
 .screen {
+  /* What title bar and pinned part cover at the top of the window: the place for sticky heads in the content. */
+  --covered: calc(var(--top) + env(safe-area-inset-top, 0px) + var(--pinned, 0px));
   padding-bottom: 28px;
 }
 
@@ -13,9 +15,10 @@
   box-shadow: 0 1px 0 var(--edge);
 }
 
+/* As in iOS, a long title gives way to the button on its left instead of cutting off the word there. */
 .bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   height: var(--top);
   padding-inline: calc(var(--gutter) - 8px);
@@ -37,6 +40,7 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
+  max-width: 44vw;
   height: 44px;
   padding-right: 10px;
   color: var(--pen);
@@ -96,6 +100,11 @@
   background: var(--page);
   padding: 0 var(--gutter) 10px;
 }
+/* A little of the space below the title comes along, so that nothing sticks to the title bar while scrolling. */
+.largeTitle + .pinned {
+  margin-top: -6px;
+  padding-top: 6px;
+}
 
 .body {
   display: grid;
@@ -110,6 +119,10 @@
   }
   .body {
     padding-top: 8px;
+  }
+  /* Room for the ring around a field with the focus, which the title bar would cover. */
+  .pinned {
+    padding-top: 3px;
   }
   .bar {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -1,0 +1,73 @@
+/* Takes the place of the tab bar, as in the apps of iOS. */
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 21;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px var(--gutter) calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--side);
+  animation: arrive 260ms var(--ease);
+}
+@keyframes arrive {
+  from {
+    transform: translateY(100%);
+  }
+}
+.chosen {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  margin-right: -8px;
+}
+.text {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+.chosen > button {
+  margin-left: auto;
+}
+.actions {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 10px;
+}
+.actions > button {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 1023px) {
+  /* By so much it is higher than the tab bar. Messages keep clear of it. */
+  :root:has(.bar) {
+    --action-bar: 58px;
+  }
+}
+@media (min-width: 1024px) {
+  .bar {
+    position: sticky;
+    inset: auto auto 20px;
+    z-index: 3;
+    flex-wrap: nowrap;
+    justify-self: center;
+    gap: 8px;
+    padding: 8px 10px 8px 18px;
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow:
+      0 1.5px 0 var(--edge),
+      0 6px 24px rgb(0 0 0 / 0.28);
+  }
+  .chosen {
+    margin: 0;
+  }
+  .text {
+    min-width: 11em;
+  }
+}

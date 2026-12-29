@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { router } from './router.ts';
+
+/** Two taps this close in time and place are one gesture. */
+const QUICK_MS = 500;
+const NEAR_PX = 30;
+
+/**
+ * The second of two quick taps does not count when a sheet, a page or a question has opened or closed since the first
+ * one. It was not meant for what is under the finger now, for example the button that adds a card.
+ */
+export const useSecondTapGuard = (): void =>
+  useEffect(() => {
+    let last = { at: Number.NEGATIVE_INFINITY, x: 0, y: 0, place: router.place() };
+    let isMistake = false;
+    const onDown = ({ timeStamp: at, clientX: x, clientY: y }: PointerEvent) => {
+      const place = router.place();
+      const isSecond = at - last.at < QUICK_MS && Math.hypot(x - last.x, y - last.y) < NEAR_PX;
+      isMistake = isSecond && place !== last.place;
+      last = { at, x, y, place };
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!isMistake) return;
+      isMistake = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    addEventListener('pointerdown', onDown, true);
+    addEventListener('click', onClick, true);
+    return () => {
+      removeEventListener('pointerdown', onDown, true);
+      removeEventListener('click', onClick, true);
+    };
+  }, []);

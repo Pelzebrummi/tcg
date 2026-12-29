@@ -1,0 +1,12 @@
+.pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.text {
+  max-width: 350px;
+  margin-inline: auto;
+  color: var(--ink-2);
+  text-align: center;
+  text-wrap: pretty;
+}

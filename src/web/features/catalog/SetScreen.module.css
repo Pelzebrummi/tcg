@@ -1,0 +1,25 @@
+.set {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.none {
+  padding: 32px 16px 36px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .set {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+  /* The progress stays beside the cards, level with the card below the tabs. */
+  .set > :first-child {
+    position: sticky;
+    top: calc(var(--covered) + 8px);
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 34px;
+  }
+}

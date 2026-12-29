@@ -1,0 +1,140 @@
+/* Messages stay above the tabs and the shutter. */
+:root:has(.controls):not(:has([role="dialog"][data-open])) {
+  --action-bar: calc(184px + var(--scan-tabs));
+}
+.controls {
+  position: fixed;
+  inset: auto 0 var(--bottom-inset);
+  z-index: 2;
+  max-width: 620px;
+  margin-inline: auto;
+  padding: 0 var(--gutter) 10px;
+}
+/* The page begins below the tabs, which reach into the picture. */
+.controls::before {
+  content: "";
+  position: absolute;
+  inset: var(--scan-tabs) -100vmax 0;
+  z-index: -1;
+  background: var(--page);
+}
+.content {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  height: 174px;
+  padding: 13px;
+}
+.photos {
+  height: 64px;
+}
+
+/* Library, zoom, shutter, light, waiting photos. What a camera cannot do leaves its place empty. */
+.row {
+  display: grid;
+  grid-template-columns: 52px 1fr 74px 1fr 52px;
+  align-items: center;
+  justify-items: center;
+  height: 74px;
+}
+.row > * {
+  grid-row: 1;
+}
+.start {
+  grid-column: 2 / 5;
+  width: 100%;
+  max-width: 280px;
+}
+.start button {
+  padding-inline: 8px;
+}
+.zoom {
+  grid-column: 2;
+  width: 48px;
+  height: 48px;
+  color: var(--pen);
+  font: 700 1.3rem / 1 var(--font-label);
+}
+.zoom:active {
+  opacity: 0.45;
+}
+.light {
+  grid-column: 4;
+}
+
+.shutter {
+  grid-column: 3;
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border: 4px solid var(--pen);
+  border-radius: 50%;
+}
+.shutter::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--pen);
+  transition: transform 160ms var(--ease);
+}
+.shutter:active::before {
+  transform: scale(0.88);
+}
+.shutter:disabled {
+  opacity: 0.45;
+}
+
+/* A small pile of index cards with their number on top. */
+.pile {
+  grid-column: 5;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 60px;
+}
+.pile span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 44px;
+  padding-top: 8px;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--margin), var(--margin)) 0 9px / 100% 1.5px no-repeat,
+    var(--field);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    3px 3px 0 0 var(--field),
+    3px 3px 0 1px var(--edge);
+  color: var(--ink);
+  font: 700 1.15rem / 1 var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.pile:active {
+  opacity: 0.55;
+}
+
+/* Where it is narrow, the words need all the room. */
+@container (max-width: 300px) {
+  .start svg {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  :root:has(.controls):not(:has([role="dialog"][data-open])) {
+    --action-bar: 0px;
+  }
+  .controls {
+    inset: 0 0 var(--bottom-inset) auto;
+    width: calc(320px + env(safe-area-inset-right, 0px));
+    margin: 0;
+    padding: 12px calc(12px + env(safe-area-inset-right, 0px)) 0 12px;
+    background: var(--page);
+  }
+  .controls::before {
+    content: none;
+  }
+}

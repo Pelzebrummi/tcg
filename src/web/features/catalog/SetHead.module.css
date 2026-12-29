@@ -1,0 +1,31 @@
+.progress {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px 16px;
+  border-bottom: 2px solid var(--margin);
+}
+.progress p {
+  display: grid;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.progress strong {
+  color: var(--ink);
+  font: 700 var(--size-title) / 1.15 var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.progress p + p {
+  text-align: right;
+}
+.progress > :last-child {
+  grid-column: 1 / -1;
+}
+
+.facts {
+  padding: 10px 16px 12px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}

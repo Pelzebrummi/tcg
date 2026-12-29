@@ -17,7 +17,7 @@ export class ApiFailure extends Error {
 export const signInNeeded = createSignal();
 /** Version of the server, announced with every answer. */
 export const serverVersion = createSignal<string>();
-/** False after a request found no server, true again after the next answer. */
+/** False after a request found no server, true again after its next answer. */
 export const connection = createStore(true);
 
 export interface RequestOptions {
@@ -28,10 +28,28 @@ export interface RequestOptions {
   timeout?: number;
   /** Send again after a lost connection. Always on for reading; for writing only when repeating it is harmless. */
   repeatable?: boolean;
+  /** The browser delivers it even if the page is closed meanwhile. Only for small bodies, 64 KB are the limit. */
+  keepalive?: boolean;
   headers?: Record<string, string>;
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The sign-in page in front of Kartei lets the browser through but not the app. */
+let isShutOut = false;
+
+/** Opens the sign-in page in front of Kartei. From there /api/return leads back into the app. */
+const openAccessPage = (): ApiFailure => {
+  // The page has just let the browser through, see /api/return. Going there again would never end.
+  isShutOut ||= document.cookie.includes('kartei_returned');
+  if (!isShutOut) {
+    location.assign('/api/return');
+    return new ApiFailure(0, 'access-page', 'Die Anmeldung vor Kartei ist abgelaufen.');
+  }
+  connection.set(false);
+  const text = 'Die Anmeldeseite vor Kartei lässt die App nicht durch. Prüfe die Einstellungen von Proxy oder Tunnel.';
+  return new ApiFailure(0, 'access-page', text);
+};
 
 const unreachable = () =>
   new ApiFailure(0, 'offline', 'Kartei ist gerade nicht erreichbar. Prüfe WLAN oder VPN und versuche es noch einmal.');
@@ -44,7 +62,7 @@ const failureOf = async (response: Response): Promise<ApiFailure> => {
 
 /** Sends a request and answers with the response if it is 2xx or 304. */
 export const send = async (method: string, path: string, options: RequestOptions = {}): Promise<Response> => {
-  const { body, signal, timeout = 20_000, repeatable = method === 'GET' } = options;
+  const { body, signal, timeout = 20_000, repeatable = method === 'GET', keepalive } = options;
   const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
   const raw = body instanceof Blob;
   if (body !== undefined) headers['content-type'] = raw ? body.type : 'application/json';
@@ -55,6 +73,7 @@ export const send = async (method: string, path: string, options: RequestOptions
     cache: 'no-store',
     // An access page in front of the server answers with a redirect, which would otherwise look like broken data.
     redirect: 'manual',
+    ...(keepalive && { keepalive }),
     ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
   };
 
@@ -82,14 +101,15 @@ export const send = async (method: string, path: string, options: RequestOptions
     if (error instanceof ApiFailure) connection.set(false);
     throw error;
   }
-  if (response.type === 'opaqueredirect') {
-    // /api/return leads back into the app once the access page is satisfied.
-    location.assign('/api/return');
-    throw new ApiFailure(0, 'access-page', 'Die Anmeldung vor Kartei ist abgelaufen.');
-  }
-  connection.set(true);
   const version = response.headers.get('x-kartei-version');
-  if (version) serverVersion.emit(version);
+  if (response.type === 'opaqueredirect' || (response.status === 401 && version === null)) throw openAccessPage();
+  // Every answer of Kartei names the version. Errors without it come from a proxy while the server is stopped, or from
+  // a server that cannot open the collection after an update.
+  connection.set(version !== null || response.status <= 500);
+  if (version) {
+    isShutOut = false;
+    serverVersion.emit(version);
+  }
   if (response.ok || response.status === 304) return response;
   const failure = await failureOf(response);
   if (failure.status === 401 && failure.code === 'login-required') signInNeeded.emit();

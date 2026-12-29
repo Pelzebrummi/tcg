@@ -1,12 +1,19 @@
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import path from 'node:path';
-import { type APIRequestContext, type BrowserContext, test as base, type Page, request } from '@playwright/test';
+import {
+  type APIRequestContext,
+  type BrowserContext,
+  test as base,
+  expect,
+  type Page,
+  request,
+} from '@playwright/test';
 import { NOW } from '#server/samples.ts';
 import type { Recognition } from '#server/scan/types.ts';
 import type { ChangeResult, NewEntry } from '#shared/api.ts';
 
-export { expect } from '@playwright/test';
+export { expect };
 
 const PASSWORD = 'geheim-genug';
 
@@ -104,6 +111,15 @@ export const test = base.extend<Fixtures, { server: Server }>({
     { scope: 'worker' },
   ],
   baseURL: ({ server }, use) => use(server.url),
+  page: async ({ page }, use) => {
+    // What the content policy of the server forbids is just missing, and only the console says so.
+    const forbidden: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('Content Security Policy')) forbidden.push(message.text());
+    });
+    await use(page);
+    expect(forbidden).toEqual([]);
+  },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright wants to see which fixtures are used
   freshServer: async ({}, use, { workerIndex }) => {
     const server = await startServer(4700 + (workerIndex % 200));

@@ -1,0 +1,21 @@
+.link {
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    color: var(--pen);
+  }
+}

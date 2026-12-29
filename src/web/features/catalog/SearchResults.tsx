@@ -1,6 +1,8 @@
+import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
-import { setName } from '#shared/names.ts';
+import { cardName, setName } from '#shared/names.ts';
+import { IconButton } from '../../ui/Button.tsx';
 import { CardRow } from '../../ui/CardRow.tsx';
 import { cx } from '../../ui/cx.ts';
 import { List } from '../../ui/List.tsx';
@@ -26,15 +28,18 @@ const ownedText = (owned: number) => (owned === 1 ? 'eine im Besitz' : `${owned}
 export interface SearchResultsProps {
   search: CardSearch;
   onPick: (print: PrintSummary) => void;
+  /** Puts a plus at the end of every row that adds the card without opening it. */
+  onAdd?: (print: PrintSummary) => void;
   /** Shown below the text when nothing was found, for example a button to enter the card by hand. */
   otherwise?: ReactNode;
 }
 
 /** Results of a card search. A tap picks a card. */
-export const SearchResults = ({ search, onPick, otherwise }: SearchResultsProps) => {
+export const SearchResults = ({ search, onPick, onAdd, otherwise }: SearchResultsProps) => {
   const { wish, prints, isStale, error, retry, more } = search;
   if (error && !prints) return <ErrorState error={error} onRetry={retry} />;
-  if (!prints) return <Waiting />;
+  // An empty result of the text before says nothing about this one.
+  if (!prints || (prints.length === 0 && isStale)) return <Waiting />;
   if (prints.length === 0) {
     return (
       <EmptyState
@@ -66,6 +71,15 @@ export const SearchResults = ({ search, onPick, otherwise }: SearchResultsProps)
                 }
                 value={<Amount cents={variant?.price.value ?? null} />}
                 onClick={() => onPick(print)}
+                action={
+                  onAdd && (
+                    <IconButton
+                      label={`${cardName(print)} hinzufügen`}
+                      icon={<PlusIcon size={20} weight="bold" aria-hidden />}
+                      onClick={() => onAdd(print)}
+                    />
+                  )
+                }
               />
             );
           })}

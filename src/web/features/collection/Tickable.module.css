@@ -1,0 +1,18 @@
+.tickable {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tickable:has(:focus-visible) {
+  outline: 3px solid var(--pen);
+  outline-offset: -3px;
+}
+.tick {
+  color: var(--pen);
+}
+.empty {
+  color: var(--ink-3);
+}

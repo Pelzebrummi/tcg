@@ -42,7 +42,7 @@ interface VariantChoiceProps {
 }
 
 /** The versions of a card with how to tell them apart and what each is worth. */
-const VariantChoice = ({ variants, value, onChange }: VariantChoiceProps) => {
+export const VariantChoice = ({ variants, value, onChange }: VariantChoiceProps) => {
   const name = useId();
   return (
     <Choices label="Variante">
@@ -62,7 +62,7 @@ const VariantChoice = ({ variants, value, onChange }: VariantChoiceProps) => {
 };
 
 /** Places the owner has used so far, most common first. */
-const usePlaces = (): string[] => {
+export const usePlaces = (): string[] => {
   const { rows } = useCollection();
   return useMemo(() => {
     const uses = new Map<string, number>();
@@ -84,10 +84,12 @@ export interface EntryFormProps {
   onValid?: (isValid: boolean) => void;
   /** Leaves out the number of pieces when it is asked for elsewhere. */
   withoutQuantity?: boolean;
+  /** Leaves out the own price when it is asked for elsewhere. */
+  withoutOwnPrice?: boolean;
 }
 
 /** Everything one can say about a copy: variant, condition and quantity at once, the rest on demand. */
-export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity }: EntryFormProps) => {
+export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity, withoutOwnPrice }: EntryFormProps) => {
   const [isOpen, setOpen] = useState(() => hasDetails(value));
   const [wrong, setWrong] = useState<readonly string[]>([]);
   const places = usePlaces();
@@ -178,13 +180,15 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity 
                 />
               </Field>
             )}
-            <Field label="Eigener Preis" note="Für ein Stück. Zählt statt des Marktpreises.">
-              <MoneyField
-                value={value.ownPrice}
-                onChange={(ownPrice) => onChange({ ownPrice: ownPrice || null })}
-                onValid={report('ownPrice')}
-              />
-            </Field>
+            {!withoutOwnPrice && (
+              <Field label="Eigener Preis" note="Für ein Stück. Zählt statt des Marktpreises.">
+                <MoneyField
+                  value={value.ownPrice}
+                  onChange={(ownPrice) => onChange({ ownPrice: ownPrice || null })}
+                  onValid={report('ownPrice')}
+                />
+              </Field>
+            )}
             <Field label="Notiz" stacked>
               <TextArea value={value.note ?? ''} onChange={text('note')} maxLength={2000} />
             </Field>

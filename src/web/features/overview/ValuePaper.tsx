@@ -3,26 +3,20 @@ import { useMemo } from 'react';
 import type { HistoryPoint } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { addDays, type Day, dayOf, formatDay } from '#shared/days.ts';
-import { type Cents, formatChange, formatMoney } from '#shared/money.ts';
+import { type Cents, formatChange } from '#shared/money.ts';
 import { READY_REPORTS } from '#shared/report/defaults.ts';
 import type { Totals } from '#shared/report/field.ts';
 import { totalsOf } from '#shared/report/totals.ts';
+import { pointsSince, RANGES, type Range } from '../../app/history.ts';
 import { historyQuery } from '../../app/queries.ts';
 import { usePreference } from '../../app/screen.ts';
 import { HistoryChart } from '../../ui/chart/HistoryChart.tsx';
+import { HeroAmount } from '../../ui/HeroAmount.tsx';
 import { Link } from '../../ui/Link.tsx';
 import { TabbedPaper } from '../../ui/Paper.tsx';
 import { Change } from '../../ui/Price.tsx';
 import { reportPath } from '../reports/link.ts';
 import css from './OverviewScreen.module.css';
-
-const RANGES = [
-  { id: '30', label: '30 Tage' },
-  { id: '90', label: '90 Tage' },
-  { id: '365', label: '1 Jahr' },
-  { id: 'all', label: 'Alles' },
-] as const;
-type Range = (typeof RANGES)[number]['id'];
 
 const count = new Intl.NumberFormat('de-DE');
 const pieces = (number: number) => `${count.format(number)} ${number === 1 ? 'Karte' : 'Karten'}`;
@@ -30,13 +24,6 @@ const withoutPrice = READY_REPORTS.find(({ id }) => id === 'ohne-preis')!;
 
 const sumOf = (rows: readonly CollectionRow[]): Cents =>
   rows.reduce((sum, { price, quantity }) => sum + (price.value ?? 0) * quantity, 0);
-
-/** The points of the last days, starting with the last one before them so the line fills the whole width. */
-const pointsSince = (points: readonly HistoryPoint[], from: Day): readonly HistoryPoint[] => {
-  const first = points.findIndex(({ day }) => day >= from);
-  if (first < 0) return points.slice(-1);
-  return points.slice(first);
-};
 
 interface SinceProps {
   rows: readonly CollectionRow[];
@@ -93,7 +80,7 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
   return (
     <TabbedPaper tabs={RANGES} active={range} onSelect={setRange} label="Zeitraum">
       <div className={css.value}>
-        <p className={css.total}>{totals.value === null ? 'kein Preis' : formatMoney(totals.value)}</p>
+        <HeroAmount cents={totals.value} />
         <p className={css.since}>
           <Since rows={rows} points={points} totals={totals} range={range} from={from} />
         </p>

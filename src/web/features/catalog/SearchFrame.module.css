@@ -1,0 +1,7 @@
+.results {
+  scroll-margin-top: calc(var(--covered) + 8px);
+}
+/* The arrow keys lead to rows that would otherwise end up behind the search or the tabs. */
+.results :is(a, button) {
+  scroll-margin-block: calc(var(--covered) + 12px) calc(var(--bottom-inset) + 12px);
+}

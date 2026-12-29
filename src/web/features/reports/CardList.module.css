@@ -1,0 +1,11 @@
+.worth {
+  display: grid;
+  justify-items: end;
+}
+.worth small {
+  font: 500 var(--size-note) / 1.25 var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.line {
+  display: block;
+}

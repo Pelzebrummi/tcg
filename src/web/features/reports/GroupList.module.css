@@ -1,0 +1,18 @@
+/* Without a mouse there is no other way to read the whole name. */
+.name {
+  display: block;
+  white-space: normal;
+}
+.none {
+  color: var(--ink-2);
+  font: 400 var(--size-note) / 1.4 var(--font-read);
+}
+.note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.figure {
+  grid-column: 1 / -1;
+}

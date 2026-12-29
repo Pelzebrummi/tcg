@@ -1,0 +1,30 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  /* The room above the content of a sheet. */
+  scroll-margin-top: 4px;
+  outline: none;
+}
+/* The next photo may be on a page without a foot. The message about the one before does not jump because of that. */
+:root:has([role="dialog"][data-open] .page) {
+  --action-bar: 22px;
+  --action-side: 460px;
+}
+
+/*
+ * The next photo comes from the right, like a page further on. That also holds when the one before was confirmed some
+ * pages deeper and the sheet itself goes back.
+ */
+.next {
+  animation: next 260ms var(--ease);
+}
+[data-motion]:has(> .next) {
+  animation: none;
+}
+@keyframes next {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}

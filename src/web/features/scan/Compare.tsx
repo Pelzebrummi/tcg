@@ -1,0 +1,32 @@
+import type { ReactNode, Ref } from 'react';
+import { CardPicture } from '../../ui/CardPicture.tsx';
+import css from './Compare.module.css';
+import { PhotoPicture } from './PhotoPicture.tsx';
+import type { WaitingPhoto } from './waiting.ts';
+
+export interface CompareProps {
+  photo: WaitingPhoto;
+  /** The card that was found. While there is none, a blank card says `name`. */
+  card: { game: string; image: string | null } | null;
+  name: string;
+  /** Below the photo, for example the button that discards it. */
+  belowPhoto: ReactNode;
+  belowCard?: ReactNode;
+  cardRef?: Ref<HTMLDivElement>;
+}
+
+/** The own photo and the card that was found side by side, so that a wrong one is noticed. */
+export const Compare = ({ photo, card, name, belowPhoto, belowCard, cardRef }: CompareProps) => (
+  <div className={css.compare}>
+    <div className={css.side}>
+      <PhotoPicture src={photo.picture} alt="Dein Foto" />
+      {belowPhoto}
+    </div>
+    <div className={css.side}>
+      <div ref={cardRef}>
+        <CardPicture game={card?.game ?? ''} image={card?.image ?? null} name={name} width={168} eager />
+      </div>
+      {belowCard}
+    </div>
+  </div>
+);

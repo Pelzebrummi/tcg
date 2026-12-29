@@ -1,0 +1,66 @@
+/* The colour of the page, so that the status bar of the iPhone does not change either. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  min-height: 100dvh;
+  background: var(--page);
+  transition: opacity 340ms var(--ease);
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.room {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  /* Keeps the room until the picture is back in its place on the page. */
+  transition: visibility 340ms;
+}
+.room[data-ending-style] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.place {
+  transition: transform 340ms var(--ease);
+  will-change: transform;
+}
+.room[data-starting-style] .place {
+  transform: var(--from, none);
+  transition: none;
+}
+.room[data-ending-style] .place {
+  transform: var(--from, none);
+}
+
+.picture {
+  transition: transform 300ms var(--ease);
+}
+.picture[data-held] {
+  transition: none;
+  will-change: transform;
+}
+
+.close {
+  position: absolute;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 16px);
+  transition: opacity 340ms var(--ease);
+}
+.room[data-starting-style] .close,
+.room[data-ending-style] .close {
+  opacity: 0;
+}
+@media (min-aspect-ratio: 1) {
+  .close {
+    inset: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 12px) auto auto;
+  }
+}

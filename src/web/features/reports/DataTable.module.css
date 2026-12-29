@@ -1,0 +1,155 @@
+/* Blocks and grids instead of table boxes: only so the head can stay in place while the page scrolls. */
+.table {
+  display: block;
+  font-size: var(--size-note);
+}
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  min-width: var(--least);
+}
+.cell {
+  display: block;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 7px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.end {
+  text-align: right;
+}
+.cell:first-child {
+  padding-left: 16px;
+}
+.cell:last-child {
+  padding-right: 16px;
+}
+
+.head {
+  position: sticky;
+  top: var(--covered);
+  z-index: 3;
+  display: block;
+  overflow: hidden;
+  border-bottom: 1.5px solid var(--ink-3);
+  background: var(--card);
+}
+.head .cell {
+  align-self: end;
+  padding-block: 9px 6px;
+  font: 600 0.95rem / 1.1 var(--font-label);
+  white-space: normal;
+}
+.sort {
+  display: flex;
+  /* Where a column is too narrow for both, the arrow stands above the word. */
+  flex-wrap: wrap-reverse;
+  align-items: end;
+  gap: 0 3px;
+  margin: -9px -7px -6px;
+  padding: 9px 7px 6px;
+  text-align: inherit;
+}
+.end .sort {
+  flex-direction: row-reverse;
+  margin-left: auto;
+}
+.sort svg {
+  flex: none;
+  margin-bottom: 1px;
+}
+.sort small {
+  font-size: var(--size-small);
+  font-weight: 700;
+}
+.sorted {
+  color: var(--pen);
+}
+
+.body {
+  display: block;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.body::-webkit-scrollbar {
+  display: none;
+}
+.entry {
+  height: 40px;
+  cursor: pointer;
+}
+.entry + .entry {
+  border-top: 1px solid var(--ruling);
+}
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: block;
+  overflow-x: auto;
+  border-top: 1.5px solid var(--ink-3);
+  background: var(--card);
+}
+/* Messages keep clear of them. */
+:root:has(.foot) {
+  --totals: 42px;
+}
+.foot .row {
+  height: 42px;
+}
+.foot .cell {
+  font-weight: 650;
+}
+
+/* The first column says what a row is about, so it stays when a wide table is moved sideways. */
+.row > .cell:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  background: var(--card);
+}
+.row > .end:first-child {
+  justify-content: flex-end;
+}
+.head .row > .cell:first-child {
+  align-items: end;
+}
+.table[data-moved] .row > .cell:first-child {
+  box-shadow: 1.5px 0 0 var(--edge);
+}
+
+/* What gets the focus must not end up behind the head or the totals. */
+.entry a,
+.entry button {
+  scroll-margin-block: calc(var(--covered) + 56px) 50px;
+}
+.sort:focus-visible {
+  outline-offset: -3px;
+}
+/* The ring runs around the whole cell, in front of the picture. */
+.entry > .cell:first-child:has(:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--pen);
+}
+.entry > .cell:first-child :focus-visible {
+  outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover,
+  .entry:hover > .cell:first-child {
+    background: var(--field);
+  }
+  .sort:hover {
+    color: var(--pen);
+  }
+}

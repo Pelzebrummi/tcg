@@ -1,0 +1,14 @@
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.none {
+  padding: 13px 16px 15px;
+  color: var(--ink-2);
+}
+.foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}

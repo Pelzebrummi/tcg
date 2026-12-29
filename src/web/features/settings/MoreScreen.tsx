@@ -1,4 +1,112 @@
+import { BookOpenIcon } from '@phosphor-icons/react/BookOpen';
+import { DatabaseIcon } from '@phosphor-icons/react/Database';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/SlidersHorizontal';
+import { UserCircleIcon } from '@phosphor-icons/react/UserCircle';
+import { WarningIcon } from '@phosphor-icons/react/Warning';
+import type { Status } from '#shared/api.ts';
+import { CONDITION_NAMES } from '#shared/conditions.ts';
+import { useAction } from '../../app/action.ts';
+import { useBootstrap } from '../../app/queries.ts';
+import { useSheet } from '../../app/router.ts';
+import { useStore } from '../../app/store.ts';
+import { applyUpdate, updateReady } from '../../app/update.ts';
+import { Button } from '../../ui/Button.tsx';
+import { List, Row } from '../../ui/List.tsx';
+import { Paper } from '../../ui/Paper.tsx';
 import { Screen } from '../../ui/Screen.tsx';
+import { ConfirmSheet } from '../../ui/Sheet.tsx';
+import { outbox } from '../scan/outbox.ts';
+import { versionText } from './device.ts';
+import css from './settings.module.css';
+import { signOut } from './signOut.ts';
+import { isBusy, useStatus } from './useStatus.ts';
+import { fromDay } from './when.ts';
 
-const MoreScreen = () => <Screen title="Mehr">{null}</Screen>;
-export default MoreScreen;
+/** The oldest prices count, because they are the ones to know about. */
+const priceNews = ({ games, jobs }: Status): string => {
+  if (jobs.some(isBusy)) return 'Wird gerade aktualisiert';
+  const [oldest] = games.flatMap(({ priceDay }) => priceDay ?? []).sort();
+  return oldest ? `Preise ${fromDay(oldest)}` : 'Noch keine Preise';
+};
+
+const Hints = ({ count }: { count: number }) => (
+  <span className={css.hints}>
+    <WarningIcon size={16} weight="fill" aria-hidden />
+    {count === 1 ? '1 Hinweis' : `${count} Hinweise`}
+  </span>
+);
+
+const unsentWarning = (count: number): string =>
+  count === 1
+    ? 'Ein Foto ist noch nicht auf dem Server und geht verloren. '
+    : `${count} Fotos sind noch nicht auf dem Server und gehen verloren. `;
+
+/** Leads to everything around the collection. */
+export default function MoreScreen() {
+  const { user, settings } = useBootstrap();
+  const { data: status, error } = useStatus();
+  const hasUpdate = useStore(updateReady);
+  const leave = useSheet('sign-out');
+  const [isLeaving, run] = useAction();
+  const unsent = useStore(outbox).length;
+  const hints = status ? status.warnings.length + status.jobs.filter(({ state }) => state === 'failed').length : 0;
+  return (
+    <Screen title="Mehr" width="reading">
+      {hasUpdate && (
+        <Paper>
+          <List>
+            <Row
+              title="Eine neue Version ist bereit"
+              value={<span className={css.action}>Neu laden</span>}
+              onClick={applyUpdate}
+            />
+          </List>
+        </Paper>
+      )}
+      <Paper>
+        <List>
+          <Row
+            leading={<DatabaseIcon size={24} aria-hidden />}
+            title="Daten und Preise"
+            // An empty line keeps the place until the server has answered.
+            detail={status ? priceNews(status) : error ? 'Der Server antwortet gerade nicht' : '\u00a0'}
+            value={hints > 0 ? <Hints count={hints} /> : undefined}
+            to="/mehr/daten"
+          />
+          <Row
+            leading={<SlidersHorizontalIcon size={24} aria-hidden />}
+            title="Einstellungen"
+            detail={`Neue Karten in ${CONDITION_NAMES[settings.defaultCondition]}, Abschläge ${settings.factors.on ? 'an' : 'aus'}`}
+            to="/mehr/einstellungen"
+          />
+          <Row
+            leading={<UserCircleIcon size={24} aria-hidden />}
+            title="Konto"
+            detail={`Angemeldet als ${user.name}`}
+            to="/mehr/konto"
+          />
+          <Row
+            leading={<BookOpenIcon size={24} aria-hidden />}
+            title="Quellen und Hinweise"
+            detail="Woher Karten und Preise kommen"
+            to="/mehr/quellen"
+          />
+        </List>
+      </Paper>
+      <div className={css.leave}>
+        <Button wide busy={isLeaving} onClick={() => leave.open(undefined)}>
+          Abmelden
+        </Button>
+        <p>Kartei {versionText(__VERSION__)}</p>
+      </div>
+      <ConfirmSheet
+        sheet={leave}
+        title="Von diesem Gerät abmelden?"
+        text={`${unsent > 0 ? unsentWarning(unsent) : ''}Die Kopie deiner Sammlung wird von diesem Gerät gelöscht. Auf dem Server bleibt alles, wie es ist.`}
+        confirm="Abmelden"
+        danger={unsent > 0}
+        onConfirm={() => run(signOut)}
+      />
+    </Screen>
+  );
+}

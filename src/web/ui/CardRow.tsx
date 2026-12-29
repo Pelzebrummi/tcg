@@ -6,7 +6,7 @@ import css from './CardRow.module.css';
 import { LangBadge } from './LangBadge.tsx';
 import { Row, type RowProps } from './List.tsx';
 
-export interface CardRowProps extends Pick<RowProps, 'to' | 'onClick' | 'value' | 'caret'> {
+export interface CardRowProps extends Pick<RowProps, 'to' | 'onClick' | 'value' | 'caret' | 'action' | 'as'> {
   card: Pick<CardFacts, 'game' | 'lang' | 'name' | 'nameAlt' | 'number' | 'image'>;
   /** Picture of the variant when it has its own. */
   image?: string | null;

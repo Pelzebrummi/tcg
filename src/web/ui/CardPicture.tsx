@@ -47,10 +47,11 @@ export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictu
 
 /** Light that moves over the foil parts of a card. The mask of the card tells where foil is. */
 const Foil = ({ game, mask }: { game: string; mask: string | null }) => {
-  const follow = (event: PointerEvent<HTMLSpanElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty('--x', String((event.clientX - box.left) / box.width));
-    event.currentTarget.style.setProperty('--y', String((event.clientY - box.top) / box.height));
+  const follow = ({ currentTarget: light, clientX, clientY }: PointerEvent<HTMLSpanElement>) => {
+    const box = light.getBoundingClientRect();
+    light.style.setProperty('--x', String((clientX - box.left) / box.width));
+    light.style.setProperty('--y', String((clientY - box.top) / box.height));
+    light.toggleAttribute('data-lit', true);
   };
   const image = mask ? `url("${pictureUrl(game, mask, 480)}")` : undefined;
   return (
@@ -59,6 +60,7 @@ const Foil = ({ game, mask }: { game: string; mask: string | null }) => {
       style={{ maskImage: image }}
       onPointerMove={follow}
       onPointerDown={follow}
+      onPointerLeave={({ currentTarget }) => currentTarget.removeAttribute('data-lit')}
       aria-hidden
     />
   );

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SearchResult } from '#shared/api.ts';
 import type { PrintSummary } from '#shared/card.ts';
 import { api } from '../../app/api.ts';
+import { useKept } from '../../app/screen.ts';
 
 /** What someone is looking for. Empty strings do not narrow anything down. */
 export interface SearchWish {
@@ -37,9 +38,9 @@ const useSettled = <T>(value: T, ms: number): T => {
   return settled;
 };
 
-/** Searches the catalogue while typing. */
-export const useCardSearch = (start: Partial<SearchWish> = {}): CardSearch => {
-  const [wish, setWish] = useState<SearchWish>({ q: '', game: '', lang: '', set: '', ...start });
+const ANYTHING: SearchWish = { q: '', game: '', lang: '', set: '' };
+
+const useResults = (wish: SearchWish, setWish: (change: (current: SearchWish) => SearchWish) => void): CardSearch => {
   const text = useSettled(wish.q.trim(), 140);
   const asked = { ...wish, q: text };
   const { data, error, isPlaceholderData, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
@@ -64,3 +65,11 @@ export const useCardSearch = (start: Partial<SearchWish> = {}): CardSearch => {
     more: hasNextPage && !isFetchingNextPage ? () => void fetchNextPage() : undefined,
   };
 };
+
+/** Searches the catalogue while typing. */
+export const useCardSearch = (start: Partial<SearchWish> = {}): CardSearch =>
+  useResults(...useState<SearchWish>({ ...ANYTHING, ...start }));
+
+/** The same for a screen of its own: what was typed is still there after going back to it. */
+export const useKeptCardSearch = (start: Partial<SearchWish> = {}): CardSearch =>
+  useResults(...useKept<SearchWish>('search', { ...ANYTHING, ...start }));

@@ -1,0 +1,60 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 14px;
+}
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  align-content: start;
+}
+
+@media (max-width: 1023px) {
+  /*
+   * Messages stay above the bar, and what gets the focus does not end up behind it. An open sheet sets --action-bar
+   * for itself. The size of the page must not depend on it, else the page would move behind the sheet.
+   */
+  :root:has(.actions) {
+    --action-bar: 72px;
+    scroll-padding-block: 60px calc(var(--bottom-inset) + 80px);
+  }
+  .page {
+    padding-bottom: 72px;
+  }
+  .actions {
+    position: fixed;
+    inset: auto 0 var(--bottom-inset);
+    z-index: 15;
+    display: grid;
+    align-items: center;
+    height: 72px;
+    padding-inline: var(--gutter);
+    background: var(--page);
+    box-shadow: 0 -1px 0 var(--edge);
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    grid-template-columns: minmax(0, 0.55fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 40px;
+    max-width: 1100px;
+  }
+  .stage {
+    position: sticky;
+    top: calc(var(--covered) + 8px);
+    justify-items: start;
+  }
+  .actions {
+    width: 100%;
+    max-width: 360px;
+  }
+}

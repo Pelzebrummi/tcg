@@ -8,6 +8,8 @@ export interface Route {
   /** Tab that is marked when the app was started with this address. */
   tab: string;
   load: () => Promise<void>;
+  /** To be called when the screen could not be fetched. For React it has failed for good, now the next visit tries again. */
+  renew: () => void;
   loaded: Screen | null;
   Later: Screen;
 }
@@ -16,15 +18,19 @@ export interface Route {
  * Screens are separate files so the app starts quickly. All of them are fetched right after the start, and a screen
  * that is already there appears without a pause.
  */
-const route = (path: string, tab: string, open: () => Promise<{ default: ComponentType<never> }>): Route => {
+export const route = (path: string, tab: string, open: () => Promise<{ default: ComponentType<never> }>): Route => {
   const load = async () => {
     entry.loaded = (await open()).default as Screen;
   };
-  const Later = lazy(async () => {
-    await load();
-    return { default: entry.loaded! };
-  });
-  const entry: Route = { path, tab, load, loaded: null, Later };
+  const later = (): Screen =>
+    lazy(async () => {
+      await load();
+      return { default: entry.loaded! };
+    });
+  const renew = () => {
+    entry.Later = later();
+  };
+  const entry: Route = { path, tab, load, renew, loaded: null, Later: later() };
   return entry;
 };
 
@@ -35,7 +41,7 @@ export const ROUTES: readonly Route[] = [
   route('/sammlung/:id', '/sammlung', () => import('../features/collection/EntryScreen.tsx')),
   route('/karte/*printKey', '/sammlung', () => import('../features/card/CardScreen.tsx')),
   route('/suchen', '/sammlung', () => import('../features/catalog/SearchScreen.tsx')),
-  route('/suchen/fuer/:entryId', '/sammlung', () => import('../features/catalog/SearchScreen.tsx')),
+  route('/suchen/fuer/:entryId', '/sammlung', () => import('../features/catalog/AssignScreen.tsx')),
   route('/suchen/eigene', '/sammlung', () => import('../features/catalog/ManualCardScreen.tsx')),
   route('/sets', '/sammlung', () => import('../features/catalog/SetsScreen.tsx')),
   route('/sets/*setKey', '/sammlung', () => import('../features/catalog/SetScreen.tsx')),

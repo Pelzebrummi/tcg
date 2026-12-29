@@ -1,0 +1,55 @@
+.cell {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.picture {
+  position: relative;
+  display: block;
+}
+a.cell:active .picture {
+  opacity: 0.6;
+  transition: opacity 0s 60ms;
+}
+.worth {
+  display: block;
+  padding: 4px 2px 0;
+  line-height: 1.25;
+}
+/* A label on the corner of the sleeve. */
+.count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 24px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--page);
+  font: 650 var(--size-note) / 1.25 var(--font-label);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.note {
+  display: block;
+  padding-inline: 2px;
+  color: var(--ink-2);
+  font-size: var(--size-small);
+  line-height: 1.25;
+}
+.tick {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  border-radius: 50%;
+  background: var(--card);
+}
+.chosen .picture {
+  opacity: 0.55;
+}
+
+.active .picture {
+  border-radius: 4.8% / 3.45%;
+  outline: 3px solid var(--pen);
+  outline-offset: 3px;
+}

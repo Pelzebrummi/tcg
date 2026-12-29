@@ -1,0 +1,40 @@
+.history {
+  min-width: 0;
+  min-height: 174px;
+  padding: 6px 16px 8px;
+}
+/* Still belongs to the cards from a moment ago. */
+.outdated {
+  opacity: 0.45;
+}
+/* Not higher than the line that comes. */
+.waiting {
+  display: grid;
+  place-items: center;
+  height: 160px;
+  overflow: hidden;
+}
+.words {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  min-height: 160px;
+  max-width: 34em;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.words button {
+  margin-left: -8px;
+}
+@media (min-width: 1024px) {
+  .history {
+    min-height: 240px;
+    padding: 12px 20px 8px;
+  }
+  .waiting {
+    height: 220px;
+  }
+  .words {
+    min-height: 220px;
+  }
+}

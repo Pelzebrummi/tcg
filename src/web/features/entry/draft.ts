@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { EntryFields, Settings } from '#shared/api.ts';
 import type { PrintDetail, PrintSummary, VariantInfo } from '#shared/card.ts';
@@ -13,8 +13,9 @@ export interface AddRequest {
   lang?: string | null;
 }
 
+/** The label names a stamp only when it tells the variants of the card apart. */
 export const variantTitle = ({ label, stamp }: Pick<VariantInfo, 'label' | 'stamp'>): string =>
-  stamp ? `${label}, ${stamp}` : label;
+  stamp && !label.includes(stamp) ? `${label}, ${stamp}` : label;
 
 /** A complete form for a card: what was chosen so far, and the usual values for everything else. */
 export const draftOf = (
@@ -76,30 +77,31 @@ export const editionsOf = (
   return [...own, ...others.sort((a, b) => order(a.lang) - order(b.lang))];
 };
 
-/** State of a form that describes a new copy of a card. The card itself can be exchanged, for example for its language. */
-export const useDraft = (request: AddRequest) => {
+/**
+ * State of a form that describes a new copy of a card. The card itself can be exchanged, for example for its language.
+ * With what a list or a scan already knows about the card, the form is there without waiting.
+ */
+export const useDraft = (request: AddRequest, known?: PrintSummary) => {
   const settings = useSettings();
   const [printKey, setPrintKey] = useState(request.printKey);
   const [chosen, setChosen] = useState<Partial<EntryFields>>(() => ({
     ...(request.variantKey ? { variantKey: request.variantKey } : {}),
     ...(request.lang ? { lang: request.lang } : {}),
   }));
-  const {
-    data: print,
-    error,
-    isPlaceholderData,
-    refetch,
-  } = useQuery({
+  const start = useMemo(() => known && { ...known, text: null, siblings: [], published: [], links: [] }, [known]);
+  const { data, error, isPlaceholderData, refetch } = useQuery({
     ...printQuery(printKey),
-    placeholderData: keepPreviousData,
+    placeholderData: (previous) => previous ?? start,
   });
+  // Also when its details cannot be loaded.
+  const print = data ?? (start?.key === printKey ? start : undefined);
   const game = useGame(print?.game ?? '');
   const editions = useMemo(() => (print ? editionsOf(print, game) : []), [print, game]);
   return {
     print,
     error,
     /** Another card was chosen and is still being loaded. */
-    isExchanging: isPlaceholderData,
+    isExchanging: isPlaceholderData && print?.key !== printKey,
     reload: () => void refetch(),
     editions,
     draft: print ? draftOf(print, settings, chosen) : null,

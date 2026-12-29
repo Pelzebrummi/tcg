@@ -1,0 +1,8 @@
+.doubt {
+  margin-right: 4px;
+  color: var(--ink-2);
+}
+.doubt svg {
+  display: inline;
+  vertical-align: -2px;
+}

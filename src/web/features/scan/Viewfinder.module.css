@@ -1,0 +1,69 @@
+.window {
+  --dark: light-dark(var(--ink), var(--edge));
+  --on-dark: light-dark(var(--card), var(--ink));
+  position: fixed;
+  inset: var(--camera-place);
+  z-index: 1;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  /* The tabs of the controls reach into the picture. */
+  padding-bottom: var(--scan-tabs);
+  overflow: hidden;
+  touch-action: none;
+}
+.frame,
+.card {
+  grid-area: 1 / 1;
+  width: min(100cqw - 56px, (100cqh - 36px) * 63 / 88);
+  aspect-ratio: 63 / 88;
+  border-radius: 4.8% / 3.45%;
+}
+
+/* The first pictures of a camera are black or badly cut. */
+.cover {
+  position: absolute;
+  inset: 0;
+  background: var(--dark);
+}
+.live .cover {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.frame {
+  position: relative;
+  outline: 2px solid var(--on-dark);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--dark) 48%, transparent);
+}
+
+/* A blank index card in place of the one that will lie there. The text is written on its ruling. */
+.card {
+  --row: 1.5rem;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--card);
+  transition: opacity 160ms ease-out;
+}
+.away {
+  opacity: 0;
+}
+.card h2 {
+  padding: 14px 16px 10px;
+  border-bottom: 2px solid var(--margin);
+  font-size: var(--size-title);
+}
+.card > div {
+  height: 100%;
+  padding-inline: 16px;
+  background: repeating-linear-gradient(
+    transparent 0 calc(var(--row) - 1px),
+    var(--ruling) calc(var(--row) - 1px) var(--row)
+  );
+  color: var(--ink-2);
+  font-size: var(--size-note);
+  line-height: var(--row);
+}
+.card button {
+  margin-top: calc(var(--row) / 2);
+}

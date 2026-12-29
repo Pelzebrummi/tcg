@@ -1,0 +1,8 @@
+.variants {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.variants > :first-child {
+  width: 100%;
+}

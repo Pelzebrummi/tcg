@@ -11,6 +11,10 @@ const followWide = (listener: () => void) => {
 /** True for the desktop layout with sidebar and tables. */
 export const useWide = (): boolean => useSyncExternalStore(followWide, () => wide.matches);
 
+/** Opened from the home screen, without the bars of the browser. */
+export const isInstalled = (): boolean =>
+  (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches;
+
 const kept = new Map<string, unknown>();
 
 /**

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { EntryFields } from '#shared/api.ts';
+import type { ChangeResult, EntryFields } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { messageOf } from '../../app/api.ts';
 import { changeEntry, toastWithUndo } from '../../app/changes.ts';
@@ -37,7 +37,12 @@ const FIELDS = [
 const fieldsOf = (row: CollectionRow): EntryFields =>
   Object.fromEntries(FIELDS.map((field) => [field, row[field]])) as unknown as EntryFields;
 
-const EditForm = ({ row, onSaved }: { row: CollectionRow; onSaved: () => void }) => {
+interface EditFormProps extends Pick<EditSheetProps, 'onSaved'> {
+  row: CollectionRow;
+  onClose: () => void;
+}
+
+const EditForm = ({ row, onClose, onSaved }: EditFormProps) => {
   // The form keeps what it started with, even when prices are updated behind it.
   const [before] = useState(() => fieldsOf(row));
   const [draft, setDraft] = useState(before);
@@ -54,11 +59,14 @@ const EditForm = ({ row, onSaved }: { row: CollectionRow; onSaved: () => void })
   const each = draft.ownPrice ?? market?.value ?? null;
 
   const save = () => {
-    onSaved();
+    onClose();
     if (changed.length === 0) return;
     const patch = Object.fromEntries(changed.map((field) => [field, draft[field]])) as Partial<EntryFields>;
     changeEntry(row.id, isPart ? { ...patch, count } : patch).then(
-      (result) => toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result),
+      (result) => {
+        toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
+        onSaved?.(result);
+      },
       (error: unknown) => toast(messageOf(error), { kind: 'error' }),
     );
   };
@@ -102,19 +110,21 @@ const EditForm = ({ row, onSaved }: { row: CollectionRow; onSaved: () => void })
 export interface EditSheetProps {
   /** const edit = useSheet<EditRequest>('edit'); edit.open({ id }) */
   sheet: SheetControl<EditRequest>;
+  /** Called once the server has saved the change. An entry that became the same as another one is merged into that. */
+  onSaved?: (result: ChangeResult) => void;
 }
 
-/** Changes an entry of the collection, or only some of its pieces. */
-export const EditSheet = ({ sheet }: EditSheetProps) => {
+const EditPage = ({ id, onClose, onSaved }: Omit<EditFormProps, 'row'> & EditRequest) => {
   const { rows } = useCollection();
-  const row = rows.find(({ id }) => id === sheet.data?.id);
-  return (
-    <Sheet sheet={sheet} title="Bearbeiten" tall>
-      {row ? (
-        <EditForm key={row.id} row={row} onSaved={sheet.close} />
-      ) : (
-        <EmptyState title="Diesen Eintrag gibt es nicht mehr" />
-      )}
-    </Sheet>
-  );
+  // The entry may already be merged into another one while the sheet slides out.
+  const [row] = useState(() => rows.find((entry) => entry.id === id));
+  if (!row) return <EmptyState title="Diesen Eintrag gibt es nicht mehr" />;
+  return <EditForm row={row} onClose={onClose} onSaved={onSaved} />;
 };
+
+/** Changes an entry of the collection, or only some of its pieces. */
+export const EditSheet = ({ sheet, onSaved }: EditSheetProps) => (
+  <Sheet sheet={sheet} title="Bearbeiten" tall>
+    {({ id }) => <EditPage key={id} id={id} onClose={sheet.close} onSaved={onSaved} />}
+  </Sheet>
+);

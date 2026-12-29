@@ -27,6 +27,12 @@ export const bootstrap: Bootstrap = {
   version: '1.0.0',
 };
 
+/** Someone looks at the screen, so that the next tap is not the second one of a double tap. Then the clock stands still. */
+export const lookAround = (ms = 1000): void => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + ms);
+  onTestFinished(() => clock.mockRestore());
+};
+
 /** Renders a screen or a part of it with everything it finds inside the app. */
 export const show = (element: ReactNode, change: Partial<Bootstrap> = {}): RenderResult => {
   // Sheets live in the browser history, which all tests of a file share.
@@ -90,7 +96,7 @@ export const fakeServer = (answers: Record<string, Answer> = {}) => {
 
 /** A refusal as the server words it. */
 export const refusal = (status: number, code: string, message: string): Response =>
-  Response.json({ code, message }, { status });
+  Response.json({ code, message }, { status, headers: { 'x-kartei-version': '1.0.0' } });
 
 /** A German card with two variants that also exists in Japanese. */
 export const samplePrint = (changes: Partial<PrintDetail> = {}): PrintDetail => {

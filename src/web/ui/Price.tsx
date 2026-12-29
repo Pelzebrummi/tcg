@@ -3,7 +3,7 @@ import { ArrowUpIcon } from '@phosphor-icons/react/ArrowUp';
 import type { PriceInfo } from '#shared/card.ts';
 import { formatDay } from '#shared/days.ts';
 import { type Cents, formatChange, formatMoney } from '#shared/money.ts';
-import type { PriceFlag } from '#shared/valuation.ts';
+import { PRICE_FLAGS } from '#shared/valuation.ts';
 import { cx } from './cx.ts';
 import css from './Price.module.css';
 
@@ -46,18 +46,6 @@ const percentFormat = new Intl.NumberFormat('de-DE', {
 /** 0.034 becomes "+3,4 %". */
 export const formatPercent = (share: number): string => percentFormat.format(share);
 
-/** Short name and explanation of every hint a price can carry. */
-export const FLAGS: Record<PriceFlag, { label: string; text: string }> = {
-  estimate: {
-    label: 'Schätzung',
-    text: 'Für diese Sprache gibt es keinen Preis. Der Wert stammt vom japanischen Druck.',
-  },
-  old: { label: 'Älterer Preis', text: 'Zurzeit gibt es keinen aktuellen Preis. Das ist der letzte bekannte.' },
-  offer: { label: 'Nur Angebote', text: 'Bisher gibt es nur Angebotspreise, aber keinen Marktwert.' },
-  held: { label: 'Preissprung', text: 'Der neue Preis weicht extrem ab. Bis er sich bestätigt, gilt der alte.' },
-  thin: { label: 'Schwankt stark', text: 'Die veröffentlichten Preise liegen weit auseinander.' },
-};
-
 const ORIGINS = { own: 'eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' } as const;
 
 /** Where a price comes from and what to know about it, in one line. */
@@ -65,7 +53,7 @@ export const PriceNote = ({ price }: { price: PriceInfo }) => {
   const parts = [
     price.origin && ORIGINS[price.origin],
     price.day && `vom ${formatDay(price.day)}`,
-    ...price.flags.map((flag) => FLAGS[flag].label),
+    ...price.flags.map((flag) => PRICE_FLAGS[flag].label),
   ].filter(Boolean);
   return <span className={css.note}>{parts.join(', ')}</span>;
 };

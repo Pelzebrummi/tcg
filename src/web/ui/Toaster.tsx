@@ -48,10 +48,15 @@ const Message = ({ id, text, kind, action }: Toast) => {
 
 export const Toaster = () => {
   const message = useStore(current);
+  // An open sheet hides everything behind it from screen readers, except what is marked with aria-live.
   return (
     <div className={css.place}>
-      <div role="status">{message && message.kind !== 'error' && <Message key={message.id} {...message} />}</div>
-      <div role="alert">{message?.kind === 'error' && <Message key={message.id} {...message} />}</div>
+      <div role="status" aria-live="polite">
+        {message && message.kind !== 'error' && <Message key={message.id} {...message} />}
+      </div>
+      <div role="alert" aria-live="assertive">
+        {message?.kind === 'error' && <Message key={message.id} {...message} />}
+      </div>
     </div>
   );
 };

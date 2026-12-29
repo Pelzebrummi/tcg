@@ -1,0 +1,67 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import type { ReportInput, SavedReport } from '#shared/api.ts';
+import type { ReportConfig } from '#shared/report/config.ts';
+import { api, messageOf } from '../../app/api.ts';
+import { queryClient, reportsQuery } from '../../app/queries.ts';
+import { toast } from '../../ui/Toaster.tsx';
+
+const names = new Intl.Collator('de', { numeric: true });
+export const byName = (reports: readonly SavedReport[]): SavedReport[] =>
+  reports.toSorted((a, b) => names.compare(a.name, b.name));
+
+export interface SavedReports {
+  /** By name. Empty until they are known. */
+  reports: SavedReport[];
+  isLoaded: boolean;
+}
+
+export const useSavedReports = (): SavedReports => {
+  const { data } = useQuery(reportsQuery);
+  return useMemo(() => ({ reports: byName(data ?? []), isLoaded: data !== undefined }), [data]);
+};
+
+/** Shows a change at once in every list, and asks the server for what may have changed on other devices. */
+const update = async (change: (reports: SavedReport[]) => SavedReport[]): Promise<void> => {
+  // An older answer that is still on its way must not overwrite the change.
+  await queryClient.cancelQueries({ queryKey: reportsQuery.queryKey });
+  queryClient.setQueryData(reportsQuery.queryKey, (known) => known && change(known));
+  void queryClient.invalidateQueries({ queryKey: reportsQuery.queryKey });
+};
+
+/** Says what happened and offers to take it back. */
+const toastWithUndo = (text: string, undo: () => Promise<unknown>): void =>
+  toast(text, {
+    action: {
+      label: 'Rückgängig',
+      run: () => undo().catch((error: unknown) => toast(messageOf(error), { kind: 'error' })),
+    },
+  });
+
+export const createReport = async (input: ReportInput): Promise<SavedReport> => {
+  const created = await api.post<SavedReport>('/api/reports', input);
+  await update((reports) => [...reports, created]);
+  return created;
+};
+
+const change = async (id: number, part: Partial<ReportInput>): Promise<void> => {
+  const changed = await api.patch<SavedReport>(`/api/reports/${id}`, part);
+  await update((reports) => reports.map((report) => (report.id === id ? changed : report)));
+};
+
+export const renameReport = async ({ id, name: before }: SavedReport, name: string): Promise<void> => {
+  await change(id, { name });
+  toastWithUndo('Umbenannt', () => change(id, { name: before }));
+};
+
+/** The report keeps its name and shows something else from now on. */
+export const overwriteReport = async ({ id, config: before }: SavedReport, config: ReportConfig): Promise<void> => {
+  await change(id, { config });
+  toastWithUndo('Gespeichert', () => change(id, { config: before }));
+};
+
+export const removeReport = async ({ id, name, config }: SavedReport): Promise<void> => {
+  await api.delete(`/api/reports/${id}`);
+  await update((reports) => reports.filter((report) => report.id !== id));
+  toastWithUndo(`„${name}“ gelöscht`, () => createReport({ name, config }));
+};

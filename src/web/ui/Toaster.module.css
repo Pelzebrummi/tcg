@@ -1,6 +1,7 @@
 .place {
   position: fixed;
-  inset: auto 0 calc(var(--bottom-inset) + 12px);
+  /* A screen with a button bar above the tabs tells its height, so that messages do not cover it. */
+  inset: auto 0 calc(var(--bottom-inset) + var(--action-bar, 0px) + 12px);
   z-index: 60;
   display: grid;
   justify-items: center;
@@ -53,7 +54,8 @@
 @media (min-width: 1024px) {
   .place {
     justify-items: end;
-    inset: auto 24px 24px auto;
+    /* Beside a panel that stays open, instead of covering its buttons, and above a button bar or the totals of a table. */
+    inset: auto calc(var(--action-side, 0px) + 24px) calc(max(var(--totals, 0px), var(--action-bar, 0px)) + 24px) auto;
     padding: 0;
   }
 }

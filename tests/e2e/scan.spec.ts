@@ -1,0 +1,110 @@
+import type { Page } from '@playwright/test';
+import sharp from 'sharp';
+import { expect, test } from './kartei.ts';
+
+const SILVARRO = 'pokemon/german/perfect-order/012';
+const WEBARAK = 'pokemon/german/perfect-order/001';
+const JOHNNY = 'cyberpunk/MS01-WNC/retail/011';
+const JOHNNY_BETA = 'cyberpunk/MS01-WNC/beta/011';
+
+/** What the recognition says about a card. */
+const seen = (printKey: string, similarity = 0.9) => ({
+  printKey,
+  variantKey: null,
+  similarity,
+  score: similarity,
+  numberFits: false,
+});
+
+/** Stands for a photo of a card. What is on it does not matter, the test says what the server recognises. */
+const photo = async (background = '#7a8') => ({
+  name: 'karte.jpg',
+  mimeType: 'image/jpeg',
+  buffer: await sharp({ create: { width: 900, height: 1200, channels: 3, background } })
+    .jpeg()
+    .toBuffer(),
+});
+
+/** With a camera it is the small button beside the shutter. WebKit has none on Windows, but one on Linux. */
+const photosButton = (page: Page) => page.getByRole('button', { name: /^(Fotos auswählen|Aus Fotos wählen)$/ });
+
+const choosePhotos = async (page: Page, files: Awaited<ReturnType<typeof photo>>[]) => {
+  const choosing = page.waitForEvent('filechooser');
+  await photosButton(page).click();
+  await (await choosing).setFiles(files);
+};
+
+const owned = async (page: Page): Promise<{ name: string; quantity: number; lang: string }[]> =>
+  (await (await page.request.get('/api/collection')).json()).rows;
+
+test('a photo becomes a card in the collection, but only after confirming it', async ({ open, person }) => {
+  await person.nextScan({ certainty: 'sure', candidates: [seen(SILVARRO)] });
+  const page = await open('/scannen');
+  await choosePhotos(page, [await photo()]);
+
+  const sheet = page.getByRole('dialog', { name: 'Neue Karte' });
+  await expect(sheet.getByText('Silvarro ex').first()).toBeVisible();
+  await expect(sheet.getByText('4,50 €').first()).toBeVisible();
+  expect(await owned(page)).toEqual([]);
+
+  await sheet.getByRole('button', { name: 'Eins mehr' }).click();
+  await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
+  await expect(page.getByText('2 × Silvarro ex hinzugefügt')).toBeVisible();
+  await expect(sheet).toBeHidden();
+  expect(await owned(page)).toMatchObject([{ name: 'Silvarro ex', quantity: 2, lang: 'de' }]);
+});
+
+test('when the recognition is not sure, one chooses between similar cards', async ({ open, person }) => {
+  await person.nextScan({ certainty: 'unsure', candidates: [seen(JOHNNY_BETA, 0.81), seen(JOHNNY, 0.8)] });
+  const page = await open('/scannen');
+  await choosePhotos(page, [await photo('#a43')]);
+
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Das ist nicht eindeutig.')).toBeVisible();
+  await sheet.getByRole('button', { name: /Johnny Silverhand.*Welcome to Night City$/ }).click();
+  await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
+  await expect(page.getByText('1 × Johnny Silverhand hinzugefügt')).toBeVisible();
+  expect(await owned(page)).toMatchObject([{ printKey: JOHNNY, quantity: 1 }]);
+});
+
+test('a photo the server does not know leads to the search', async ({ open, person }) => {
+  await person.nextScan({ certainty: 'none', candidates: [] });
+  const page = await open('/scannen');
+  await choosePhotos(page, [await photo('#555')]);
+
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Im Katalog gibt es keine Karte, die so aussieht.')).toBeVisible();
+  await sheet.getByRole('searchbox').fill('webarak');
+  await sheet
+    .getByRole('button', { name: /Webarak/ })
+    .first()
+    .click();
+  await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
+  await expect(page.getByText('1 × Webarak hinzugefügt')).toBeVisible();
+  expect(await owned(page)).toMatchObject([{ printKey: WEBARAK }]);
+});
+
+test('photos taken without a connection wait on the device and are sent later', async ({ open, person, context }) => {
+  await person.nextScan({ certainty: 'sure', candidates: [seen(SILVARRO)] });
+  const page = await open('/scannen');
+  await expect(photosButton(page)).toBeVisible();
+  await context.setOffline(true);
+  await choosePhotos(page, [await photo('#38c')]);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Das Foto wird gesendet, sobald Kartei wieder erreichbar ist.')).toBeVisible();
+
+  await context.setOffline(false);
+  await sheet.getByRole('button', { name: 'In die Sammlung' }).click({ timeout: 15_000 });
+  await expect(page.getByText('1 × Silvarro ex hinzugefügt')).toBeVisible();
+});
+
+test('a discarded photo leaves nothing behind', async ({ open, person }) => {
+  await person.nextScan({ certainty: 'sure', candidates: [seen(SILVARRO)] });
+  const page = await open('/scannen');
+  await choosePhotos(page, [await photo('#c83')]);
+  await page.getByRole('dialog', { name: 'Neue Karte' }).getByRole('button', { name: 'Verwerfen' }).click();
+  await page.getByRole('dialog', { name: 'Foto verwerfen?' }).getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await owned(page)).toEqual([]);
+  expect(await (await page.request.get('/api/scans')).json()).toEqual([]);
+});

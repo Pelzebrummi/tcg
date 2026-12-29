@@ -1,0 +1,48 @@
+/* On the phone the name, the picture and the first facts share the first view. */
+.frame {
+  display: block;
+  width: min(300px, 74vw, 34svh);
+  border-radius: 4.8% / 3.45%;
+}
+.frame:is(button):active {
+  opacity: 0.85;
+}
+/* Without a picture there is little to see, so what one knows about the card comes sooner. */
+@media (max-width: 1023px) {
+  .empty {
+    width: min(150px, 40vw);
+  }
+}
+.photo {
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 4.8% / 3.45%;
+  background: var(--field);
+  object-fit: cover;
+}
+
+/* Room for the button that closes it: below the picture on a tall screen, beside it on a wide one. */
+.whole {
+  width: min(100vw - 16px, (100dvh - 152px) * 63 / 88);
+}
+.wholePhoto {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 152px);
+  border-radius: 8px;
+}
+@media (min-aspect-ratio: 1) {
+  .whole {
+    width: min(100vw - 152px, (100dvh - 32px) * 63 / 88);
+  }
+  .wholePhoto {
+    max-width: calc(100vw - 152px);
+    max-height: calc(100dvh - 32px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .frame {
+    width: min(100%, 360px, (100svh - 200px) * 63 / 88);
+    cursor: zoom-in;
+  }
+}

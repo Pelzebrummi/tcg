@@ -10,11 +10,6 @@
   padding: 14px 16px 12px;
   border-bottom: 2px solid var(--margin);
 }
-.total {
-  font: 700 var(--size-hero) / 1 var(--font-label);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.012em;
-}
 .since {
   display: flex;
   flex-wrap: wrap;

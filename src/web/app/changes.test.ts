@@ -53,6 +53,12 @@ describe('changing an entry', () => {
     expect(rows()[0]!.updatedAt).toBe('t1');
   });
 
+  test('reaches the server also when the page is closed right afterwards', async () => {
+    answers({ rows: [row(1, { quantity: 5 })] });
+    await changeEntry(1, { quantity: 5 });
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'PATCH', keepalive: true });
+  });
+
   test('is taken back when the server refuses it', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ code: 'conflict', message: 'Zu spät.' }, { status: 409 }));
     await expect(changeEntry(1, { quantity: 5 })).rejects.toThrow('Zu spät.');
