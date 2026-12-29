@@ -6,6 +6,7 @@ import { Shell } from '../../app/Shell.tsx';
 import { bootstrap, fakeServer, lookAround, setCollection, show } from '../../testing.tsx';
 import { camera } from './camera.ts';
 import { dropPhoto, outbox } from './outbox.ts';
+import { ScanButton } from './ScanButton.tsx';
 import { fakeCamera, fakeCanvas, onPhone, openScan, samplePhoto, sampleScan } from './testing.tsx';
 
 const { ids, takePicture } = vi.hoisted(() => ({ ids: { next: 1 }, takePicture: vi.fn() }));
@@ -145,6 +146,17 @@ describe('in the app', () => {
     expect(source).toHaveBeenLastCalledWith(null);
     expect(camera.get().state).toBe('off');
     source.mockRestore();
+  });
+
+  test('so does the button of an empty collection', async () => {
+    onPhone();
+    router.tab('/');
+    const { ask } = fakeCamera();
+    show(<ScanButton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Karte scannen' }));
+    // iOS allows it only within the tap.
+    expect(ask).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(router.place().path).toBe('/scannen'));
   });
 
   test('the tab tells how many photos wait, and on the desktop it needs no camera', async () => {
