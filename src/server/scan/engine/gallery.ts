@@ -110,7 +110,7 @@ const openGallery = (dir: string) => {
 };
 
 /** Reads extra.bin as far as it is complete. `end` is where the next record belongs. */
-const readExtra = (dir: string, model: string): { items: Fingerprint[]; end: number } => {
+export const readExtra = (dir: string, model: string): { items: Fingerprint[]; end: number } => {
   const none = { items: [], end: 0 };
   const file = extraFile(dir);
   if (!existsSync(file)) return none;

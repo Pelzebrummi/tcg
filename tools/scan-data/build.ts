@@ -1,13 +1,16 @@
 /**
  * Builds the files the app downloads for recognising cards. Run by hand when the sources have changed:
  *
- *   node tools/scan-data/build.ts --index <folder> --matcher <matcher.onnx> --text <folder> --licences <folder> --out <folder>
+ *   node tools/scan-data/build.ts --index <folder> --matcher <matcher.onnx> --text <folder> --licences <folder>
+ *     --extra <folder> --out <folder>
  *
  * --index     copy of https://huggingface.co/cardcorpus/pokemon-card-scanner (SHA256SUMS and index/)
  * --matcher   its matcher as ONNX, see export_matcher.py
  * --text      PP-OCRv6 small from https://huggingface.co/PaddlePaddle: det.onnx, rec.onnx and rec.yml
  *             (inference.yml of the reading model)
  * --licences  texts that must be passed on with the models: DINOv3 License, Apache-2.0, NOTICE of the index
+ * --extra     folder "models" of an app that uses the same matcher. The fingerprints it has computed for pictures the
+ *             index does not have, among them all of Cyberpunk, are added, so that no other app has to.
  */
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -15,7 +18,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Manifest, MODEL_FILES } from '../../src/server/scan/engine/files.ts';
 import { DIM, quantise } from '../../src/server/scan/engine/fingerprint.ts';
-import { type Fingerprint, writeGallery } from '../../src/server/scan/engine/gallery.ts';
+import { type Fingerprint, readExtra, writeGallery } from '../../src/server/scan/engine/gallery.ts';
 import { halfFloats, readCharacters } from './sources.ts';
 
 const { values } = parseArgs({
@@ -24,6 +27,7 @@ const { values } = parseArgs({
     matcher: { type: 'string' },
     text: { type: 'string' },
     licences: { type: 'string' },
+    extra: { type: 'string' },
     out: { type: 'string' },
   },
 });
@@ -36,13 +40,15 @@ const source = option('index');
 const matcher = option('matcher');
 const text = option('text');
 const licences = option('licences');
+const extra = option('extra');
 const out = option('out');
 
 const ABOUT = `Kartei: files for recognising cards
 
 gallery.bin   Fingerprints of card pictures from the CardCorpus Scanner index by CardCorpus, https://cardcorpus.com
               CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-              Changed: reduced to 8 bits per value, second views left out, new file format.
+              Changed: reduced to 8 bits per value, second views left out, new file format. Fingerprints of newer
+              pictures and of the Cyberpunk TCG added by Kartei. The file contains no pictures.
 matcher.onnx  Card matcher of the CardCorpus Scanner, a fine-tune of DINOv3 ViT-S/16, DINOv3 License. Built with DINOv3.
               Changed: converted to ONNX.
 det.onnx, rec.onnx, chars.json
@@ -91,8 +97,12 @@ writeFileSync(
 );
 
 const { built } = JSON.parse(readFileSync(indexFile('release.json'), 'utf8')) as { built: string };
+const model = sha256(matcher).slice(0, 16);
 const items = readIndex();
-writeGallery(out, { date: built, model: sha256(matcher).slice(0, 16) }, items);
+const known = new Set(items.map(({ image }) => image));
+const added = readExtra(extra, model).items.filter(({ image }) => !known.has(image));
+items.push(...added);
+writeGallery(out, { date: built, model }, items);
 
 const manifest: Manifest = {
   format: 1,
@@ -103,5 +113,5 @@ const manifest: Manifest = {
   }),
 };
 writeFileSync(path.join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`${items.length} pictures of ${built}`);
+console.log(`${items.length} pictures of ${built}, ${added.length} of them added`);
 for (const file of manifest.files) console.log(`${file.name}  ${(file.size / 1e6).toFixed(1)} MB  ${file.sha256}`);
