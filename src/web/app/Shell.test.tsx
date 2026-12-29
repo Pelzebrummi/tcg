@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { lazy } from 'react';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -136,6 +136,16 @@ test('the second of two quick taps does not reach what the first one has brought
   expect(router.place().path).toBe('/mehr/konto');
   lookAround();
   await user.click(back);
+  await heading('Mehr');
+});
+
+test('a tap right after typing is meant, however close to the one before', async () => {
+  const user = userEvent.setup();
+  await open('/mehr');
+  await user.click(await screen.findByRole('link', { name: /^Konto/ }));
+  await heading('Konto');
+  fireEvent.input(document.body);
+  await user.click(screen.getByRole('button', { name: /Mehr/ }));
   await heading('Mehr');
 });
 

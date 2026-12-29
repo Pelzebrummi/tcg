@@ -11,7 +11,8 @@ const NEAR_PX = 30;
  */
 export const useSecondTapGuard = (): void =>
   useEffect(() => {
-    let last = { at: Number.NEGATIVE_INFINITY, x: 0, y: 0, place: router.place() };
+    const never = { at: Number.NEGATIVE_INFINITY, x: 0, y: 0, place: router.place() };
+    let last = never;
     let isMistake = false;
     const onDown = ({ timeStamp: at, clientX: x, clientY: y }: PointerEvent) => {
       const place = router.place();
@@ -25,9 +26,15 @@ export const useSecondTapGuard = (): void =>
       event.preventDefault();
       event.stopPropagation();
     };
+    // Who has typed something in between knows where they are.
+    const onInput = () => {
+      last = never;
+    };
+    addEventListener('input', onInput, true);
     addEventListener('pointerdown', onDown, true);
     addEventListener('click', onClick, true);
     return () => {
+      removeEventListener('input', onInput, true);
       removeEventListener('pointerdown', onDown, true);
       removeEventListener('click', onClick, true);
     };
