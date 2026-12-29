@@ -97,6 +97,12 @@ const productOf = (live: LiveRow, price: PriceInfo): Product | null => {
   return null;
 };
 
+/** Names what a value is based on. Without a product it is the last known one, which still has the basis it had then. */
+const basisOf = (piece: string, product: Product | null, stored: StoredFacts['basis']): string => {
+  if (product) return `${piece}|${product.source}|${product.product}|${product.sub}`;
+  return stored?.key.startsWith(`${piece}|`) ? stored.key : piece;
+};
+
 /** Joins entries as stored with the current catalogue and determines what one piece of each is worth. */
 export const valueEntries = (
   db: Db,
@@ -123,6 +129,8 @@ export const valueEntries = (
     } else {
       price = current;
     }
+    const product = live && market === current && entry.own_price === null ? productOf(live, current) : null;
+    const piece = `${printKey}|${entry.variant_key}|${percent}`;
     return {
       entry,
       printKey,
@@ -135,9 +143,9 @@ export const valueEntries = (
       market,
       price,
       percent,
-      basisKey: entry.own_price !== null ? 'own' : `${printKey}|${entry.variant_key}|${percent}`,
+      basisKey: entry.own_price !== null ? 'own' : basisOf(piece, product, basis ?? null),
       storedBasis: basis ?? null,
-      product: live && market === current && entry.own_price === null ? productOf(live, current) : null,
+      product,
     };
   });
 };

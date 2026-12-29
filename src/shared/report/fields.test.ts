@@ -46,7 +46,7 @@ describe('reportFields', () => {
     expect(raw('value', { price: none })).toBe('');
     expect(show('gain', { price: none, paid: 100 })).toBe('–');
     expect(show('gainPercent', { paid: 0 })).toBe('–');
-    expect(show('priceFlag', { price: none })).toBe('nur Angebot');
+    expect(show('priceFlag', { price: none })).toBe('Nur Angebote');
   });
   test('shows both names when the printed one is foreign', () => {
     expect(show('name', { name: 'リザ', nameAlt: 'Glut' })).toBe('Glut (リザ)');

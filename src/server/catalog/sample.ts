@@ -28,7 +28,7 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   const classic = set('german/base-set', 'de', 'Grundset', 'BS+', '1999-12-01');
   const promo = set('german/promos', 'de', 'EX-Promokarten', 'PR-SV', '2023-03-31');
   const later = set('german/reprints', 'de', 'Nachdrucke', null, '2023-06-20');
-  const big = set('german/big', 'de', 'Riesenset', 'BIG', null);
+  const big = set('german/big', 'de', 'Riesenset', 'S-M', null);
   const zard = { group: 'charizard-1', aka: ['Charizard ex', 'Glurak'], rarityRank: 9 };
 
   out.print(card(mew, 'de', '199', 'Glurak ex', { ...zard, number: '199/165' }));
@@ -61,14 +61,14 @@ export const own = (
   ctx: TestContext,
   userId: number,
   printKey: string,
-  { variantKey = 'holo', quantity = 1, removed = false } = {},
+  { variantKey = 'holo', lang = 'de', quantity = 1, removed = false } = {},
 ): number => {
   const { lastInsertRowid } = ctx.db
     .prepare(
       `INSERT INTO main.entry (user_id, game, print_key, variant_key, lang, condition, quantity, facts, added_at,
          updated_at, removed_at)
-       VALUES (?, ?, ?, ?, 'de', 'NM', ?, '{}', '', ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, 'NM', ?, '{}', '', ?, ?)`,
     )
-    .run(userId, printKey.split('/')[0], printKey, variantKey, quantity, '', removed ? 'x' : null);
+    .run(userId, printKey.split('/')[0], printKey, variantKey, lang, quantity, '', removed ? 'x' : null);
   return Number(lastInsertRowid);
 };

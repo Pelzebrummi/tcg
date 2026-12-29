@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import sharp from 'sharp';
 import type { ChangeResult, ScanConfirmation, ScanInfo } from '#shared/api.ts';
 import { writeTransaction } from '../collection/entries.ts';
 import { addEntry } from '../collection/service.ts';
@@ -15,6 +16,8 @@ import { checkPhoto } from './upload.ts';
 import { createWaiting } from './waiting.ts';
 
 const DAY = 86_400_000;
+/** Longest side of a photo on the screen, in pixels. As large as the preview the phone makes itself. */
+const ON_SCREEN = 800;
 
 const gone = () => notFound('Dieses Foto ist schon bestätigt oder verworfen.');
 
@@ -97,11 +100,14 @@ export const createScans = (ctx: AppContext) => {
       return info(findOpen(userId, id));
     },
 
+    /** Small enough that a phone can show dozens of them. In full size iOS would close the app for lack of memory. */
     photo: async (userId: number, id: string): Promise<Buffer> => {
       findOpen(userId, id);
-      return readFile(fileOf(id)).catch((error: NodeJS.ErrnoException) => {
+      const photo = await readFile(fileOf(id)).catch((error: NodeJS.ErrnoException) => {
         throw error.code === 'ENOENT' ? notFound('Dieses Foto gibt es nicht mehr.') : error;
       });
+      const small = { width: ON_SCREEN, height: ON_SCREEN, fit: 'inside', withoutEnlargement: true } as const;
+      return sharp(photo).autoOrient().resize(small).jpeg({ quality: 82 }).toBuffer();
     },
 
     retry: (userId: number, id: string): ScanInfo => {

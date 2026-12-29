@@ -59,32 +59,52 @@ export const factsOf = (row: FactRow): CardFacts => ({
   attrs: JSON.parse(row.attrs) as Record<string, AttrValue>,
 });
 
+/** Whether another edition of the same card has the same price. */
+const shared = (source: 'cm' | 'tcg') =>
+  `EXISTS (SELECT 1 FROM cat.variant o WHERE o.print_id = v.print_id AND o.edition IS NOT v.edition
+     AND o.${source}_product = v.${source}_product AND o.${source}_sub = v.${source}_sub)`;
+
 /** Joins and select list for the price of a variant `v`. Pass the row to priceOf. */
 export const PRICE_JOINS = `
   LEFT JOIN cat.price cm ON cm.source = 'cardmarket' AND cm.product = v.cm_product AND cm.sub = v.cm_sub
   LEFT JOIN cat.price tp ON tp.source = 'tcgplayer' AND tp.product = v.tcg_product AND tp.sub = v.tcg_sub`;
 export const PRICE_COLUMNS = `
-  v.estimate, cm.value AS cm_value, cm.value_day AS cm_day, cm.flags AS cm_flags,
-  tp.value AS tp_value, tp.value_day AS tp_day, tp.flags AS tp_flags`;
+  v.estimate, cm.value AS cm_value, cm.value_day AS cm_day, cm.flags AS cm_flags, ${shared('cm')} AS cm_shared,
+  tp.value AS tp_value, tp.value_day AS tp_day, tp.flags AS tp_flags, ${shared('tcg')} AS tp_shared,
+  (SELECT m.value ->> '$.day' FROM cat.print o JOIN cat.meta m ON m.key = 'prices:' || o.game
+   WHERE o.id = v.print_id) AS file_day`;
 
 export interface PriceRow {
   estimate: number | null;
   cm_value: number | null;
   cm_day: string | null;
   cm_flags: string | null;
+  cm_shared: number;
   tp_value: number | null;
   tp_day: string | null;
   tp_flags: string | null;
+  tp_shared: number;
+  /** Day of the last price file of the game. */
+  file_day: string | null;
 }
 
-/** A figure that was not confirmed for longer than this is marked as old. */
-const FRESH_DAYS = 3;
+/** A figure that was not confirmed for longer than this is old. */
+export const FRESH_DAYS = 3;
 
 export const NO_PRICE: PriceInfo = { value: null, origin: null, day: null, flags: [] };
 
-/** Cardmarket first, then TCGplayer; a fresh figure beats an old one. */
+/**
+ * Cardmarket first, then TCGplayer; a fresh figure beats an old one. Fresh means that the last price file still had it:
+ * when Cardmarket publishes nothing for a week, a collection must not switch to dollar prices.
+ */
 export const priceOf = (row: PriceRow, today: Day): PriceInfo => {
-  const read = (origin: 'cardmarket' | 'tcgplayer', value: number | null, day: string | null, flags: string | null) =>
+  const read = (
+    origin: 'cardmarket' | 'tcgplayer',
+    value: number | null,
+    day: string | null,
+    flags: string | null,
+    isShared: number,
+  ) =>
     value === null || day === null
       ? []
       : [
@@ -93,12 +113,13 @@ export const priceOf = (row: PriceRow, today: Day): PriceInfo => {
             value,
             day,
             flags: flags ? (flags.split(',') as PriceFlag[]) : [],
-            fresh: daysBetween(day, today) <= FRESH_DAYS,
+            isShared,
+            fresh: daysBetween(day, row.file_day ?? today) <= FRESH_DAYS,
           },
         ];
   const found = [
-    ...read('cardmarket', row.cm_value, row.cm_day, row.cm_flags),
-    ...read('tcgplayer', row.tp_value, row.tp_day, row.tp_flags),
+    ...read('cardmarket', row.cm_value, row.cm_day, row.cm_flags, row.cm_shared),
+    ...read('tcgplayer', row.tp_value, row.tp_day, row.tp_flags, row.tp_shared),
   ];
   const best = found.find((f) => f.fresh) ?? found.sort((a, b) => b.day.localeCompare(a.day))[0];
   if (!best) {
@@ -106,8 +127,9 @@ export const priceOf = (row: PriceRow, today: Day): PriceInfo => {
     return offer ? { ...NO_PRICE, flags: ['offer'] } : NO_PRICE;
   }
   const flags = [...best.flags];
+  if (best.isShared) flags.push('shared');
   if (row.estimate) flags.push('estimate');
-  if (!best.fresh) flags.push('old');
+  if (daysBetween(best.day, today) > FRESH_DAYS) flags.push('old');
   return { value: best.value, origin: best.origin, day: best.day, flags };
 };
 

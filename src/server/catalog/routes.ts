@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { PriceHistory, PrintAnswer, SearchResult, SetInfo } from '#shared/api.ts';
+import type { PriceHistory, PrintAnswer, SearchResult, SetAnswer, SetInfo } from '#shared/api.ts';
 import type { AppContext } from '../context.ts';
 import { notFound, parse } from '../http.ts';
 import { cardIndex } from './card-index.ts';
 import { printDetail } from './detail.ts';
 import { priceHistory } from './history.ts';
 import { searchPrints } from './search.ts';
-import { listSets } from './sets.ts';
+import { listSetCards, listSets } from './sets.ts';
 
 const key = z.string().min(1).max(300);
 /** An empty parameter means the same as a missing one. */
@@ -25,7 +25,7 @@ export const registerCatalog = (app: FastifyInstance, ctx: AppContext): void => 
     offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
   });
   const sets = z.object({ game, lang });
-  const print = z.object({ key });
+  const byKey = z.object({ key });
   const history = z.object({ print: key, variant: key });
 
   // Takes a moment, so it happens now and not during the first search.
@@ -39,8 +39,13 @@ export const registerCatalog = (app: FastifyInstance, ctx: AppContext): void => 
     const query = parse(sets, request.query);
     return listSets(ctx, request.user.id, query.game, query.lang);
   });
+  app.get('/api/catalog/set', async (request): Promise<SetAnswer> => {
+    const cards = listSetCards(ctx, request.user.id, parse(byKey, request.query).key);
+    if (!cards) throw notFound('Dieses Set steht nicht im Katalog.');
+    return cards;
+  });
   app.get('/api/catalog/print', async (request): Promise<PrintAnswer> => {
-    const detail = printDetail(ctx, request.user.id, parse(print, request.query).key);
+    const detail = printDetail(ctx, request.user.id, parse(byKey, request.query).key);
     if (!detail) throw notFound('Diese Karte steht nicht im Katalog.');
     return detail;
   });

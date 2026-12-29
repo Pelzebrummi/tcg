@@ -12,6 +12,7 @@ import {
   textFile,
 } from './dataset.ts';
 import { gather, readFile } from './knowledge.ts';
+import { OVERRIDES } from './overrides.ts';
 import { setInput, setKey } from './sets.ts';
 import { cardText } from './text.ts';
 
@@ -104,7 +105,7 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
 };
 
 export const catalog: CatalogSource = {
-  revision: 1,
+  revision: `1 ${OVERRIDES}`,
   minPrints: 200_000,
   version: checksum,
   load: async (io, out) => {

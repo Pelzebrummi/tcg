@@ -25,9 +25,20 @@ const quoted = (text: string): string => `"${text.replaceAll('"', '""')}"`;
 const matching = (db: Db, table: 'search' | 'search_short', query: string): number[] =>
   db.prepare(`SELECT rowid FROM cat.${table} WHERE ${table} MATCH ?`).pluck().all(query) as number[];
 
-/** Prints with a name that contains the word. */
-const byName = (db: Db, word: string): number[] => {
-  if ([...word].length >= 3) return matching(db, 'search', quoted(word));
+/**
+ * The catalogue has "Mega Lucario ex", "Ho-Oh V" and "Glurak-GX", while cards say "Mega-Lucario-ex" and people type
+ * either: the ending with a space or a hyphen, or no hyphens at all.
+ */
+const spellings = (name: string): string[] => {
+  const beforeEnding = /[- ](?=[^- ]*$)/;
+  const all = [name, name.replace(beforeEnding, ' '), name.replace(beforeEnding, '-'), name.replaceAll('-', ' ')];
+  return [...new Set(all)];
+};
+
+/** Prints with a name that contains the word. The code S-P has only one spelling, or it would fit "Lillys Piepi". */
+const byName = (db: Db, word: string, isCode: boolean): number[] => {
+  const all = isCode ? [word] : spellings(word);
+  if ([...word].length >= 3) return matching(db, 'search', all.map(quoted).join(' OR '));
   const terms = shortQuery(word);
   return terms.length > 0 ? matching(db, 'search_short', terms.map(quoted).join(' ')) : [];
 };
@@ -62,32 +73,46 @@ interface Terms {
   words: string[];
   /** What the whole name of the wanted card might be: the text with and without numbers and set codes. */
   names: string[];
+  /** Language behind the code of a set, where cards have it: "MEW DE 199/165". */
+  lang: string | undefined;
 }
 
-const termsOf = (q: string, sets: readonly IndexedSet[]): Terms => {
-  const parts = fold(q.replace(/\p{C}/gu, ' '))
+/** `langs` are the languages by the short name that cards have. */
+const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlyMap<string, string>): Terms => {
+  const typed = fold(q.replace(/\p{C}/gu, ' '))
     .replace(/ ?\/ ?/g, '/')
     .split(' ')
     .map((typed) => ({ typed, word: trimWord(typed) }))
     .filter(({ word }) => word)
     .filter(({ word }, i, all) => all.findIndex((other) => other.word === word) === i)
     .slice(0, MAX_WORDS);
-  const codes = new Set(sets.map((set) => set.code));
+  const langAt = typed.findIndex(({ word }, i) => langs.has(word) && codes.has(typed[i - 1]?.word ?? ''));
+  const parts = typed.filter((_, i) => i !== langAt);
   const letters = parts.filter(({ word }) => !/\d/.test(word));
-  const names = [parts, letters, letters.filter(({ word }) => !codes.has(word))].map((list) =>
-    list.map(({ typed }) => typed).join(' '),
-  );
-  return { words: parts.map(({ word }) => word), names: [...new Set(names)].filter(Boolean) };
+  const names = [parts, letters, letters.filter(({ word }) => !codes.has(word))]
+    .map((list) => list.map(({ typed }) => typed).join(' '))
+    .flatMap(spellings);
+  return {
+    words: parts.map(({ word }) => word),
+    names: [...new Set(names)].filter(Boolean),
+    lang: langs.get(typed[langAt]?.word ?? ''),
+  };
 };
 
 /**
  * All matching prints, best first. Every word must fit a name, the number, or the code or name of the set.
- * Exact numbers and names come first, then matches that need the set's name last, within that the preferred language,
- * then the newest set.
+ * Exact numbers and names come first, then matches that need the set's name last, within that the preferred language or
+ * the one behind the code, then the newest set.
  */
-const findIds = (db: Db, { q, game, lang, set: setKey }: SearchQuery, preferred: Record<string, string>): number[] => {
+const findIds = (
+  { db, games }: Pick<AppContext, 'db' | 'games'>,
+  { q, game, lang, set: setKey }: SearchQuery,
+  preferred: Record<string, string>,
+): number[] => {
   const index = cardIndex(db);
-  const { words, names } = termsOf(q, index.sets);
+  const shortNames = games.flatMap(({ meta }) => meta.languages.map(({ short, code }) => [fold(short), code] as const));
+  const codes = new Set(index.sets.map((set) => set.code));
+  const { words, names, lang: printed } = termsOf(q, codes, new Map(shortNames));
   if (words.length === 0 && !setKey) return [];
 
   const size = Math.max(0, index.maxId - index.minId + 1);
@@ -96,7 +121,7 @@ const findIds = (db: Db, { q, game, lang, set: setKey }: SearchQuery, preferred:
   const fits = new Uint8Array(size);
   const exact = new Uint8Array(size);
   words.forEach((word, i) => {
-    for (const id of byName(db, word)) fits[id - index.minId]! |= 1 << i;
+    for (const id of byName(db, word, codes.has(word))) fits[id - index.minId]! |= 1 << i;
     for (const [id, same] of byNumber(db, word)) {
       fits[id - index.minId]! |= 1 << i;
       exact[id - index.minId]! += same;
@@ -118,7 +143,7 @@ const findIds = (db: Db, { q, game, lang, set: setKey }: SearchQuery, preferred:
       if ((own | named) !== all) continue;
       const langs = langsOf(index, set, id);
       if (lang && !langs.includes(lang)) continue;
-      const foreign = words.length > 0 && !langs.includes(preferred[set.game] ?? '');
+      const foreign = words.length > 0 && !langs.includes(printed ?? preferred[set.game] ?? '');
       const rank = (words.length + 1 - exact[id - index.minId]!) * 4 + (own === all ? 0 : 2) + (foreign ? 1 : 0);
       ranks[rank] ??= [];
       ranks[rank].push(id);
@@ -127,11 +152,15 @@ const findIds = (db: Db, { q, game, lang, set: setKey }: SearchQuery, preferred:
   return ranks.flat();
 };
 
-export const searchPrints = (ctx: Pick<AppContext, 'db' | 'now'>, userId: number, query: SearchQuery): SearchResult => {
+export const searchPrints = (
+  ctx: Pick<AppContext, 'db' | 'games' | 'now'>,
+  userId: number,
+  query: SearchQuery,
+): SearchResult => {
   const offset = query.offset ?? 0;
   // One transaction, so that an import finishing right now cannot mix old and new ids.
   return ctx.db.transaction(() => {
-    const ids = findIds(ctx.db, query, getSettings(ctx.db, userId).preferredLang);
+    const ids = findIds(ctx, query, getSettings(ctx.db, userId).preferredLang);
     return {
       prints: readSummaries(ctx.db, ids.slice(offset, offset + PAGE), userId, dayOf(ctx.now())),
       next: ids.length > offset + PAGE ? offset + PAGE : null,

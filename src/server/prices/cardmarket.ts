@@ -1,12 +1,13 @@
 import { type Day, dayOf, formatDay } from '#shared/days.ts';
 import { centsOf } from '#shared/money.ts';
+import { marketValue } from '#shared/valuation.ts';
 import { type PricesInfo, readPricesInfo, writePricesInfo } from '../jobs/info.ts';
 import { readText } from '../jobs/read-text.ts';
 import type { Work, WorkResult } from '../jobs/work.ts';
 import { SourceError } from '../net.ts';
 import { type PublishedRow, writePrices } from './store.ts';
 
-/** A file with fewer rows than this share of the last one is taken for broken. */
+/** A file with fewer prices than this share of the last one is taken for broken. */
 const LEAST_SHARE = 0.7;
 
 export const priceFileUrl = (game: number): string =>
@@ -33,7 +34,6 @@ const parseFile = (text: string, now: Date): PriceFile => {
   // Would block every following file, because none of them could be newer.
   if (time > now.getTime() + 86_400_000) throw new SourceError('Die Preisdatei von Cardmarket stammt aus der Zukunft.');
   const rows = priceGuides.filter((row) => Number.isInteger(row?.idProduct));
-  if (rows.length === 0) throw new SourceError('Die Preisdatei von Cardmarket enthält keine Preise.');
   return { createdAt: createdAt as string, day: dayOf(new Date(time)), rows };
 };
 
@@ -59,6 +59,8 @@ const published = function* (rows: PriceFile['rows'], alt: string): Generator<Pu
   }
 };
 
+const inGerman = (count: number): string => count.toLocaleString('de-DE');
+
 /** Takes over Cardmarket's price file of a game completely or not at all. */
 export const loadCardmarket = async (
   { db, net, module, now, signal, events }: Work,
@@ -75,13 +77,19 @@ export const loadCardmarket = async (
   const { text, etag } = await readText(net, priceFileUrl(config.game), signal, known?.file?.etag ?? undefined);
   if (text === null && known) return upToDate(known);
   const file = parseFile(text ?? '', now());
+  // Rows alone prove nothing: a file may list every product without any figure from sales.
+  const prices = published(file.rows, config.alt).reduce(
+    (n, { raw }) => (marketValue(raw).value === null ? n : n + 1),
+    0,
+  );
+  if (prices === 0) throw new SourceError('Die Preisdatei von Cardmarket enthält keine Preise.');
   if (known?.file) {
     const newer = Date.parse(file.createdAt) - Date.parse(known.file.createdAt);
     if (newer === 0) return upToDate(known);
     if (newer < 0) throw new SourceError('Die Preisdatei von Cardmarket ist älter als die bereits übernommene.');
-    if (file.rows.length < known.file.rows * LEAST_SHARE) {
+    if (prices < known.file.prices * LEAST_SHARE) {
       throw new SourceError(
-        `Die Preisdatei von Cardmarket enthält nur ${file.rows.length} statt bisher ${known.file.rows} Produkte.`,
+        `Die Preisdatei von Cardmarket enthält nur ${inGerman(prices)} statt bisher ${inGerman(known.file.prices)} Preise.`,
       );
     }
   }
@@ -91,12 +99,12 @@ export const loadCardmarket = async (
     writePrices(db, 'cardmarket', file.day, published(file.rows, config.alt));
     writePricesInfo(db, game, {
       day: file.day,
-      file: { createdAt: file.createdAt, etag, rows: file.rows.length },
+      file: { createdAt: file.createdAt, etag, prices },
       notes: known?.notes ?? [],
     });
   }).immediate();
   return {
     changed: true,
-    message: `${file.rows.length.toLocaleString('de-DE')} Preise vom ${formatDay(file.day)} übernommen.`,
+    message: `${inGerman(prices)} Preise vom ${formatDay(file.day)} übernommen.`,
   };
 };

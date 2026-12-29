@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import type { EntryPatch, NewEntry } from '#shared/api.ts';
+import type { EntryPatch, JobState, NewEntry } from '#shared/api.ts';
 import type { HttpError } from '../http.ts';
-import { GUEST, NOW, OWNER, type TestContext, TODAY, testContext } from '../testing.ts';
+import { GUEST, NOW, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
 import { addEntry, listCollection, patchEntries, patchEntry, removeEntries } from './service.ts';
 
 const DE = 'pokemon/german/perfect-order';
@@ -436,6 +436,33 @@ describe('many at once', () => {
     ]);
     // The same card again is a new line, not the removed one.
     expect(added().id).not.toBe(id);
+  });
+});
+
+describe('a card whose only price is in dollars', () => {
+  beforeEach(() => {
+    ctx.db.prepare('UPDATE cat.variant SET cm_product = NULL, tcg_product = 555 WHERE cm_product = 1012').run();
+    ctx.db.prepare("UPDATE cat.variant SET tcg_sub = '' WHERE tcg_product = 555").run();
+  });
+
+  test('gets it at once and not only the next morning', () => {
+    const { id } = added({ printKey: SPINARAK });
+    patch(id, { note: 'Tausch' });
+    expect(ctx.requested).toEqual([]);
+    patch(id, { printKey: DECIDUEYE });
+    expect(ctx.requested).toEqual(['prices:pokemon']);
+    // Now it is known that TCGplayer has no price either.
+    setPrice(ctx.paths, 'tcgplayer', 555, '', null);
+    added();
+    expect(ctx.requested).toHaveLength(1);
+  });
+
+  test('gets it from another run when the current one began without the card', async () => {
+    ctx.jobs = { ...ctx.jobs, states: () => [{ id: 'prices:pokemon', state: 'running' } as JobState] };
+    added();
+    expect(ctx.requested).toHaveLength(1);
+    await new Promise(setImmediate);
+    expect(ctx.requested).toEqual(['prices:pokemon', 'prices:pokemon']);
   });
 });
 

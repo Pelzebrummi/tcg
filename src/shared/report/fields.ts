@@ -4,7 +4,7 @@ import { type Day, dayOf, formatDay } from '../days.ts';
 import type { FacetMeta, GameMeta } from '../game.ts';
 import { formatChange, formatMoney, formatPlain } from '../money.ts';
 import { cardName, fullCardName, fullSetName } from '../names.ts';
-import type { PriceFlag } from '../valuation.ts';
+import { PRICE_FLAGS, type PriceFlag } from '../valuation.ts';
 import { exactly, month, priceBand, year } from './buckets.ts';
 import type { DayField, FlagField, NumberField, OptionsField, ReportField, TextField } from './field.ts';
 
@@ -190,13 +190,6 @@ const translated = (labels: Record<string, string>, stored: string | null): stri
 };
 
 const ORIGINS = { own: 'Eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' };
-const FLAGS: Record<PriceFlag, string> = {
-  estimate: 'geschätzt',
-  old: 'veraltet',
-  offer: 'nur Angebot',
-  held: 'Sprung zurückgehalten',
-  thin: 'Quellen uneinig',
-};
 
 /** Asking Intl for 10,000 rows is slow. Berlin is one or two hours ahead of UTC, so only late hours need it. */
 const lateHours = new Map<string, Day>();
@@ -355,7 +348,12 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
       missing: 'Ohne Preis',
       present: 'Mit Preis',
     }),
-    options('priceFlag', 'Preishinweis', (row) => row.price.flags, listed(FLAGS)),
+    options(
+      'priceFlag',
+      'Preishinweis',
+      (row) => row.price.flags,
+      (flag) => PRICE_FLAGS[flag as PriceFlag]?.label ?? flag,
+    ),
     day('priceDay', 'Preisstand', (row) => row.price.day),
     day('released', 'Erschienen', (row) => row.set.released, {
       bucket: year('released'),

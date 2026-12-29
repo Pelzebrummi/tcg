@@ -1,4 +1,5 @@
 import type { PriceInfo } from '#shared/card.ts';
+import { PRICE_FLAGS, type PriceFlag } from '#shared/valuation.ts';
 
 export interface Mark {
   /** Printed behind the amount. */
@@ -8,6 +9,12 @@ export interface Mark {
   applies(price: PriceInfo): boolean;
 }
 
+/** In the words of the app. */
+const flagged = (sign: string, flag: PriceFlag): Mark => {
+  const { label: name, text } = PRICE_FLAGS[flag];
+  return { sign, name, text, applies: ({ flags }) => flags.includes(flag) };
+};
+
 /** What a reader has to know about single prices. */
 export const MARKS: readonly Mark[] = [
   {
@@ -16,30 +23,16 @@ export const MARKS: readonly Mark[] = [
     text: 'Er wurde von Hand eingetragen und hat Vorrang vor dem Marktwert.',
     applies: ({ origin }) => origin === 'own',
   },
-  {
-    sign: 'S',
-    name: 'Schätzung',
-    text: 'Für diese Sprache gibt es keinen Preis. Der Wert stammt von derselben Karte auf Japanisch oder Englisch.',
-    applies: ({ flags }) => flags.includes('estimate'),
-  },
+  flagged('S', 'estimate'),
   {
     sign: 'D',
     name: 'Dollarpreis',
     text: 'Er stammt von TCGplayer und ist mit dem Kurs der Europäischen Zentralbank in Euro umgerechnet.',
     applies: ({ origin }) => origin === 'tcgplayer',
   },
-  {
-    sign: 'A',
-    name: 'Älterer Preis',
-    text: 'Zurzeit gibt es keinen aktuellen Preis. Das ist der letzte bekannte.',
-    applies: ({ flags }) => flags.includes('old'),
-  },
-  {
-    sign: 'P',
-    name: 'Preissprung',
-    text: 'Der neue Preis weicht extrem ab. Bis er sich bestätigt, gilt der alte.',
-    applies: ({ flags }) => flags.includes('held'),
-  },
+  flagged('A', 'old'),
+  flagged('P', 'held'),
+  flagged('G', 'shared'),
 ];
 
 /** Signs behind an amount, for example "SA". */

@@ -1,6 +1,9 @@
 import type { SetInfo } from '#shared/api.ts';
+import type { PrintSummary } from '#shared/card.ts';
+import { dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import { cardIndex, langsOf } from './card-index.ts';
+import { readSummaries } from './read.ts';
 
 interface SetRow {
   id: number;
@@ -27,10 +30,10 @@ export const listSets = (ctx: Pick<AppContext, 'db'>, userId: number, game: stri
           `SELECT p.id FROM main.entry e
            LEFT JOIN cat.moved m ON m.old_key = e.print_key
            JOIN cat.print p ON p.key = coalesce(m.new_key, e.print_key)
-           WHERE e.user_id = ? AND e.removed_at IS NULL AND e.game = ?`,
+           WHERE e.user_id = ? AND e.removed_at IS NULL AND e.game = ? AND e.lang = ?`,
         )
         .pluck()
-        .all(userId, game) as number[],
+        .all(userId, game, lang) as number[],
     );
     return index.sets.flatMap((set) => {
       const row = set.game === game ? details.get(set.id) : undefined;
@@ -51,4 +54,11 @@ export const listSets = (ctx: Pick<AppContext, 'db'>, userId: number, game: stri
         ownedPrints: prints.filter((id) => owned.has(id)).length,
       };
     });
+  })();
+
+/** All cards of a set by number, null when the catalogue does not know the set. */
+export const listSetCards = (ctx: Pick<AppContext, 'db' | 'now'>, userId: number, key: string): PrintSummary[] | null =>
+  ctx.db.transaction(() => {
+    const set = cardIndex(ctx.db).sets.find((entry) => entry.key === key);
+    return set ? readSummaries(ctx.db, set.prints, userId, dayOf(ctx.now())) : null;
   })();

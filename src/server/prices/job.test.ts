@@ -54,7 +54,7 @@ describe('Cardmarket', () => {
       file(D29, [row(1, 19.99), row(2, 0), row(3, null), row(4, null, { avg: 1.2 }), row(5, null, { low: 15000 })]),
     );
     const result = await runPrices(work, []);
-    expect(result).toEqual({ changed: true, message: '5 Preise vom 29.12.2026 übernommen.' });
+    expect(result).toEqual({ changed: true, message: '2 Preise vom 29.12.2026 übernommen.' });
     expect(price(1)).toMatchObject({
       day: '2026-12-29',
       trend: 1999,
@@ -66,7 +66,7 @@ describe('Cardmarket', () => {
     expect(price(3)).toBeUndefined();
     expect(price(4)).toMatchObject({ avg: 120, value: 120, flags: '' });
     expect(price(5)).toMatchObject({ low: 1500000, value: null, value_day: null, flags: 'offer' });
-    expect(readPricesInfo(work.db, 'pokemon')).toMatchObject({ day: '2026-12-29', file: { rows: 5 }, notes: [] });
+    expect(readPricesInfo(work.db, 'pokemon')).toMatchObject({ day: '2026-12-29', file: { prices: 2 }, notes: [] });
   });
 
   test('reads reverse holo from the suffixed columns only', async () => {
@@ -98,6 +98,14 @@ describe('Cardmarket', () => {
     await refused(JSON.stringify({ version: 2, createdAt: D29, priceGuides: ten(9) }), 'Aufbau');
     await refused(JSON.stringify({ version: 1, createdAt: 'gestern', priceGuides: ten(9) }), 'Aufbau');
     await refused(file(D29, []), 'keine Preise');
+    // All products are there, but none was sold as far as this file knows.
+    await refused(
+      file(
+        D29,
+        ten(9).map(({ idProduct, low }) => ({ idProduct, low })),
+      ),
+      'keine Preise',
+    );
     await refused(file('2026-12-27T02:44:54+0100', ten(9)), 'älter');
     await refused(file('2027-02-01T02:44:54+0100', ten(9)), 'Zukunft');
     await refused(file(D29, ten(9).slice(0, 6)), 'nur 6 statt bisher 10');

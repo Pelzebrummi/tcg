@@ -129,6 +129,17 @@ describe('snapshot', () => {
     expect(days(gone.id)).toEqual([]);
   });
 
+  test('writes nothing for a day before the account existed, which can only come from a wrong clock', async () => {
+    const { id } = add();
+    today = '2019-01-01';
+    snapshotDay(ctx, today);
+    patch(id, { quantity: 2 });
+    today = TODAY;
+    expect(await valueHistory(ctx, OWNER.id, { entryIds: null, from: null })).toEqual([
+      { day: TODAY, value: 900, quantity: 2, withoutPrice: 0 },
+    ]);
+  });
+
   test('refreshes the stored facts and renamed keys, but not updatedAt', () => {
     const { id, updatedAt } = add();
     forget("UPDATE print SET name = 'Neuer Name', key = 'pokemon/new' WHERE key = 'pokemon/german/perfect-order/012'");
@@ -199,6 +210,37 @@ describe('change of the value', () => {
     expect(patch(id, { printKey: DECIDUEYE }).rows).toMatchObject([{ price: { value: 450 }, change7: null }]);
     night(addDays(TODAY, 14), { 1012: 460 });
     expect(row(id).change7).toBe(10);
+  });
+
+  test('a corrected product does not look like a loss', () => {
+    forget('UPDATE variant SET cm_product = 1120 WHERE cm_product = 1012');
+    const { id } = add();
+    night(addDays(TODAY, 7));
+    expect(row(id)).toMatchObject({ price: { value: 25000 }, change7: 0 });
+    forget('UPDATE variant SET cm_product = 1012 WHERE cm_product = 1120');
+    expect(row(id)).toMatchObject({ price: { value: 450 }, change7: null });
+    published(1012, TODAY, 400);
+    expect(row(id).change7).toBe(50);
+  });
+
+  test('neither does the first sale at Cardmarket after dollar prices', () => {
+    forget("UPDATE variant SET tcg_product = 555, tcg_sub = 'Holofoil' WHERE cm_product = 1012");
+    setPrice(ctx.paths, 'cardmarket', 1012, '', null);
+    setPrice(ctx.paths, 'tcgplayer', 555, 'Holofoil', 2000);
+    const { id } = add();
+    night(addDays(TODAY, 7), { 1012: 1200 });
+    expect(row(id)).toMatchObject({ price: { value: 1200, origin: 'cardmarket' }, change7: null });
+    night(addDays(TODAY, 14), { 1012: 1300 });
+    expect(row(id).change7).toBe(100);
+  });
+
+  test('days with only the last known value stay comparable', () => {
+    const { id } = add();
+    forget('DELETE FROM price');
+    night(addDays(TODAY, 7));
+    expect(row(id)).toMatchObject({ price: { value: 450, flags: ['old'] }, change7: 0 });
+    night(addDays(TODAY, 14), { 1012: 500 });
+    expect(row(id).change7).toBe(50);
   });
 });
 

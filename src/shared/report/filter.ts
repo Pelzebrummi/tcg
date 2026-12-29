@@ -63,16 +63,20 @@ const testOf = (filter: Filter, field: ReportField): Test => {
 /** The same rows are searched again with every letter typed. Rows are never changed in place. */
 const haystacks = new WeakMap<CollectionRow, string>();
 
+/** Cards print "Mega-Lohgock ex", people write "mega lohgock-ex", and "Ho-Oh" is often written "hooh". */
+const spaced = (text: string): string => text.replaceAll('-', ' ').trim();
+const joined = (text: string): string => (text.includes('-') ? text.replaceAll('-', '') : '');
+
 /** Every word must occur somewhere on the card or in the owner's notes. */
 const searchTest = (search: string): Test | null => {
-  const words = fold(search).split(' ').filter(Boolean);
+  const words = fold(search).split(' ').map(spaced).filter(Boolean);
   if (words.length === 0) return null;
   // Folding is slow, and sets, artists and variants repeat a lot.
   const folded = new Map<string, string>();
   const foldOnce = (text: string): string => {
     let result = folded.get(text);
     if (result === undefined) {
-      result = fold(text);
+      result = spaced(fold(text));
       folded.set(text, result);
     }
     return result;
@@ -80,9 +84,10 @@ const searchTest = (search: string): Test | null => {
   const haystack = (row: CollectionRow): string => {
     let text = haystacks.get(row);
     if (text === undefined) {
-      const { set, number } = row;
-      const parts = [row.name, row.nameAlt, set.name, set.nameAlt, set.code, number, number && shortNumber(number)];
-      parts.push(row.rarity, row.variant, row.artist, row.location, row.note, row.grader, row.grade);
+      const { name, nameAlt, set, number } = row;
+      const parts = [name, nameAlt, joined(name), nameAlt && joined(nameAlt), set.name, set.nameAlt, set.code, number];
+      parts.push(number && shortNumber(number), row.rarity, row.variant, row.artist, row.location, row.note);
+      parts.push(row.grader, row.grade);
       text = parts.map((part) => (part ? foldOnce(part) : '')).join('|');
       haystacks.set(row, text);
     }

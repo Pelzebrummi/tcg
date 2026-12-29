@@ -5,8 +5,9 @@ import type { Knowledge } from './knowledge.ts';
 import { STAGES, SUBTYPES } from './labels.ts';
 import type { CardLinks } from './links.ts';
 import { fullName } from './names.ts';
+import { corrected } from './overrides.ts';
 import { estimateFromJapanese, fillFromEnglish, type Lender, lenderOf, ownPrices } from './prices.ts';
-import { isReprintSet, isSameSet, setKey } from './sets.ts';
+import { codeOf, isReprintSet, isSameSet, setKey } from './sets.ts';
 import { pictureId, variantsOf } from './variants.ts';
 
 /** Everything the dataset has about one card. */
@@ -30,12 +31,15 @@ export const createPrints = (known: Knowledge): ((source: Source) => PrintInput)
   const facts = new Map<string, TextFacts>();
 
   const pricesOf = ({ set, card, market }: Source, links: CardLinks | undefined): (PriceRef | null)[] => {
-    const own = ownPrices(card, market, known.column);
+    const key = `${set.id}/${card.id}`;
+    const western = !isLender(card) && !ASIAN.has(card.language);
+    // These languages have their products from the English card, mistakes included.
+    const own = ownPrices(card, corrected((western && links?.english) || key, market), known.column);
     if (isLender(card)) {
-      lenders.set(`${set.id}/${card.id}`, lenderOf(card, own));
+      lenders.set(key, lenderOf(card, own));
       return own;
     }
-    if (!ASIAN.has(card.language)) return fillFromEnglish(card, own, lenders.get(links?.english ?? ''));
+    if (western) return fillFromEnglish(card, own, lenders.get(links?.english ?? ''));
     const japanese = links?.japanese ?? '';
     return estimateFromJapanese(card, own, lenders.get(japanese), isSameSet(set, japanese), known.tierOf);
   };
@@ -85,7 +89,10 @@ export const createPrints = (known: Knowledge): ((source: Source) => PrintInput)
       name: fullName(card, card.language),
       // The printed name of a German card already is the one to list it by.
       nameAlt: card.language === 'de' ? null : (german ?? english),
-      aka: [english, german, ...((attrs.species as string[] | undefined) ?? [])].filter((name) => name !== null),
+      aka: [
+        ...[english, german, ...((attrs.species as string[] | undefined) ?? [])],
+        codeOf(set) === set.code ? null : set.code,
+      ].filter((name) => name != null),
       number: card.number?.printed ?? card.number?.short ?? null,
       rarity: card.rarity ?? null,
       rarityRank: known.rankOf(card.rarity),

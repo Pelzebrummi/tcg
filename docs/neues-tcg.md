@@ -362,3 +362,5 @@ Karten, die schon in der Sammlung sind, ziehen beim nächsten Import von selbst 
 
 Fehler in den Daten und einzelne Zuordnungen stehen in `src/games/cyberpunk/overrides.json`, immer mit dem Grund. Unter
 `pairs` steht links die Produktnummer bei Cardmarket und bei `print` der Schlüssel der Karte.
+
+Falsche und fehlende Cardmarket-Nummern von Pokémon-Karten stehen in `src/games/pokemon/overrides.json`.

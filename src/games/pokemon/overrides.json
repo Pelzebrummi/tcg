@@ -1,0 +1,1105 @@
+{
+  "wrong": {
+    "english/wizards-black-star-promos/10": {
+      "card": "Meowth",
+      "from": 576707,
+      "to": 275429,
+      "why": "added in 2021; the right one stands between 9 and 11"
+    },
+    "english/wizards-black-star-promos/11": {
+      "card": "Eevee",
+      "from": 576708,
+      "to": 275430,
+      "why": "added in 2021; the right one stands between 10 and 12"
+    },
+    "english/fossil/1": {
+      "card": "Aerodactyl",
+      "from": 275573,
+      "to": 273862,
+      "why": "added later; the right one stands before 2"
+    },
+    "english/skyridge/149": {
+      "card": "Ho-oh",
+      "from": 362907,
+      "to": 275407,
+      "why": "box topper; the right one stands between 148 and 150"
+    },
+    "english/skyridge/150": {
+      "card": "Kabutops",
+      "from": 362908,
+      "to": 275408,
+      "why": "box topper; the right one stands after 149"
+    },
+    "english/ex-dragon/19": {
+      "card": "Salamence",
+      "from": 280584,
+      "to": 275896,
+      "why": "added later; the right one stands between 18 and 20"
+    },
+    "english/dp-black-star-promos/dp17": {
+      "card": "Dialga LV.X",
+      "from": 275514,
+      "to": 275564,
+      "why": "belongs to DP37; the right one stands between DP16 and DP18"
+    },
+    "english/dp-black-star-promos/dp48": {
+      "card": "Tropical Wind",
+      "from": 275552,
+      "to": 275534,
+      "why": "an earlier card of this name; the right one stands between DP47 and DP49"
+    },
+    "english/dp-black-star-promos/dp50": {
+      "card": "Arceus",
+      "from": 362916,
+      "to": 275529,
+      "why": "jumbo; the right one stands between DP49 and DP51"
+    },
+    "english/call-of-legends/6": {
+      "card": "Groudon",
+      "from": 279643,
+      "to": 279649,
+      "why": "exchanged with SL4; the right one stands between 5 and 7"
+    },
+    "english/call-of-legends/15": {
+      "card": "Lugia",
+      "from": 279637,
+      "to": 279658,
+      "why": "exchanged with SL7; the right one stands between 14 and 16"
+    },
+    "english/call-of-legends/20": {
+      "card": "Rayquaza",
+      "from": 279635,
+      "to": 279663,
+      "why": "exchanged with SL10; the right one stands between 19 and 21"
+    },
+    "english/call-of-legends/sl4": {
+      "card": "Groudon",
+      "from": 279649,
+      "to": 279643,
+      "why": "exchanged with 6; the right one stands between SL3 and SL5"
+    },
+    "english/call-of-legends/sl7": {
+      "card": "Lugia",
+      "from": 279658,
+      "to": 279637,
+      "why": "exchanged with 15; the right one stands between SL6 and SL8"
+    },
+    "english/call-of-legends/sl10": {
+      "card": "Rayquaza",
+      "from": 279663,
+      "to": 279635,
+      "why": "exchanged with 20; the right one stands between SL9 and SL11"
+    },
+    "english/xy-black-star-promos/xy01": {
+      "card": "Chespin",
+      "from": 547311,
+      "to": 281337,
+      "why": "starter pack of 2021; the right one stands before XY02"
+    },
+    "english/xy-black-star-promos/xy88": {
+      "card": "Chespin",
+      "from": 281337,
+      "to": 289811,
+      "why": "the wrong one is XY01, which has other attacks"
+    },
+    "english/xy-black-star-promos/xy176": {
+      "card": "Champions Festival",
+      "from": 281314,
+      "to": 291974,
+      "why": "an earlier card of this name; the right one was added in August 2016"
+    },
+    "english/legendary-treasures/114": {
+      "card": "Reshiram",
+      "from": 281179,
+      "to": 281265,
+      "why": "belongs to 28; the right one stands between 113 and 115"
+    },
+    "english/steam-siege/26": {
+      "card": "Volcanion-EX",
+      "from": 363930,
+      "to": 290990,
+      "why": "jumbo; the right one stands between 24 and 27"
+    },
+    "english/evolutions/53": {
+      "card": "Mew",
+      "from": 450038,
+      "to": 293407,
+      "why": "added later; the right one stands between 52 and 54"
+    },
+    "english/unified-minds/218": {
+      "card": "Slowpoke & Psyduck-GX",
+      "from": 849811,
+      "to": 388877,
+      "why": "added later; the right one stands between 217 and 219"
+    },
+    "english/cosmic-eclipse/142": {
+      "card": "Solgaleo",
+      "from": 450388,
+      "to": 408359,
+      "why": "added later; the right one stands right after 141"
+    },
+    "english/sword-shield/054": {
+      "card": "Sobble",
+      "from": 427166,
+      "to": 436414,
+      "why": "exchanged with 055; the attacks tell them apart"
+    },
+    "english/sword-shield/055": {
+      "card": "Sobble",
+      "from": 436414,
+      "to": 427166,
+      "why": "exchanged with 054; the attacks tell them apart"
+    },
+    "english/sword-shield/142": {
+      "card": "Snorlax VMAX",
+      "from": 687429,
+      "to": 427236,
+      "why": "added in 2022; the right one was created before the release, like the other V and VMAX"
+    },
+    "english/vivid-voltage/131": {
+      "card": "Snorlax",
+      "from": 547891,
+      "to": 512365,
+      "why": "added later; the right one stands between 130 and 132"
+    },
+    "english/paldea-evolved/140": {
+      "card": "Hydreigon",
+      "from": 785703,
+      "to": 715615,
+      "why": "added later; the right one stands between 139 and 141"
+    },
+    "english/obsidian-flames/056": {
+      "card": "Froakie",
+      "from": 781857,
+      "to": 725136,
+      "why": "added later; the right one stands between 055 and 057"
+    },
+    "english/obsidian-flames/057": {
+      "card": "Frogadier",
+      "from": 781858,
+      "to": 725137,
+      "why": "added later; the right one stands between 056 and 058"
+    },
+    "english/scarlet-violet-151/205": {
+      "card": "Mew ex",
+      "from": 720951,
+      "to": 733800,
+      "why": "metal card of the collection box; the right one stands between 204 and 206"
+    },
+    "english/temporal-forces/051": {
+      "card": "Pikachu",
+      "from": 800144,
+      "to": 760681,
+      "why": "added later; the right one stands between 050 and 052"
+    },
+    "english/stellar-crown/107": {
+      "card": "Archaludon",
+      "from": 814544,
+      "to": 785961,
+      "why": "added later; the right one stands between 106 and 108"
+    },
+    "english/surging-sparks/029": {
+      "card": "Fuecoco",
+      "from": 794946,
+      "to": 794286,
+      "why": "added later; the right one stands between 028 and 030"
+    },
+    "english/surging-sparks/129": {
+      "card": "Duraludon",
+      "from": 841275,
+      "to": 794502,
+      "why": "added later; the right one stands between 128 and 130"
+    },
+    "english/destined-rivals/096": {
+      "card": "Team Rocket's Tyranitar",
+      "from": 828209,
+      "to": 825969,
+      "why": "added later; the right one stands between 095 and 097"
+    },
+    "english/ascended-heroes/175": {
+      "card": "Larry's Komala",
+      "from": 870407,
+      "to": 869786,
+      "why": "added later; the right one stands between 174 and 176"
+    },
+    "japanese/cerulean-city-gym-deck/no-118-misty-s-goldeen-v1": {
+      "card": "Misty's Goldeen",
+      "from": 760250,
+      "to": 902243,
+      "why": "the other card of this name, which has other attacks"
+    },
+    "japanese/celadon-city-gym-deck/no-069-erika-s-bellsprout-v2": {
+      "card": "Erika's Bellsprout",
+      "from": 902301,
+      "to": 760266,
+      "why": "the other card of this name, which has other attacks"
+    },
+    "japanese/vermilion-city-gym-deck/no-081-lt-surge-s-magnemite-v1": {
+      "card": "Lt. Surge's Magnemite",
+      "from": 902267,
+      "to": 902269,
+      "why": "exchanged with v2; the attacks tell them apart"
+    },
+    "japanese/vermilion-city-gym-deck/no-081-lt-surge-s-magnemite-v2": {
+      "card": "Lt. Surge's Magnemite",
+      "from": 902269,
+      "to": 902267,
+      "why": "exchanged with v1; the attacks tell them apart"
+    },
+    "japanese/leader-s-stadium-gym-heroes/no-074-brock-s-geodude-v1": {
+      "card": "Brock's Geodude",
+      "from": 605158,
+      "to": 605157,
+      "why": "exchanged with v2; the attacks tell them apart"
+    },
+    "japanese/leader-s-stadium-gym-heroes/no-074-brock-s-geodude-v2": {
+      "card": "Brock's Geodude",
+      "from": 605157,
+      "to": 605158,
+      "why": "exchanged with v1; the attacks tell them apart"
+    },
+    "japanese/cinnabar-city-gym-deck/no-037-blaine-s-vulpix-v1": {
+      "card": "Blaine's Vulpix",
+      "from": 902232,
+      "to": 760283,
+      "why": "the other card of this name, which has other attacks"
+    },
+    "japanese/saffron-city-gym-deck/no-063-sabrina-s-abra-v1": {
+      "card": "Sabrina's Abra",
+      "from": 760272,
+      "to": 760271,
+      "why": "exchanged with v2; the attacks tell them apart"
+    },
+    "japanese/saffron-city-gym-deck/no-063-sabrina-s-abra-v2": {
+      "card": "Sabrina's Abra",
+      "from": 760271,
+      "to": 760272,
+      "why": "exchanged with v1; the attacks tell them apart"
+    },
+    "japanese/intro-pack-squirtle/1": {
+      "card": "Growlithe",
+      "from": 654260,
+      "to": 654261,
+      "why": "the other Growlithe of the pack, which has other attacks"
+    },
+    "japanese/sun-moon-promos/338": {
+      "card": "Detective Pikachu",
+      "from": 471024,
+      "to": 471029,
+      "why": "exchanged with 339; the attacks tell them apart"
+    },
+    "japanese/sun-moon-promos/339": {
+      "card": "Detective Pikachu",
+      "from": 471029,
+      "to": 471024,
+      "why": "exchanged with 338; the attacks tell them apart"
+    },
+    "japanese/shield/020": {
+      "card": "Morpeko VMAX",
+      "from": 467464,
+      "to": 467469,
+      "why": "belongs to 069; the right one stands between 019 and 021"
+    },
+    "japanese/shield/046": {
+      "card": "Snorlax VMAX",
+      "from": 467629,
+      "to": 467634,
+      "why": "belongs to 070; the right one stands between 045 and 047"
+    },
+    "japanese/shield/059": {
+      "card": "Marnie",
+      "from": 467739,
+      "to": 467749,
+      "why": "belongs to 072; the right one stands between 058 and 060"
+    },
+    "japanese/sword/015": {
+      "card": "Lapras VMAX",
+      "from": 467009,
+      "to": 467014,
+      "why": "belongs to 069; the right one stands between 014 and 016"
+    },
+    "japanese/sword/035": {
+      "card": "Stonjourner VMAX",
+      "from": 467129,
+      "to": 467134,
+      "why": "belongs to 070; the right one stands between 034 and 036"
+    },
+    "japanese/vmax-rising/009": {
+      "card": "Rillaboom VMAX",
+      "from": 466534,
+      "to": 466539,
+      "why": "belongs to 079; the right one stands between 008 and 010"
+    },
+    "japanese/vmax-rising/017": {
+      "card": "Cinderace VMAX",
+      "from": 466584,
+      "to": 466589,
+      "why": "belongs to 080; the right one stands between 016 and 018"
+    },
+    "japanese/vmax-rising/023": {
+      "card": "Inteleon VMAX",
+      "from": 466629,
+      "to": 466634,
+      "why": "belongs to 081; the right one stands between 022 and 024"
+    },
+    "japanese/rebellion-crash/037": {
+      "card": "Toxtricity VMAX",
+      "from": 464054,
+      "to": 464059,
+      "why": "belongs to 107; the right one stands between 036 and 038"
+    },
+    "japanese/rebellion-crash/071": {
+      "card": "Malamar VMAX",
+      "from": 464249,
+      "to": 464254,
+      "why": "belongs to 109; the right one stands between 070 and 072"
+    },
+    "japanese/rebellion-crash/076": {
+      "card": "Copperajah VMAX",
+      "from": 464284,
+      "to": 464289,
+      "why": "belongs to 110; the right one stands between 075 and 077"
+    },
+    "japanese/triplet-beat/027": {
+      "card": "Quaxly",
+      "from": 701081,
+      "to": 701082,
+      "why": "exchanged with 028; the attacks tell them apart"
+    },
+    "japanese/triplet-beat/028": {
+      "card": "Quaxly",
+      "from": 701082,
+      "to": 701081,
+      "why": "exchanged with 027; the attacks tell them apart"
+    },
+    "zh-hans/primordial-arts-overgrow/001": {
+      "card": "Venusaur V",
+      "from": 800139,
+      "to": 843463,
+      "why": "added before the set; the right one stands before 002"
+    },
+    "zh-hans/primordial-arts-overgrow/002": {
+      "card": "Venusaur VMAX",
+      "from": 800141,
+      "to": 843464,
+      "why": "added before the set; the right one stands between 001 and 003"
+    }
+  },
+  "missing": {
+    "english/base-set/8": { "card": "Machamp", "product": 273703, "why": "stands between 7 and 9" },
+    "english/wizards-black-star-promos/24": {
+      "card": "_____'s Pikachu (Birthday Pikachu)",
+      "product": 275443,
+      "why": "stands between 23 and 25"
+    },
+    "english/pikachu-world-collection-2000/24": {
+      "card": "_____'s Pikachu (Birthday Pikachu)",
+      "product": 576936,
+      "why": "only free one of this name"
+    },
+    "english/best-of-game/4": { "card": "Rocket's Scizor", "product": 275414, "why": "stands between 3 and 5" },
+    "english/best-of-game/5": { "card": "Rocket's Sneasel", "product": 275415, "why": "stands between 4 and 6" },
+    "english/best-of-game/8": { "card": "Rocket's Mewtwo", "product": 275418, "why": "stands between 7 and 9" },
+    "english/best-of-game/9": { "card": "Rocket's Hitmonchan", "product": 275419, "why": "stands right after 8" },
+    "english/skyridge/19": { "card": "Magneton", "product": 275277, "why": "stands between 16 and 21" },
+    "english/skyridge/h16": { "card": "Magcargo", "product": 275235, "why": "attacks; stands among the H numbers" },
+    "english/skyridge/h17": { "card": "Magcargo", "product": 275234, "why": "attacks; stands among the H numbers" },
+    "english/skyridge/h18": { "card": "Magneton", "product": 275229, "why": "only free one with these attacks" },
+    "english/skyridge/h19": { "card": "Magneton", "product": 275228, "why": "attacks; stands among the H numbers" },
+    "english/ex-team-rocket-returns/107": {
+      "card": "Mudkip ☆",
+      "product": 276399,
+      "why": "stands between 106 and 108"
+    },
+    "english/ex-team-rocket-returns/108": {
+      "card": "Torchic ☆",
+      "product": 276400,
+      "why": "stands between 107 and 109"
+    },
+    "english/ex-team-rocket-returns/109": {
+      "card": "Treecko ☆",
+      "product": 276401,
+      "why": "stands between 108 and 110"
+    },
+    "english/ex-deoxys/105": { "card": "Latias ☆", "product": 276508, "why": "stands between 104 and 106" },
+    "english/ex-deoxys/106": { "card": "Latios ☆", "product": 276509, "why": "stands between 105 and 107" },
+    "english/ex-deoxys/107": { "card": "Rayquaza ☆", "product": 276510, "why": "stands between 106 and 108" },
+    "english/ex-unseen-forces/113": { "card": "Entei ☆", "product": 276759, "why": "stands between 112 and 114" },
+    "english/ex-unseen-forces/114": { "card": "Raikou ☆", "product": 276760, "why": "stands between 113 and 115" },
+    "english/ex-unseen-forces/115": { "card": "Suicune ☆", "product": 276761, "why": "stands between 114 and 116" },
+    "english/ex-delta-species/111": { "card": "Groudon ☆", "product": 276874, "why": "stands between 110 and 112" },
+    "english/ex-delta-species/112": { "card": "Kyogre ☆", "product": 276875, "why": "stands between 111 and 113" },
+    "english/ex-delta-species/113": { "card": "Metagross ☆", "product": 276876, "why": "stands between 112 and 114" },
+    "english/ex-legend-maker/90": { "card": "Regice ☆", "product": 276967, "why": "stands between 89 and 91" },
+    "english/ex-legend-maker/91": { "card": "Regirock ☆", "product": 276968, "why": "stands between 90 and 92" },
+    "english/ex-legend-maker/92": { "card": "Registeel ☆", "product": 276969, "why": "stands between 91 and 93" },
+    "english/ex-holon-phantoms/102": { "card": "Gyarados ☆ δ", "product": 277072, "why": "stands between 101 and 103" },
+    "english/ex-holon-phantoms/103": { "card": "Mewtwo ☆", "product": 277073, "why": "stands between 102 and 104" },
+    "english/ex-holon-phantoms/104": { "card": "Pikachu ☆", "product": 277074, "why": "stands between 103 and 105" },
+    "english/ex-crystal-guardians/99": { "card": "Alakazam ☆", "product": 277180, "why": "stands between 98 and 100" },
+    "english/ex-crystal-guardians/100": { "card": "Celebi ☆", "product": 277181, "why": "only free one of this name" },
+    "english/ex-dragon-frontiers/100": {
+      "card": "Charizard ☆ δ",
+      "product": 277305,
+      "why": "stands between 99 and 101"
+    },
+    "english/ex-dragon-frontiers/101": { "card": "Mew ☆ δ", "product": 277306, "why": "only free one of this name" },
+    "english/ex-power-keepers/100": { "card": "Flareon ☆", "product": 277406, "why": "stands between 99 and 101" },
+    "english/ex-power-keepers/101": { "card": "Jolteon ☆", "product": 277407, "why": "stands between 100 and 102" },
+    "english/ex-power-keepers/102": { "card": "Vaporeon ☆", "product": 277408, "why": "stands between 101 and 103" },
+    "english/pop-series-5/16": { "card": "Espeon ☆", "product": 277498, "why": "stands between 15 and 17" },
+    "english/pop-series-5/17": { "card": "Umbreon ☆", "product": 277499, "why": "only free one of this name" },
+    "english/dp-black-star-promos/dp16": {
+      "card": "Pikachu",
+      "product": 275563,
+      "why": "stands between DP15 and DP17"
+    },
+    "english/dp-black-star-promos/dp37": {
+      "card": "Dialga LV.X",
+      "product": 275514,
+      "why": "the dataset gives it to DP17"
+    },
+    "english/dp-black-star-promos/dp53": {
+      "card": "Arceus LV.X",
+      "product": 275531,
+      "why": "stands between DP52 and DP56"
+    },
+    "english/bw-black-star-promos/bw23": {
+      "card": "Reshiram",
+      "product": 279949,
+      "why": "stands among 21 to 25; the other free one is BW004"
+    },
+    "english/bw-black-star-promos/bw24": {
+      "card": "Zekrom",
+      "product": 279945,
+      "why": "stands among 21 to 25; the other free one is BW005"
+    },
+    "english/bw-black-star-promos/bw73": {
+      "card": "Darkrai",
+      "product": 279901,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy17": {
+      "card": "Charizard-EX",
+      "product": 281321,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy30": {
+      "card": "Blastoise-EX",
+      "product": 281318,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy63": {
+      "card": "M Absol-EX",
+      "product": 289721,
+      "why": "stands between XY62 and XY64"
+    },
+    "english/xy-black-star-promos/xy64": {
+      "card": "Rayquaza",
+      "product": 289722,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy67a": {
+      "card": "Jirachi",
+      "product": 311403,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/xy-black-star-promos/xy86": {
+      "card": "M Blaziken-EX",
+      "product": 289807,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy87": {
+      "card": "M Swampert-EX",
+      "product": 289808,
+      "why": "stands between XY86 and XY88"
+    },
+    "english/xy-black-star-promos/xy112": {
+      "card": "Jirachi",
+      "product": 291575,
+      "why": "only free one with these attacks"
+    },
+    "english/xy-black-star-promos/xy113": {
+      "card": "Manaphy",
+      "product": 291576,
+      "why": "stands between XY112 and XY114"
+    },
+    "english/xy-black-star-promos/xy114": {
+      "card": "Darkrai",
+      "product": 291577,
+      "why": "stands between XY113 and XY115"
+    },
+    "english/xy-black-star-promos/xy115": {
+      "card": "Shaymin",
+      "product": 291578,
+      "why": "only free one with these attacks"
+    },
+    "english/xy-black-star-promos/xy116": { "card": "Arceus", "product": 291973, "why": "only free one of this name" },
+    "english/xy-black-star-promos/xy118": {
+      "card": "Keldeo",
+      "product": 293189,
+      "why": "only one between XY117 and XY119"
+    },
+    "english/xy-black-star-promos/xy119": {
+      "card": "Genesect",
+      "product": 295149,
+      "why": "only free one of this name"
+    },
+    "english/xy-black-star-promos/xy120": {
+      "card": "Meloetta",
+      "product": 295150,
+      "why": "only free one of this name"
+    },
+    "english/xy-black-star-promos/xy124": {
+      "card": "Pikachu-EX",
+      "product": 293003,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy125": {
+      "card": "Mewtwo-EX",
+      "product": 293004,
+      "why": "stands between XY124 and XY126"
+    },
+    "english/xy-black-star-promos/xy133": {
+      "card": "Ash-Greninja-EX",
+      "product": 289562,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy150a": {
+      "card": "Yveltal-EX",
+      "product": 311267,
+      "why": "the other free one stands in the place of XY150"
+    },
+    "english/xy-black-star-promos/xy158": {
+      "card": "M Beedrill-EX",
+      "product": 290963,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/xy-black-star-promos/xy177": {
+      "card": "Karen",
+      "product": 293006,
+      "why": "added with the promos of 2016, the other ones are later versions"
+    },
+    "english/xy-black-star-promos/xy177a": {
+      "card": "Karen",
+      "product": 311408,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/xy-black-star-promos/xy188": {
+      "card": "Shaymin",
+      "product": 295181,
+      "why": "only free one with these attacks"
+    },
+    "english/xy-black-star-promos/xy194": {
+      "card": "Darkrai",
+      "product": 295178,
+      "why": "only free one with these attacks"
+    },
+    "english/xy-black-star-promos/xy195": {
+      "card": "Jirachi",
+      "product": 295179,
+      "why": "stands between XY194 and XY196"
+    },
+    "english/xy-black-star-promos/xy198": {
+      "card": "M Camerupt-EX",
+      "product": 311401,
+      "why": "stands among 197 to 201; the other ones are the alternate art and the jumbo"
+    },
+    "english/xy-black-star-promos/xy198a": {
+      "card": "M Camerupt-EX",
+      "product": 311405,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/xy-black-star-promos/xy200": {
+      "card": "M Sharpedo-EX",
+      "product": 311398,
+      "why": "stands between XY199 and XY200a"
+    },
+    "english/xy-black-star-promos/xy200a": {
+      "card": "M Sharpedo-EX",
+      "product": 311404,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/legendary-treasures/28": { "card": "Reshiram", "product": 281179, "why": "the dataset gives it to 114" },
+    "english/legendary-treasures/rc22": {
+      "card": "Reshiram",
+      "product": 281139,
+      "why": "stands between RC21 and RC23"
+    },
+    "english/legendary-treasures/rc23": { "card": "Emolga", "product": 281147, "why": "stands between RC22 and RC24" },
+    "english/flashfire/88a": {
+      "card": "Blacksmith",
+      "product": 311412,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/furious-fists/55a": {
+      "card": "M Lucario-EX",
+      "product": 297891,
+      "why": "one of the four alternate art cards added in May 2017"
+    },
+    "english/phantom-forces/24a": {
+      "card": "M Manectric-EX",
+      "product": 297894,
+      "why": "one of the four alternate art cards added in May 2017"
+    },
+    "english/phantom-forces/65a": {
+      "card": "Aegislash-EX",
+      "product": 311407,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/roaring-skies/77a": {
+      "card": "Shaymin-EX",
+      "product": 300303,
+      "why": "the other free ones belong to World Championship decks"
+    },
+    "english/ancient-origins/75a": {
+      "card": "Hex Maniac",
+      "product": 311409,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/breakthrough/146a": {
+      "card": "Professor's Letter",
+      "product": 782671,
+      "why": "added together with Delinquent 98a, the same kind of card"
+    },
+    "english/breakpoint/98a": {
+      "card": "Delinquent",
+      "product": 782672,
+      "why": "added together with Professor's Letter 146a, the same kind of card"
+    },
+    "english/breakpoint/98b": {
+      "card": "Delinquent",
+      "product": 311410,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/generations/73a": {
+      "card": "Team Flare Grunt",
+      "product": 311413,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/fates-collide/43a": {
+      "card": "Regirock-EX",
+      "product": 311406,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/fates-collide/54a": {
+      "card": "Zygarde-EX",
+      "product": 297893,
+      "why": "one of the four alternate art cards added in May 2017"
+    },
+    "english/fates-collide/111a": {
+      "card": "Shauna",
+      "product": 311411,
+      "why": "one of the eleven alternate art cards added in October 2017"
+    },
+    "english/steam-siege/79": {
+      "card": "M Gardevoir-EX",
+      "product": 290994,
+      "why": "only free one with these attacks"
+    },
+    "english/steam-siege/109": { "card": "M Steelix-EX", "product": 291556, "why": "stands between 108 and 110" },
+    "english/steam-siege/112": { "card": "M Gardevoir-EX", "product": 291559, "why": "stands between 111 and 113" },
+    "english/evolutions/13": { "card": "M Charizard-EX", "product": 293423, "why": "only free one of this name" },
+    "english/evolutions/105": { "card": "M Pidgeot-EX", "product": 293477, "why": "only free one of this name" },
+    "english/sm-black-star-promos/sm76": {
+      "card": "Pikachu",
+      "product": 313453,
+      "why": "only free one with these attacks"
+    },
+    "english/sm-black-star-promos/sm168": {
+      "card": "Pikachu & Zekrom-GX",
+      "product": 369468,
+      "why": "stands between SM167 and SM169"
+    },
+    "english/sm-black-star-promos/sm201": {
+      "card": "Reshiram & Charizard-GX",
+      "product": 397969,
+      "why": "the only one of three that fits TCGplayer; the other ones were added later"
+    },
+    "english/burning-shadows/88a": {
+      "card": "Darkrai-GX",
+      "product": 657889,
+      "why": "the other free one is the jumbo of 2018"
+    },
+    "english/shining-legends/39": { "card": "Mewtwo-GX", "product": 301167, "why": "only free one with these attacks" },
+    "english/shining-legends/78": { "card": "Mewtwo-GX", "product": 302215, "why": "only free one with these attacks" },
+    "english/forbidden-light/128": { "card": "Bonnie", "product": 327209, "why": "only free one of this name" },
+    "english/celestial-storm/177a": {
+      "card": "Rayquaza-GX",
+      "product": 450883,
+      "why": "added with two other alternate art cards in 2020"
+    },
+    "english/unbroken-bonds/61": {
+      "card": "Muk & Alolan Muk-GX",
+      "product": 370786,
+      "why": "only free one of this name"
+    },
+    "english/unbroken-bonds/107": {
+      "card": "Greninja & Zoroark-GX",
+      "product": 370788,
+      "why": "only free one of this name"
+    },
+    "english/unbroken-bonds/130": {
+      "card": "Gardevoir & Sylveon-GX",
+      "product": 370790,
+      "why": "created before the release like 61 and 107"
+    },
+    "english/unbroken-bonds/209": {
+      "card": "Green's Exploration",
+      "product": 372496,
+      "why": "only free one of this name"
+    },
+    "english/cosmic-eclipse/237": { "card": "Torkoal", "product": 398524, "why": "only free one of this name" },
+    "english/cosmic-eclipse/238": { "card": "Weavile", "product": 398529, "why": "only free one of this name" },
+    "english/cosmic-eclipse/239": { "card": "Piplup", "product": 398504, "why": "only free one of this name" },
+    "english/cosmic-eclipse/240": { "card": "Wishiwashi", "product": 398509, "why": "stands between 239 and 241" },
+    "english/cosmic-eclipse/241": { "card": "Pikachu", "product": 398534, "why": "stands between 240 and 242" },
+    "english/cosmic-eclipse/242": { "card": "Magnemite", "product": 398539, "why": "stands between 241 and 243" },
+    "english/cosmic-eclipse/243": { "card": "Koffing", "product": 398544, "why": "stands between 242 and 244" },
+    "english/cosmic-eclipse/244": { "card": "Gallade", "product": 398549, "why": "only free one of this name" },
+    "english/cosmic-eclipse/245": { "card": "Mimikyu", "product": 398514, "why": "only free one of this name" },
+    "english/cosmic-eclipse/246": { "card": "Excadrill", "product": 398554, "why": "only free one of this name" },
+    "english/cosmic-eclipse/247": { "card": "Steelix", "product": 398559, "why": "only free one of this name" },
+    "english/cosmic-eclipse/248": { "card": "Stoutland", "product": 398519, "why": "only free one of this name" },
+    "english/swsh-black-star-promos/swsh144": {
+      "card": "Greninja ☆",
+      "product": 576743,
+      "why": "stands between SWSH143 and SWSH145"
+    },
+    "english/celebrations/24": {
+      "card": "_____'s Pikachu (Birthday Pikachu)",
+      "product": 576778,
+      "why": "stands between 15-rocket-s-zapdos and 20"
+    },
+    "english/celebrations/17": { "card": "Umbreon ☆", "product": 576785, "why": "stands between 93 and 15-claydol" },
+    "english/celebrations/58": {
+      "card": "Pikachu",
+      "product": 580161,
+      "why": "metal card, created together with the metal Charizard"
+    },
+    "english/gym-series-one/022": { "card": "Toedscruel ex", "product": 780004, "why": "only free one of this name" },
+    "english/gym-series-one/189-letter-of-encouragement": {
+      "card": "Letter of Encouragement",
+      "product": 780009,
+      "why": "only free one of this name"
+    },
+    "english/30th-celebration/151": { "card": "Mewtwo ex", "product": 908353, "why": "only free one of this name" },
+    "english/30th-celebration/152": { "card": "Mew ex", "product": 908354, "why": "only free one of this name" },
+    "english/30th-celebration/154": { "card": "Gengar ex", "product": 908355, "why": "only free one of this name" },
+    "japanese/vermilion-city-gym-deck/no-025-lt-surge-s-pikachu-v1": {
+      "card": "Lt. Surge's Pikachu",
+      "product": 760255,
+      "why": "only free one of this name"
+    },
+    "japanese/challenge-from-the-darkness-gym-challenge/no-052-giovanni-s-meowth-v2": {
+      "card": "Giovanni's Meowth",
+      "product": 605383,
+      "why": "stands between no-051 and no-053"
+    },
+    "japanese/play-promos/022": { "card": "Vaporeon ☆", "product": 570949, "why": "stands between 021 and 023" },
+    "japanese/play-promos/023": { "card": "Jolteon ☆", "product": 570950, "why": "stands between 022 and 024" },
+    "japanese/play-promos/024": { "card": "Flareon ☆", "product": 570951, "why": "stands between 023 and 025" },
+    "japanese/play-promos/025": { "card": "Espeon ☆", "product": 570952, "why": "stands between 024 and 026" },
+    "japanese/play-promos/026": { "card": "Umbreon ☆", "product": 570953, "why": "stands between 025 and 027" },
+    "japanese/pcg-promos/103": { "card": "Rayquaza", "product": 570649, "why": "stands between 102 and 104" },
+    "japanese/pcg-promos/107": { "card": "Mewtwo", "product": 570653, "why": "stands between 106 and 108" },
+    "japanese/pcg-promos/118": { "card": "Pikachu", "product": 570676, "why": "stands between 117 and 119" },
+    "japanese/pcg-promos/120": { "card": "Latias", "product": 570682, "why": "stands between 119 and 121" },
+    "japanese/pcg-promos/122": { "card": "Latios", "product": 570686, "why": "stands between 121 and 123" },
+    "japanese/pcg-promos/127": { "card": "Meowth", "product": 570695, "why": "stands between 126 and 128" },
+    "japanese/pcg-promos/128": { "card": "Chimecho", "product": 570697, "why": "stands between 127 and 130" },
+    "japanese/pcg-promos/131": { "card": "Treecko", "product": 570771, "why": "only free one of this name" },
+    "japanese/pcg-promos/132": { "card": "Charmander", "product": 570772, "why": "stands between 131 and 134" },
+    "japanese/pcg-promos/148": { "card": "Mew", "product": 570788, "why": "stands between 147 and 150" },
+    "japanese/clash-of-the-blue-sky/065": {
+      "card": "Latias ☆",
+      "product": 783611,
+      "why": "stands between 064 and 066"
+    },
+    "japanese/clash-of-the-blue-sky/066": {
+      "card": "Latios ☆",
+      "product": 783612,
+      "why": "stands between 065 and 067"
+    },
+    "japanese/clash-of-the-blue-sky/067": {
+      "card": "Rayquaza ☆",
+      "product": 783613,
+      "why": "stands between 066 and 068"
+    },
+    "japanese/rocket-gang-strikes-back/011": {
+      "card": "Treecko ☆",
+      "product": 783290,
+      "why": "stands between 010 and 012"
+    },
+    "japanese/rocket-gang-strikes-back/020": {
+      "card": "Torchic ☆",
+      "product": 783299,
+      "why": "stands between 019 and 021"
+    },
+    "japanese/rocket-gang-strikes-back/033": {
+      "card": "Mudkip ☆",
+      "product": 783312,
+      "why": "stands between 032 and 034"
+    },
+    "japanese/golden-sky-silvery-ocean/019": {
+      "card": "Entei ☆",
+      "product": 782724,
+      "why": "stands between 018 and 020"
+    },
+    "japanese/golden-sky-silvery-ocean/032": {
+      "card": "Suicune ☆",
+      "product": 782737,
+      "why": "stands between 031 and 033"
+    },
+    "japanese/golden-sky-silvery-ocean/039": {
+      "card": "Raikou ☆",
+      "product": 782744,
+      "why": "stands between 038 and 040"
+    },
+    "japanese/mirage-forest/033": { "card": "Regice ☆", "product": 765262, "why": "stands between 032 and 034" },
+    "japanese/mirage-forest/059": { "card": "Regirock ☆", "product": 765288, "why": "stands between 058 and 060" },
+    "japanese/mirage-forest/076": { "card": "Registeel ☆", "product": 765310, "why": "stands between 075 and 077" },
+    "japanese/holon-research-tower/028": { "card": "Kyogre ☆", "product": 765017, "why": "stands between 027 and 029" },
+    "japanese/holon-research-tower/056": {
+      "card": "Groudon ☆",
+      "product": 765045,
+      "why": "stands between 055 and 057"
+    },
+    "japanese/holon-research-tower/075": {
+      "card": "Metagross ☆",
+      "product": 765064,
+      "why": "stands between 074 and 076"
+    },
+    "japanese/holon-phantom/008": { "card": "Gyarados ☆ δ", "product": 763471, "why": "stands between 007 and 009" },
+    "japanese/miracle-crystal/004": { "card": "Celebi ☆", "product": 762568, "why": "stands between 003 and 005" },
+    "japanese/miracle-crystal/033": { "card": "Alakazam ☆", "product": 762597, "why": "stands between 032 and 034" },
+    "japanese/imprison-gardevoir-ex-constructed-standard-deck/005": {
+      "card": "Gardevoir ex",
+      "product": 761936,
+      "why": "stands between 004 and 006"
+    },
+    "japanese/offense-and-defense-of-the-furthest-ends/015": {
+      "card": "Mew ☆ δ",
+      "product": 761854,
+      "why": "stands between 014 and 016"
+    },
+    "japanese/offense-and-defense-of-the-furthest-ends/052": {
+      "card": "Charizard ☆ δ",
+      "product": 761891,
+      "why": "stands between 051 and 053"
+    },
+    "japanese/world-champions-pack/011": {
+      "card": "Flareon ☆",
+      "product": 765686,
+      "why": "stands between 010 and 012"
+    },
+    "japanese/world-champions-pack/015": {
+      "card": "Vaporeon ☆",
+      "product": 765690,
+      "why": "stands between 014 and 016"
+    },
+    "japanese/world-champions-pack/027": {
+      "card": "Jolteon ☆",
+      "product": 765702,
+      "why": "stands between 026 and 028"
+    },
+    "japanese/black-white-promos/no-271": {
+      "card": "_____'s Pikachu",
+      "product": 572008,
+      "why": "only free one of this name"
+    },
+    "japanese/xy-promos/no-323": { "card": "Greninja", "product": 678788, "why": "only free one of this name" },
+    "japanese/xy-promos/xy-p-mewtwo-ex": {
+      "card": "Mewtwo-EX",
+      "product": 752373,
+      "why": "only free one of this name"
+    },
+    "japanese/sun-moon-promos/191": {
+      "card": "Pretend Boss Pikachu Team Rocket",
+      "product": 469479,
+      "why": "stands between 190 and 192"
+    },
+    "japanese/sun-moon-promos/192": {
+      "card": "Pretend Boss Pikachu Team Aqua",
+      "product": 469484,
+      "why": "stands between 191 and 193"
+    },
+    "japanese/sun-moon-promos/193": {
+      "card": "Pretend Boss Pikachu Team Magma",
+      "product": 469489,
+      "why": "stands between 192 and 194"
+    },
+    "japanese/sun-moon-promos/194": {
+      "card": "Pretend Boss Pikachu Team Galactic",
+      "product": 469509,
+      "why": "stands between 193 and 195"
+    },
+    "japanese/sun-moon-promos/195": {
+      "card": "Pretend Boss Pikachu Team Plasma",
+      "product": 469519,
+      "why": "stands between 194 and 196"
+    },
+    "japanese/sun-moon-promos/196": {
+      "card": "Pretend Boss Pikachu Team Flare",
+      "product": 469524,
+      "why": "stands between 195 and 197"
+    },
+    "japanese/sun-moon-promos/197": {
+      "card": "Pretend Boss Pikachu Team Skull",
+      "product": 469529,
+      "why": "stands between 196 and 198"
+    },
+    "japanese/sun-moon-promos/245": { "card": "Eevee", "product": 469709, "why": "only free one with these attacks" },
+    "japanese/sun-moon-promos/273": {
+      "card": "Pokémon Fan Club",
+      "product": 469919,
+      "why": "only free one of this name"
+    },
+    "japanese/shield/062": { "card": "Morpeko V", "product": 467459, "why": "only free one of this name" },
+    "japanese/shield/066": { "card": "Snorlax V", "product": 467624, "why": "only free one of this name" },
+    "japanese/shield/068": {
+      "card": "Marnie",
+      "product": 467744,
+      "why": "the only one left, the other two fit 059 and 072"
+    },
+    "japanese/shield/069": { "card": "Morpeko VMAX", "product": 467464, "why": "the dataset gives it to 020" },
+    "japanese/shield/070": { "card": "Snorlax VMAX", "product": 467629, "why": "the dataset gives it to 046" },
+    "japanese/shield/072": { "card": "Marnie", "product": 467739, "why": "the dataset gives it to 059" },
+    "japanese/shield/073": {
+      "card": "Zamazenta V",
+      "product": 467614,
+      "why": "RR, SR and UR stand in this order, as in the sister set Sword"
+    },
+    "japanese/shield/074": { "card": "Quick Ball", "product": 467669, "why": "only free one of this name" },
+    "japanese/shield/075": { "card": "Metal Saucer", "product": 467689, "why": "only free one of this name" },
+    "japanese/sword/065": { "card": "Zacian V", "product": 467204, "why": "only free one with these attacks" },
+    "japanese/sword/069": { "card": "Lapras VMAX", "product": 467009, "why": "the dataset gives it to 015" },
+    "japanese/sword/070": { "card": "Stonjourner VMAX", "product": 467129, "why": "the dataset gives it to 035" },
+    "japanese/sword/073": { "card": "Zacian V", "product": 467209, "why": "only free one with these attacks" },
+    "japanese/sword/074": { "card": "Ordinary Rod", "product": 467259, "why": "only free one of this name" },
+    "japanese/sword/075": { "card": "Air Balloon", "product": 467279, "why": "only free one of this name" },
+    "japanese/vmax-rising/079": { "card": "Rillaboom VMAX", "product": 466534, "why": "the dataset gives it to 009" },
+    "japanese/vmax-rising/080": { "card": "Cinderace VMAX", "product": 466584, "why": "the dataset gives it to 017" },
+    "japanese/vmax-rising/081": { "card": "Inteleon VMAX", "product": 466629, "why": "the dataset gives it to 023" },
+    "japanese/vmax-rising/086": { "card": "Twin Energy", "product": 466904, "why": "only free one of this name" },
+    "japanese/rebellion-crash/098": { "card": "Ninetales V", "product": 463924, "why": "only free one of this name" },
+    "japanese/rebellion-crash/107": {
+      "card": "Toxtricity VMAX",
+      "product": 464054,
+      "why": "the dataset gives it to 037"
+    },
+    "japanese/rebellion-crash/108": {
+      "card": "Dragapult VMAX",
+      "product": 464134,
+      "why": "only free one of this name"
+    },
+    "japanese/rebellion-crash/109": { "card": "Malamar VMAX", "product": 464249, "why": "the dataset gives it to 071" },
+    "japanese/rebellion-crash/110": {
+      "card": "Copperajah VMAX",
+      "product": 464284,
+      "why": "the dataset gives it to 076"
+    },
+    "japanese/rebellion-crash/114": { "card": "Scoop Up Net", "product": 464344, "why": "only free one of this name" },
+    "japanese/rebellion-crash/115": { "card": "Tool Scrapper", "product": 464359, "why": "only free one of this name" },
+    "japanese/explosive-flame-walker/079": {
+      "card": "Butterfree VMAX",
+      "product": 463674,
+      "why": "only free one of this name"
+    },
+    "japanese/explosive-flame-walker/082": { "card": "Kabu", "product": 463704, "why": "only free one of this name" },
+    "japanese/explosive-flame-walker/083": {
+      "card": "Pokémon Breeder's Nurturing",
+      "product": 463714,
+      "why": "stands between 082 and 084"
+    },
+    "japanese/gengar-vmax-high-class-deck/020": {
+      "card": "Gengar VMAX",
+      "product": 566221,
+      "why": "only free one of this name"
+    },
+    "japanese/inteleon-vmax-high-class-deck/023": {
+      "card": "Inteleon VMAX",
+      "product": 566222,
+      "why": "only free one of this name"
+    },
+    "japanese/promo-card-pack-25th-anniversary-edition/007": {
+      "card": "_____'s Pikachu (Birthday Pikachu)",
+      "product": 577410,
+      "why": "stands between 006 and 008"
+    },
+    "japanese/promo-card-pack-25th-anniversary-edition/012": {
+      "card": "Umbreon ☆",
+      "product": 577415,
+      "why": "stands between 011 and 013"
+    },
+    "japanese/pokemon-go/073": { "card": "Mewtwo V", "product": 664688, "why": "stands between 071 and 074" },
+    "japanese/pokemon-go/074": { "card": "Mewtwo V", "product": 664690, "why": "stands between 073 and 078" },
+    "japanese/pokemon-go/078": { "card": "Dragonite V", "product": 664698, "why": "stands between 074 and 084" },
+    "japanese/pokemon-go/084": { "card": "Mewtwo VSTAR", "product": 664711, "why": "stands between 078 and 086" },
+    "japanese/pokemon-go/086": { "card": "Dragonite VSTAR", "product": 664716, "why": "stands between 084 and 091" },
+    "japanese/pokemon-go/091": { "card": "Mewtwo VSTAR", "product": 664727, "why": "only free one with these attacks" },
+    "japanese/scarlet-violet-promos/223": {
+      "card": "Trainers' Mail",
+      "product": 804753,
+      "why": "stands between 222 and 224"
+    },
+    "japanese/scarlet-violet-promos/231": {
+      "card": "Double Dragon Energy",
+      "product": 804761,
+      "why": "only free one of this name"
+    },
+    "japanese/mega-evolution-promos/077": {
+      "card": "Jumbo Ice Cream",
+      "product": 873875,
+      "why": "only free one of this name"
+    },
+    "japanese/mega-evolution-promos/080": {
+      "card": "Pokégear 3.0",
+      "product": 873878,
+      "why": "stands between 077 and 081"
+    },
+    "japanese/mega-evolution-promos/081": {
+      "card": "Air Balloon",
+      "product": 873879,
+      "why": "stands between 080 and 083"
+    },
+    "japanese/mega-evolution-promos/083": {
+      "card": "Brock's Scouting",
+      "product": 873881,
+      "why": "stands between 081 and 085"
+    },
+    "japanese/mega-evolution-promos/134": { "card": "Eevee", "product": 903112, "why": "only free one of this name" },
+    "japanese/mega-evolution-promos/146": {
+      "card": "Mega Audino ex",
+      "product": 912726,
+      "why": "only free one of this name"
+    },
+    "japanese/mega-evolution-promos/147": {
+      "card": "Celebratory Fanfare",
+      "product": 903003,
+      "why": "only free one of this name"
+    },
+    "japanese/mega-evolution-promos/151": {
+      "card": "Greninja ex",
+      "product": 912730,
+      "why": "only free one of this name"
+    },
+    "japanese/mega-evolution-promos/153": {
+      "card": "Sylveon ex",
+      "product": 912732,
+      "why": "stands between 151 and 155"
+    },
+    "japanese/mega-evolution-promos/155": { "card": "Riolu", "product": 912734, "why": "only free one of this name" },
+    "japanese/mega-evolution-promos/164": {
+      "card": "Mega Zeraora ex",
+      "product": 912743,
+      "why": "only free one of this name"
+    },
+    "japanese/mega-evolution-promos/168": { "card": "Gastly", "product": 917586, "why": "only free one of this name" },
+    "japanese/mega-evolution-promos/169": {
+      "card": "Mega Heatran ex",
+      "product": 917587,
+      "why": "only free one of this name"
+    }
+  }
+}

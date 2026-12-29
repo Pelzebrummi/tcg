@@ -19,8 +19,8 @@ export interface CatalogInfo {
 export interface PricesInfo {
   /** Day of the prices. */
   day: Day;
-  /** Of the last Cardmarket file; null for games without one. */
-  file: { createdAt: string; etag: string | null; rows: number } | null;
+  /** Of the last Cardmarket file and how many prices it had; null for games without one. */
+  file: { createdAt: string; etag: string | null; prices: number } | null;
   notes: string[];
 }
 

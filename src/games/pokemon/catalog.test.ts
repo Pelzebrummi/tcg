@@ -104,6 +104,13 @@ test('sets have German names and eras', async () => {
   expect(set('korean/beta')).toMatchObject({ name: '베타', name_alt: null });
 });
 
+test('sets have the code on their cards, and the other one still finds them', async () => {
+  const files = JSON.stringify(sampleFiles());
+  await run(JSON.parse(files.replaceAll('"code":"TST"', '"code":"PR-SV","printedCode":"SVP DE"')));
+  expect(db.prepare('SELECT DISTINCT code FROM card_set').pluck().all()).toEqual(['SVP']);
+  expect(db.prepare(`SELECT count(*) FROM search WHERE search MATCH '"pr-sv"'`).pluck().get()).toBe(count());
+});
+
 test('prices are borrowed from the English and the Japanese card', async () => {
   await run(sampleFiles());
   expect(prices().get('pokemon/german/alpha/001|reverse')).toEqual({
@@ -114,6 +121,17 @@ test('prices are borrowed from the English and the Japanese card', async () => {
     cardmarket: { product: 200, alt: false },
     estimate: true,
   });
+});
+
+test('overrides.json corrects a product for the English card and for the languages that copied it', async () => {
+  const names = JSON.stringify(sampleFiles()).replaceAll('english/alpha', 'english/surging-sparks');
+  await run(JSON.parse(names.replaceAll('"001"', '"029"').replaceAll('100', '794946')));
+  expect(prices().get('pokemon/english/surging-sparks/029|reverse')?.cardmarket).toEqual({
+    product: 794286,
+    alt: true,
+  });
+  expect(prices().get('pokemon/german/alpha/029|normal')?.cardmarket).toEqual({ product: 794286, alt: false });
+  expect(print('german/alpha/029').refs).toEqual({ cardmarket: 794286 });
 });
 
 test('a set without a marketplace file has no prices, but all cards', async () => {

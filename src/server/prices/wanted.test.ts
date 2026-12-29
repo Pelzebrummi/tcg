@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { writePricesInfo } from '../jobs/info.ts';
 import { NOW, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
 import { wantedProducts } from './wanted.ts';
 
@@ -41,5 +42,16 @@ test('leaves out what Cardmarket prices, unless that price is outdated; follows 
   setPrice(ctx.paths, 'cardmarket', 1012, '', 450, '2026-12-20');
   expect(wanted('pokemon')).toEqual([555]);
   setPrice(ctx.paths, 'cardmarket', 1012, '', null);
+  expect(wanted('pokemon')).toEqual([555]);
+});
+
+test('an outage of Cardmarket does not make every price outdated', () => {
+  link();
+  own('pokemon', 'pokemon/german/perfect-order/012', 'holo');
+  setPrice(ctx.paths, 'cardmarket', 1012, '', 450, '2026-12-20');
+  // With the file of the next day the value is three days old, and with the one after that it is too old.
+  writePricesInfo(ctx.db, 'pokemon', { day: '2026-12-22', file: null, notes: [] });
+  expect(wanted('pokemon')).toEqual([]);
+  writePricesInfo(ctx.db, 'pokemon', { day: '2026-12-23', file: null, notes: [] });
   expect(wanted('pokemon')).toEqual([555]);
 });

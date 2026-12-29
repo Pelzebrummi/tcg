@@ -30,6 +30,21 @@ describe('finds cards the way people type them', () => {
     expect(found('bs 4')).toEqual(['german/base-set/4']);
     expect(found('BS+ 4')).toEqual(['german/base-set/4']);
   });
+  test('by the code with the language, as it stands on the card', () => {
+    expect(found('MEW DE 199/165')).toEqual(['german/151/199', 'english/151/199']);
+    expect(found('MEW EN 199/165')).toEqual(['english/151/199', 'german/151/199']);
+    expect(found('de 199')).toEqual([]);
+  });
+  test('with and without hyphens', () => {
+    expect(found('Glurak-ex')).toEqual(found('Glurak ex'));
+    expect(found('Glurak-ex 199/165')).toEqual(['german/151/199', 'english/151/199']);
+    expect(found('team-rockets-mewtu')).toEqual(['japanese/card-151/150']);
+    expect(found('glurak-gx')).toEqual([]);
+  });
+  test('by a code with a hyphen, which is not the end of one word and the start of the next', () => {
+    expect(found('S-M 105')).toEqual(['german/big/105']);
+    expect(found('S-M 150')).toEqual([]);
+  });
   test('by name in any language', () => {
     expect(found('リザードン')).toEqual(['japanese/card-151/201']);
     expect(found('Decidueye')).toHaveLength(3);

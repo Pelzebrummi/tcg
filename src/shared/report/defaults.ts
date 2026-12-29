@@ -2,9 +2,9 @@ import type { FieldId, ReportConfig } from './config.ts';
 
 export type Device = 'phone' | 'desktop' | 'pdf';
 
-/** The phone shows name, set and number in one cell, so it needs few columns. */
+/** The phone shows name, set, number and language of every card in one cell, so there is room for few others. */
 export const DEFAULT_COLUMNS: Record<Device, readonly FieldId[]> = {
-  phone: ['name', 'quantity', 'value'],
+  phone: ['name', 'set', 'number', 'lang', 'quantity', 'value'],
   desktop: [
     'name',
     'set',

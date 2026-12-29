@@ -53,10 +53,10 @@ const publishedValues = (db: Db, valued: readonly ValuedEntry[], target: number)
 /**
  * Change of one piece since `back` days ago, by entry. Entries without one are left out.
  *
- * Only figures of the same kind are compared, otherwise a corrected card, another condition or a switched deduction
- * would look like a movement of the market. The stored value counts only if the entry has been valued on the same
- * basis (print, variant, deduction, no own price) ever since that day. Otherwise the published price of that day is
- * used, with today's deduction applied to it.
+ * Only figures of the same kind are compared, otherwise a corrected card, another source, another condition or a
+ * switched deduction would look like a movement of the market. The stored value counts only if the entry has been
+ * valued on the same basis (print, variant, deduction, published product, no own price) ever since that day. Otherwise
+ * the published price of that day is used, with today's deduction applied to it.
  */
 const changesSince = (db: Db, valued: readonly ValuedEntry[], today: Day, back: number): Map<number, Cents> => {
   const target = dayNumber(today) - back;

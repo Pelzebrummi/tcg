@@ -3,6 +3,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import type { Day } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict } from '../http.ts';
+import { loadMissing } from '../prices/wanted.ts';
 import { getSettings } from '../settings/service.ts';
 import { type Edit, runChange } from './changes.ts';
 import { type EntryDraft, type EntryRow, livingEntries } from './entries.ts';
@@ -55,7 +56,7 @@ export const addEntry = (
   photo: string | null = null,
 ): ChangeResult => {
   const entry = read(newEntryInput, input);
-  return runChange(
+  const result = runChange(
     ctx,
     userId,
     'add',
@@ -83,6 +84,8 @@ export const addEntry = (
     },
     entry.requestId,
   );
+  loadMissing(ctx, result.rows);
+  return result;
 };
 
 const patched = (entry: EntryRow, change: EntryChange, today: Day): Partial<EntryDraft> => {
@@ -103,7 +106,7 @@ const patched = (entry: EntryRow, change: EntryChange, today: Day): Partial<Entr
 
 export const patchEntry = (ctx: AppContext, userId: number, id: number, input: EntryPatch): ChangeResult => {
   const { seen, count, ...change } = read(entryPatchInput, input);
-  return runChange(ctx, userId, 'edit', (edit, today) => {
+  const result = runChange(ctx, userId, 'edit', (edit, today) => {
     const entry = edit.get([id])[0]!;
     if (entry.updated_at !== seen)
       throw conflict('Der Eintrag wurde inzwischen geändert. Bitte sieh ihn dir noch einmal an.');
@@ -120,6 +123,8 @@ export const patchEntry = (ctx: AppContext, userId: number, id: number, input: E
       place(edit, { ...entry, ...next, quantity: count });
     }
   });
+  loadMissing(ctx, result.rows);
+  return result;
 };
 
 /** The same change for many entries. */

@@ -125,8 +125,15 @@ describe('search', () => {
     { name: 'リザ', nameAlt: 'Glutdrache', number: '012/088' },
     { name: 'Pokémon-Center', location: 'Vitrine', number: '7' },
     { name: 'Ärger', artist: 'Mika Muster', variant: 'Reverse Holo' },
+    { name: 'Mega-Lohgock ex', nameAlt: 'Ho-Oh', set: { ...rowsOf({})[0]!.set, code: 'S-P' }, number: '014/S-P' },
   );
   test.each([
+    ['mega lohgock-ex', [4]],
+    ['mega-lohgock-ex', [4]],
+    ['hooh', [4]],
+    ['s-p 14', [4]],
+    ['pokemon center', [2]],
+    ['pokemoncenter', [2]],
     ['glut', [1]],
     ['リザ', [1]],
     ['glut 12', [1]],
@@ -134,7 +141,7 @@ describe('search', () => {
     ['  VITRINE ', [2]],
     ['arger reverse', [3]],
     ['glut vitrine', []],
-    ['', [1, 2, 3]],
+    ['', [1, 2, 3, 4]],
     ['tst', [1, 2, 3]],
   ])('%s', (search, expected) => expect(ids(run(rows, { search }).rows)).toEqual(expected));
 });

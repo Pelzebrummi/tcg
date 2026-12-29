@@ -36,6 +36,10 @@ export const isSameSet = (set: RawSet, card: string): boolean => {
   return set.type !== 'promo' && equivalent(set, catalog) === `${catalog}/${id}`;
 };
 
+/** What the card has at the bottom, without the language: "SVP DE", where the source says PR-SV. */
+export const codeOf = (set: RawSet): string | null =>
+  /^(\S+) \S+$/.exec(set.printedCode ?? '')?.[1] ?? set.code ?? set.printedCode ?? null;
+
 export const setInput = (set: RawSet, german: GermanSets): SetInput => {
   const slug = set.era?.id.split('/').at(-1) ?? '';
   const germanSet = equivalent(set, 'german');
@@ -44,7 +48,7 @@ export const setInput = (set: RawSet, german: GermanSets): SetInput => {
     lang: set.language,
     name: set.name,
     nameAlt: (germanSet && german.names.get(germanSet)) ?? set.englishName ?? null,
-    code: set.code ?? set.printedCode ?? null,
+    code: codeOf(set),
     series: german.eras.get(SAME_ERA[slug] ?? slug) ?? set.era?.englishName ?? set.era?.name ?? null,
     released: day(set.released?.date),
     total: set.printedTotal ?? null,

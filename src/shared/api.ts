@@ -186,11 +186,11 @@ export interface ScanCandidate {
 /**
  * A photo from the moment it is taken until its card is confirmed or the photo is discarded.
  *
- * PUT /api/scans/:id takes the JPEG as the raw body and answers once it is stored. The app picks the id, 32 hex digits,
- *   so sending the same photo again after a lost connection does not create a second scan.
+ * PUT /api/scans/:id takes the JPEG as the raw body and answers with ScanInfo once it is stored. The app picks the id,
+ *   32 hex digits, so sending the same photo again after a lost connection does not create a second scan.
  * GET /api/scans lists the photos that still wait for a confirmation, oldest first.
  * GET /api/scans/:id?wait=1 answers as soon as the scan is finished, at the latest after 25 seconds.
- * GET /api/scans/:id/photo answers with the JPEG.
+ * GET /api/scans/:id/photo answers with a JPEG for the screen, 800 pixels at most on the longer side.
  * POST /api/scans/:id/retry recognises the photo again and answers with ScanInfo.
  * POST /api/scans/:id/confirm takes ScanConfirmation, adds the card and closes the scan. Sending it twice gives the
  *   same ChangeResult and adds the card once.

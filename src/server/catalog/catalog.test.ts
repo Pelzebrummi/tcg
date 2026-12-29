@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { GameModule } from '#games/types.ts';
-import type { PriceHistory, SearchResult, SetInfo } from '#shared/api.ts';
+import type { PriceHistory, SearchResult, SetAnswer, SetInfo } from '#shared/api.ts';
 import type { PrintDetail } from '#shared/card.ts';
 import { dayNumber } from '#shared/days.ts';
 import { importCatalog } from '../db/catalog-writer.ts';
@@ -38,7 +38,7 @@ describe('listSets', () => {
     own(ctx, GUEST.id, `${DE}/086`);
     own(ctx, OWNER.id, `${JA}/012`);
     const sets = listSets(ctx, OWNER.id, 'pokemon', 'de');
-    expect(sets.map((set) => set.code)).toEqual(['POR', 'MEW', null, 'PR-SV', 'BS+', 'BIG']);
+    expect(sets.map((set) => set.code)).toEqual(['POR', 'MEW', null, 'PR-SV', 'BS+', 'S-M']);
     expect(sets[0]).toEqual({
       key: DE,
       name: 'Optimale Ordnung',
@@ -54,13 +54,16 @@ describe('listSets', () => {
     });
     expect(sets.slice(1).every((set) => set.ownedPrints === 0)).toBe(true);
   });
-  test('counts only the prints that exist in the language', () => {
+  test('counts only the prints that exist and are owned in the language', () => {
+    own(ctx, OWNER.id, 'cyberpunk/MS01-WNC/retail/011', { lang: 'en' });
+    own(ctx, OWNER.id, 'cyberpunk/MS01-WNC/retail/168', { lang: 'en' });
+    own(ctx, OWNER.id, 'cyberpunk/MS01-WNC/retail/168', { lang: 'fr' });
     const list = (lang: string) =>
-      listSets(ctx, OWNER.id, 'cyberpunk', lang).map((set) => [set.name, set.lang, set.prints]);
-    expect(list('fr')).toEqual([['Welcome to Night City', 'fr', 2]]);
+      listSets(ctx, OWNER.id, 'cyberpunk', lang).map((set) => [set.name, set.lang, set.ownedPrints, set.prints]);
+    expect(list('fr')).toEqual([['Welcome to Night City', 'fr', 1, 2]]);
     expect(list('en')).toEqual([
-      ['Welcome to Night City', 'en', 2],
-      ['Welcome to Night City (Beta)', 'en', 1],
+      ['Welcome to Night City', 'en', 2, 2],
+      ['Welcome to Night City (Beta)', 'en', 0, 1],
     ]);
     expect(list('de')).toEqual([]);
   });
@@ -233,6 +236,20 @@ describe('routes', () => {
     const history = await get<PriceHistory>(`/api/prices/history?print=${DE}/012&variant=holo`);
     expect(history.body.points).toEqual([{ day: TODAY, value: 450 }]);
   });
+  test('bring a whole set at once, by number', async () => {
+    own(ctx, OWNER.id, `${DE}/012`, { quantity: 2 });
+    const { body } = await get<SetAnswer>(`/api/catalog/set?key=${DE}`);
+    expect(body.map(({ key, owned }) => [key, owned])).toEqual([
+      [`${DE}/001`, 0],
+      [`${DE}/012`, 2],
+      [`${DE}/086`, 0],
+      [`${DE}/120`, 0],
+    ]);
+    expect(await get('/api/catalog/set?key=pokemon/german/nowhere')).toEqual({
+      status: 404,
+      body: { code: 'not-found', message: 'Dieses Set steht nicht im Katalog.' },
+    });
+  });
   test('refuse nonsense in German', async () => {
     for (const url of [
       '/api/catalog/search?q=a&offset=-1',
@@ -242,6 +259,7 @@ describe('routes', () => {
       '/api/catalog/search?q=a&lang=%25',
       `/api/catalog/search?q=${'a'.repeat(201)}`,
       '/api/catalog/sets?game=pokemon',
+      '/api/catalog/set',
       '/api/catalog/print',
       '/api/prices/history?print=x',
     ]) {

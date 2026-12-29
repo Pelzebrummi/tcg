@@ -220,6 +220,7 @@ describe('the last section', () => {
       sampleRow({ id: 3, price: price({ origin: 'tcgplayer', day: '2026-12-28' }) }),
       sampleRow({ id: 4, price: price({ value: null, origin: null, day: null, flags: ['offer'] }) }),
       sampleRow({ id: 5, price: price({ flags: ['held'] }), condition: 'EX' }),
+      sampleRow({ id: 6, price: price({ flags: ['shared'] }) }),
     ];
     const { lines } = await print(rows);
     const text = lines.flat().join('\n').replaceAll('\n', ' ');
@@ -234,6 +235,7 @@ describe('the last section', () => {
     expect(text).toContain('D\t1 Karte\tDollarpreis.');
     expect(text).toContain('A\t3 Karten\tÄlterer Preis.');
     expect(text).toContain('P\t1 Karte\tPreissprung.');
+    expect(text).toContain('G\t1 Karte\tEin Preis für alle Auflagen. Der Marktplatz unterscheidet sie nicht.');
     expect(text).not.toContain('abgezogen');
   });
 

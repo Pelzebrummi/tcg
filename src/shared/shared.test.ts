@@ -3,7 +3,7 @@ import { addDays, berlinTime, dayFromNumber, dayNumber, dayOf, daysBetween, form
 import { centsOf, formatChange, formatMoney, formatPlain, parseMoney } from './money.ts';
 import { cardName, fullCardName, fullSetName, setName } from './names.ts';
 import { fold, numberSort, shortNumber } from './text.ts';
-import { holdBack, marketValue, type RawPrice } from './valuation.ts';
+import { holdBack, marketValue, type RawPrice, type Valued } from './valuation.ts';
 
 const raw = (r: Partial<RawPrice>): RawPrice => ({ trend: null, avg7: null, avg30: null, avg: null, low: null, ...r });
 
@@ -115,7 +115,11 @@ describe('holdBack', () => {
     expect(holdBack({ value: 5000, day: '2026-12-28' }, { value: 25001, flags: [] }, '2026-12-29').value).toBe(5000);
     expect(holdBack({ value: 5000, day: '2026-12-20' }, next, '2026-12-29')).toEqual(next);
   });
-  test('lets normal changes and cheap cards pass', () => {
+  test('does not let a slip on a cheap card through either', () => {
+    const slip: Valued = { value: 4150, flags: ['thin'] };
+    expect(holdBack({ value: 60, day: '2026-12-28' }, slip, '2026-12-29')).toEqual({ value: 60, flags: ['held'] });
+  });
+  test('lets normal changes and small amounts pass', () => {
     expect(holdBack({ value: 5000, day: '2026-12-28' }, { value: 1000, flags: [] }, '2026-12-29').value).toBe(1000);
     expect(holdBack({ value: 499, day: '2026-12-28' }, next, '2026-12-29').value).toBe(2);
     expect(holdBack(null, next, '2026-12-29').value).toBe(2);

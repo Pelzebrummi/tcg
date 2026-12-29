@@ -1,6 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
+import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ApiError, JobState, ScanInfo } from '#shared/api.ts';
 import { HttpError } from '../http.ts';
@@ -242,10 +243,11 @@ describe('access', () => {
   });
 
   test('the photo can be looked at until it is discarded', async () => {
-    await server.put(1);
+    const large = sharp({ create: { width: 1800, height: 2400, channels: 3, background: '#336699' } });
+    await server.put(1, await large.jpeg().toBuffer());
     const photo = await server.app.inject(`/api/scans/${idOf(1)}/photo`);
     expect(photo.headers['content-type']).toBe('image/jpeg');
-    expect(photo.rawPayload.equals(PHOTO)).toBe(true);
+    expect(await sharp(photo.rawPayload).metadata()).toMatchObject({ width: 600, height: 800 });
     expect((await server.ask('DELETE', 1)).status).toBe(204);
     expect(server.files(1).scans).toBe(false);
     expect((await server.app.inject(`/api/scans/${idOf(1)}/photo`)).statusCode).toBe(404);
