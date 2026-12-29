@@ -11,12 +11,12 @@
  */
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';
 
 // `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install webkit` puts WebKit into node_modules. Chrome is the installed one.
 // Playwright reads the variable while it is loaded, so the import has to wait.
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= '0';
-const { chromium, webkit } = await import('@playwright/test');
+const { chromium, request, webkit } = await import('@playwright/test');
 
 export interface Look {
   size?: 'phone' | 'desktop';
@@ -31,6 +31,26 @@ export interface OpenApp {
   context: BrowserContext;
   close: () => Promise<void>;
 }
+
+type Cookies = Awaited<ReturnType<APIRequestContext['storageState']>>['cookies'];
+const signedIn = new Map<string, Promise<Cookies>>();
+
+/** Signs in once per address, because the server slows down whoever signs in many times at once. */
+const signIn = (base: string, login: string): Promise<Cookies> => {
+  const start = async () => {
+    const split = login.indexOf(':');
+    const data = { name: login.slice(0, split), password: login.slice(split + 1) };
+    const client = await request.newContext({ baseURL: base });
+    const answer = await client.post('/api/login', { data });
+    if (!answer.ok()) throw new Error(`Anmeldung fehlgeschlagen: ${await answer.text()}`);
+    const { cookies } = await client.storageState();
+    await client.dispose();
+    return cookies;
+  };
+  const known = signedIn.get(base) ?? start();
+  signedIn.set(base, known);
+  return known;
+};
 
 export const openApp = async (
   address: string,
@@ -53,12 +73,7 @@ export const openApp = async (
     if (message.type() === 'error') console.error(`[Konsole] ${message.text()}`);
   });
   const login = process.env.KARTEI_LOGIN;
-  if (login) {
-    const split = login.indexOf(':');
-    const data = { name: login.slice(0, split), password: login.slice(split + 1) };
-    const answer = await context.request.post('/api/login', { data });
-    if (!answer.ok()) throw new Error(`Anmeldung fehlgeschlagen: ${await answer.text()}`);
-  }
+  if (login) await context.addCookies(await signIn(base, login));
   await page.goto(address, { waitUntil: 'networkidle' });
   return { page, context, close: () => browser.close() };
 };
