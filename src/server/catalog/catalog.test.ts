@@ -1,0 +1,261 @@
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { GameModule } from '#games/types.ts';
+import type { PriceHistory, SearchResult, SetInfo } from '#shared/api.ts';
+import type { PrintDetail } from '#shared/card.ts';
+import { dayNumber } from '#shared/days.ts';
+import { importCatalog } from '../db/catalog-writer.ts';
+import { openCatalogDb } from '../db/open.ts';
+import { GUEST, OWNER, pokemonSample, setPrice, type TestContext, TODAY, testContext, testServer } from '../testing.ts';
+import { counterpart, printDetail } from './detail.ts';
+import { priceHistory } from './history.ts';
+import { registerCatalog } from './routes.ts';
+import { importMoreCards, own } from './sample.ts';
+import { listSets } from './sets.ts';
+
+const DE = 'pokemon/german/perfect-order';
+const JA = 'pokemon/japanese/nihil-zero';
+const KO = 'pokemon/korean/nullifying-zero';
+
+let ctx: TestContext;
+beforeEach(async () => {
+  ctx = await testContext();
+});
+afterEach(() => ctx.close());
+
+const writeCatalog = (sql: string, ...params: unknown[]) => {
+  const db = openCatalogDb(ctx.paths.catalogDb);
+  db.prepare(sql).run(...params);
+  db.close();
+};
+
+describe('listSets', () => {
+  test('lists the sets of a language, newest first, with the distinct prints owned', async () => {
+    await importMoreCards(ctx);
+    own(ctx, OWNER.id, `${DE}/001`, { variantKey: 'non-holo', quantity: 4 });
+    own(ctx, OWNER.id, `${DE}/001`, { variantKey: 'reverse-holo' });
+    own(ctx, OWNER.id, `${DE}-old/012`);
+    own(ctx, OWNER.id, `${DE}/120`, { removed: true });
+    own(ctx, GUEST.id, `${DE}/086`);
+    own(ctx, OWNER.id, `${JA}/012`);
+    const sets = listSets(ctx, OWNER.id, 'pokemon', 'de');
+    expect(sets.map((set) => set.code)).toEqual(['POR', 'MEW', null, 'PR-SV', 'BS+', 'BIG']);
+    expect(sets[0]).toEqual({
+      key: DE,
+      name: 'Optimale Ordnung',
+      nameAlt: 'Perfect Order',
+      code: 'POR',
+      series: 'Mega-Entwicklung',
+      released: '2026-03-27',
+      total: 88,
+      game: 'pokemon',
+      lang: 'de',
+      prints: 4,
+      ownedPrints: 2,
+    });
+    expect(sets.slice(1).every((set) => set.ownedPrints === 0)).toBe(true);
+  });
+  test('counts only the prints that exist in the language', () => {
+    const list = (lang: string) =>
+      listSets(ctx, OWNER.id, 'cyberpunk', lang).map((set) => [set.name, set.lang, set.prints]);
+    expect(list('fr')).toEqual([['Welcome to Night City', 'fr', 2]]);
+    expect(list('en')).toEqual([
+      ['Welcome to Night City', 'en', 2],
+      ['Welcome to Night City (Beta)', 'en', 1],
+    ]);
+    expect(list('de')).toEqual([]);
+  });
+});
+
+describe('printDetail', () => {
+  test('brings text, the card in other languages, published figures and links', () => {
+    const games = ctx.games.map(
+      (game): GameModule => ({
+        ...game,
+        cardLinks: ({ name }) => [{ label: 'Shop', url: `https://shop.test/${name}` }],
+      }),
+    );
+    const detail = printDetail({ ...ctx, games }, OWNER.id, `${DE}/012`)!;
+    expect(detail).toMatchObject({ key: `${DE}/012`, name: 'Silvarro ex', owned: 0 });
+    expect(detail.text?.blocks[0]?.title).toBe('Phantomfeder');
+    expect(detail.siblings).toEqual([
+      { key: `${KO}/012`, lang: 'ko', setName: '니힐제로', number: '012/080' },
+      { key: `${JA}/012`, lang: 'ja', setName: 'ムニキスゼロ', number: '012/080' },
+    ]);
+    expect(detail.published).toEqual([
+      {
+        variantKey: 'holo',
+        source: 'cardmarket',
+        currency: 'EUR',
+        day: TODAY,
+        trend: 450,
+        avg7: 450,
+        avg30: 450,
+        avg: 450,
+        low: 450,
+      },
+    ]);
+    expect(detail.links).toEqual([{ label: 'Shop', url: 'https://shop.test/Silvarro ex' }]);
+  });
+  test('shows figures per variant and in their currency', () => {
+    const published = (key: string) =>
+      printDetail(ctx, OWNER.id, key)!.published.map((p) => [p.variantKey, p.source, p.currency, p.trend]);
+    expect(published(`${DE}/001`)).toEqual([
+      ['non-holo', 'cardmarket', 'EUR', 5],
+      ['reverse-holo', 'cardmarket', 'EUR', 20],
+    ]);
+    expect(published('cyberpunk/MS01-WNC/retail/168')).toEqual([['foil', 'tcgplayer', 'USD', 160000]]);
+  });
+  test('works for a renamed key, for a card without relatives and text, and not for an unknown one', () => {
+    expect(printDetail(ctx, OWNER.id, `${DE}-old/012`)).toMatchObject({ key: `${DE}/012`, text: { facts: [{}] } });
+    expect(printDetail(ctx, OWNER.id, `${DE}/086`)).toMatchObject({ text: null, siblings: [], published: [] });
+    expect(printDetail(ctx, OWNER.id, 'manual/1')).toBeNull();
+  });
+  test('gives every language its closest release before any language gets a second one', async () => {
+    const db = openCatalogDb(ctx.paths.catalogDb);
+    await importCatalog(db, 'pokemon', 1, async (out) => {
+      for (const lang of ['de', 'en', 'ja']) {
+        for (let year = 2000; year < 2030; year++) {
+          const setKey = `pokemon/${lang}/${year}`;
+          out.set({ key: setKey, lang, name: `Set ${year}`, released: `${year}-06-01` });
+          const variants = [{ key: 'holo', label: 'Holo' }];
+          out.print({
+            key: `${setKey}/1`,
+            setKey,
+            langs: [lang],
+            name: 'Hyperball',
+            number: '1',
+            group: 'ball',
+            variants,
+          });
+        }
+      }
+    });
+    db.close();
+    const { siblings } = printDetail(ctx, OWNER.id, 'pokemon/de/2010/1')!;
+    expect(siblings).toHaveLength(60);
+    expect(new Set(siblings.slice(0, 3).map((s) => s.lang))).toEqual(new Set(['de', 'en', 'ja']));
+    for (const lang of ['de', 'en', 'ja']) {
+      const years = siblings.filter((s) => s.lang === lang).map((s) => Math.abs(Number(s.setName.slice(4)) - 2010));
+      expect(years).toHaveLength(20);
+      expect(years).toEqual(years.toSorted((a, b) => a - b));
+    }
+  });
+});
+
+describe('counterpart', () => {
+  test('leads from one language to the other and back', () => {
+    expect(counterpart(ctx, `${DE}/012`, 'ja')).toBe(`${JA}/012`);
+    expect(counterpart(ctx, `${JA}/012`, 'de')).toBe(`${DE}/012`);
+    expect(counterpart(ctx, `${JA}/012`, 'fr')).toBeNull();
+    expect(counterpart(ctx, `${DE}/086`, 'ja')).toBeNull();
+    expect(counterpart(ctx, 'manual/1', 'de')).toBeNull();
+  });
+  test('stays with a print that exists in the language, else takes the print run that does', () => {
+    expect(counterpart(ctx, 'cyberpunk/MS01-WNC/retail/168', 'fr')).toBe('cyberpunk/MS01-WNC/retail/168');
+    expect(counterpart(ctx, 'cyberpunk/MS01-WNC/beta/011', 'fr')).toBe('cyberpunk/MS01-WNC/retail/011');
+  });
+  test('prefers an ordinary set over a closer reprint, and the same rarity within a set', async () => {
+    await importMoreCards(ctx);
+    expect(counterpart(ctx, 'pokemon/japanese/card-151/201', 'de')).toBe('pokemon/german/151/199');
+  });
+});
+
+describe('priceHistory', () => {
+  const addDay = (source: string, product: number, sub: string, day: string, value: number) =>
+    writeCatalog('INSERT INTO price_day VALUES (?, ?, ?, ?, ?)', source, product, sub, dayNumber(day), value);
+  const addOwn = (entry: number, day: string, value: number | null, quantity = 1) =>
+    ctx.db.prepare('INSERT INTO entry_day VALUES (?, ?, ?, ?)').run(entry, dayNumber(day), quantity, value);
+  const read = (key: string, variant = 'holo') => priceHistory(ctx, OWNER.id, key, variant).points;
+
+  test('ends with the current value', () => {
+    addDay('cardmarket', 1012, '', '2026-12-20', 500);
+    addDay('cardmarket', 1012, '', '2026-12-01', 400);
+    addDay('cardmarket', 1012, 'alt', '2026-12-10', 9999);
+    expect(read(`${DE}/012`)).toEqual([
+      { day: '2026-12-01', value: 400 },
+      { day: '2026-12-20', value: 500 },
+      { day: TODAY, value: 450 },
+    ]);
+    addDay('cardmarket', 1012, '', TODAY, 440);
+    expect(read(`${DE}-old/012`).at(-1)).toEqual({ day: TODAY, value: 450 });
+    expect(read(`${DE}/012`)).toHaveLength(3);
+  });
+  test('does not pretend that an old value is from today', () => {
+    addDay('cardmarket', 1012, '', '2026-11-01', 400);
+    setPrice(ctx.paths, 'cardmarket', 1012, '', 420, '2026-11-20');
+    expect(read(`${DE}/012`).at(-1)).toEqual({ day: '2026-11-20', value: 420 });
+  });
+  test('reads TCGplayer where Cardmarket has nothing', () => {
+    addDay('tcgplayer', 715168, 'Foil', '2026-12-01', 150000);
+    expect(read('cyberpunk/MS01-WNC/retail/168', 'foil')).toEqual([
+      { day: '2026-12-01', value: 150000 },
+      { day: TODAY, value: 160000 },
+    ]);
+  });
+  test("falls back to the user's own values, then to today's value alone", () => {
+    expect(read(`${DE}/001`, 'non-holo')).toEqual([{ day: TODAY, value: 5 }]);
+    const a = own(ctx, OWNER.id, `${DE}/001`, { variantKey: 'non-holo' });
+    const b = own(ctx, OWNER.id, `${DE}/001`, { variantKey: 'non-holo' });
+    const foreign = own(ctx, GUEST.id, `${DE}/001`, { variantKey: 'non-holo' });
+    addOwn(a, '2026-12-27', 4);
+    addOwn(a, '2026-12-28', 10, 3);
+    addOwn(b, '2026-12-28', 6, 1);
+    addOwn(b, '2026-12-29', null);
+    addOwn(foreign, '2026-12-26', 777);
+    expect(read(`${DE}/001`, 'non-holo')).toEqual([
+      { day: '2026-12-27', value: 4 },
+      { day: '2026-12-28', value: 9 },
+    ]);
+  });
+  test('covers cards entered by hand and unknown ones', () => {
+    addOwn(own(ctx, OWNER.id, 'manual/7', { variantKey: 'normal' }), '2026-12-28', 1500);
+    expect(read('manual/7', 'normal')).toEqual([{ day: '2026-12-28', value: 1500 }]);
+    expect(read('pokemon/unknown/1')).toEqual([]);
+    expect(read(`${DE}/086`, 'non-holo')).toEqual([]);
+  });
+});
+
+describe('routes', () => {
+  const get = async <T>(url: string) => {
+    const app = testServer(ctx, [registerCatalog]);
+    const answer = await app.inject(url);
+    await app.close();
+    return { status: answer.statusCode, body: answer.json() as T };
+  };
+
+  test('answer what they promise', async () => {
+    const search = await get<SearchResult>('/api/catalog/search?q=silvarro%2012&game=&lang=ja&set=&offset=');
+    expect(search.body.prints.map((print) => print.key)).toEqual([`${JA}/012`]);
+    expect(search.body.next).toBeNull();
+    expect((await get<SearchResult>('/api/catalog/search')).body).toEqual({ prints: [], next: null });
+    expect((await get<SetInfo[]>('/api/catalog/sets?game=pokemon&lang=ko')).body).toHaveLength(1);
+    expect((await get<PrintDetail>(`/api/catalog/print?key=${DE}/012`)).body.name).toBe('Silvarro ex');
+    const history = await get<PriceHistory>(`/api/prices/history?print=${DE}/012&variant=holo`);
+    expect(history.body.points).toEqual([{ day: TODAY, value: 450 }]);
+  });
+  test('refuse nonsense in German', async () => {
+    for (const url of [
+      '/api/catalog/search?q=a&offset=-1',
+      '/api/catalog/search?q=a&offset=abc',
+      '/api/catalog/search?q=a&q=b',
+      '/api/catalog/search?q=a&game=chess',
+      '/api/catalog/search?q=a&lang=%25',
+      `/api/catalog/search?q=${'a'.repeat(201)}`,
+      '/api/catalog/sets?game=pokemon',
+      '/api/catalog/print',
+      '/api/prices/history?print=x',
+    ]) {
+      const { status, body } = await get<{ message: string }>(url);
+      expect(status, url).toBe(400);
+      expect(body.message, url).toContain('Ungültige Angaben');
+    }
+    expect((await get('/api/catalog/print?key=pokemon/x')).status).toBe(404);
+  });
+});
+
+test('an import without the printed text still shows the card', async () => {
+  const db = openCatalogDb(ctx.paths.catalogDb);
+  await importCatalog(db, 'pokemon', 1, (out) => pokemonSample({ ...out, text: () => {} }));
+  db.close();
+  expect(printDetail(ctx, OWNER.id, `${DE}/012`)?.text).toBeNull();
+});

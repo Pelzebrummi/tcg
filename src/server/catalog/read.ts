@@ -162,11 +162,16 @@ export const readSummaries = (db: Db, ids: readonly number[], userId: number, to
   const owned = new Map(
     db
       .prepare(
-        `SELECT print_key, sum(quantity) FROM main.entry
-         WHERE user_id = ? AND removed_at IS NULL AND print_key IN (${marks(keys)}) GROUP BY print_key`,
+        `SELECT key, sum(quantity) FROM (
+           SELECT print_key AS key, quantity FROM main.entry
+           WHERE user_id = ? AND removed_at IS NULL AND print_key IN (${marks(keys)})
+           UNION ALL -- entries that still carry the key from before the source renamed it
+           SELECT m.new_key, e.quantity FROM cat.moved m CROSS JOIN main.entry e ON e.print_key = m.old_key
+           WHERE m.new_key IN (${marks(keys)}) AND e.user_id = ? AND e.removed_at IS NULL
+         ) GROUP BY key`,
       )
       .raw()
-      .all(userId, ...keys) as [string, number][],
+      .all(userId, ...keys, ...keys, userId) as [string, number][],
   );
   const byId = new Map(
     facts.map((row) => [

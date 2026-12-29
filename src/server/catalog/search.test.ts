@@ -1,0 +1,193 @@
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { importCatalog } from '../db/catalog-writer.ts';
+import { openCatalogDb } from '../db/open.ts';
+import { GUEST, OWNER, pokemonSample, type TestContext, testContext } from '../testing.ts';
+import { importMoreCards, own } from './sample.ts';
+import { type SearchQuery, searchPrints } from './search.ts';
+
+let ctx: TestContext;
+beforeAll(async () => {
+  ctx = await testContext();
+  await importMoreCards(ctx);
+});
+afterAll(() => ctx.close());
+
+const search = (q: string, more: Omit<SearchQuery, 'q'> = {}) => searchPrints(ctx, OWNER.id, { q, ...more });
+/** Keys without the game, best first. */
+const found = (q: string, more: Omit<SearchQuery, 'q'> = {}) =>
+  search(q, more).prints.map((print) => print.key.replace('pokemon/', ''));
+
+describe('finds cards the way people type them', () => {
+  test('by name and number', () => {
+    expect(found('glurak 199')).toEqual(['german/151/199', 'english/151/199']);
+  });
+  test('by set code and printed number', () => {
+    expect(found('MEW 199/165')).toEqual(['german/151/199', 'english/151/199']);
+    expect(found('mew 199 / 165')).toEqual(['german/151/199', 'english/151/199']);
+    expect(found('por 12')).toEqual(['german/perfect-order/012']);
+    expect(found('POR 012/088')).toEqual(['german/perfect-order/012']);
+    expect(found('mew 199/88')).toEqual([]);
+    expect(found('bs 4')).toEqual(['german/base-set/4']);
+    expect(found('BS+ 4')).toEqual(['german/base-set/4']);
+  });
+  test('by name in any language', () => {
+    expect(found('リザードン')).toEqual(['japanese/card-151/201']);
+    expect(found('Decidueye')).toHaveLength(3);
+    expect(found('silvarro')).toHaveLength(3);
+    expect(found('모크나이퍼')).toEqual(['korean/nullifying-zero/012']);
+  });
+  test('by parts of words, short ones from their beginning', () => {
+    expect(found('zard ex')).toEqual([
+      'german/151/006',
+      'german/151/199',
+      'german/reprints/7',
+      'english/151/199',
+      'japanese/card-151/201',
+    ]);
+    expect(found('zard x')).toEqual([]);
+    expect(found('団の')).toEqual(['japanese/card-151/150']);
+    expect(found('♀')).toEqual(['german/promos/100']);
+  });
+  test('by a promo number with letters, and by the digits alone', () => {
+    expect(found('TG05')).toEqual(['german/promos/TG05']);
+    expect(found('tg5/tg30')).toEqual(['german/promos/TG05']);
+    expect(found('500')).toEqual(['german/promos/500']);
+    expect(search('johnny 11').prints.map((print) => print.number)).toEqual(['011', 'β011']);
+  });
+  test('by the name of the set', () => {
+    expect(found('optimale 86')).toEqual(['german/perfect-order/086']);
+    expect(found('perfect order webarak')).toEqual(['german/perfect-order/001']);
+  });
+  test('while a word is still being typed', () => {
+    for (const typed of ['g', 'gl', 'glu', 'glurak', 'glurak 199/', 'glurak 199/1', 'glurak 199/16'])
+      expect(found(typed), typed).toContain('german/151/199');
+  });
+  test('without accents and in any case', () => {
+    expect(found('EVOLI').sort()).toEqual(['german/promos/500', 'german/promos/TG05']);
+    expect(found('évoli').sort()).toEqual(['german/promos/500', 'german/promos/TG05']);
+  });
+});
+
+describe('order', () => {
+  test('puts exact names and numbers first', () => {
+    expect(found('glurak')[0]).toBe('german/base-set/4');
+    expect(found('ジュナイパーex', { lang: 'ja' })[0]).toBe('japanese/nihil-zero/012');
+    expect(found('n')[0]).toBe('german/promos/105');
+    expect(found('5')[0]).toBe('german/big/005');
+    expect(found('5')).toContain('german/promos/TG05');
+    expect(found('151')[0]).toBe('german/151/151');
+  });
+  test('puts matches in the name of the set last', () => {
+    expect(found('ex').slice(-3)).toEqual(['german/promos/105', 'german/promos/500', 'german/promos/TG05']);
+  });
+  test("then prefers the user's language and the newest set", () => {
+    expect(found('silvarro ex')).toEqual([
+      'german/perfect-order/012',
+      'korean/nullifying-zero/012',
+      'japanese/nihil-zero/012',
+    ]);
+    ctx.db.prepare('UPDATE user SET settings = ? WHERE id = ?').run('{"preferredLang":{"pokemon":"ja"}}', GUEST.id);
+    expect(searchPrints(ctx, GUEST.id, { q: 'silvarro ex' }).prints[0]!.lang).toBe('ja');
+    expect(found('silvarro ex')[0]).toBe('german/perfect-order/012');
+  });
+});
+
+describe('filters', () => {
+  test('by game, language and set', () => {
+    expect(found('ex', { lang: 'ja' })).toEqual(['japanese/nihil-zero/012', 'japanese/card-151/201']);
+    expect(found('glurak', { set: 'pokemon/german/base-set' })).toEqual(['german/base-set/4']);
+    expect(found('johnny', { game: 'pokemon' })).toEqual([]);
+  });
+  test('find prints that exist in several languages in each of them', () => {
+    expect(found('johnny', { game: 'cyberpunk', lang: 'fr' })).toEqual([
+      'cyberpunk/MS01-WNC/retail/011',
+      'cyberpunk/MS01-WNC/retail/168',
+    ]);
+    expect(found('johnny', { game: 'cyberpunk', lang: 'en' })).toHaveLength(3);
+  });
+});
+
+test('lists a whole set by number, page by page without gaps or repetitions', () => {
+  const pages = [];
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const page = search('', { set: 'pokemon/german/big', offset });
+    pages.push(page.prints.map((print) => print.number));
+    offset = page.next;
+  }
+  expect(pages.map((page) => page.length)).toEqual([60, 60, 10]);
+  expect(pages.flat()).toEqual(Array.from({ length: 130 }, (_, i) => String(i + 1).padStart(3, '0')));
+});
+
+test('pages through matches without repetitions', () => {
+  const first = search('testmon');
+  const second = search('testmon', { offset: first.next! });
+  const third = search('testmon', { offset: second.next! });
+  expect(new Set([...first.prints, ...second.prints, ...third.prints].map((print) => print.key)).size).toBe(130);
+  expect(third.next).toBeNull();
+  expect(search('testmon', { offset: 5000 })).toEqual({ prints: [], next: null });
+});
+
+test('finds nothing without a question', () => {
+  for (const q of ['', '   ', '"', '%', '*', '-', '„“', '\u0000', '\u200b']) expect(found(q), q).toEqual([]);
+  expect(found('', { set: 'pokemon/unknown' })).toEqual([]);
+});
+
+test('takes special characters as they are', () => {
+  for (const q of [
+    '"glurak" 199',
+    'glurak* 199',
+    "'glurak' (199)",
+    'glurak, 199!',
+    'glurak\u0000 199',
+    'ｇｌｕｒａｋ １９９',
+  ])
+    expect(found(q), q).toEqual(['german/151/199', 'english/151/199']);
+  for (const q of [
+    'glurak AND 199',
+    'names:glurak',
+    'a"b',
+    '%_%',
+    'glurak OR',
+    "x'; DROP TABLE print; --",
+    '\ud800',
+    '199/',
+    '/',
+    '😀',
+  ])
+    expect(() => found(q), q).not.toThrow();
+  expect(found('gl%k')).toEqual([]);
+  expect(found('gl_rak')).toEqual([]);
+});
+
+test('needs every word, however many there are', () => {
+  expect(found('glurak pikachu')).toEqual([]);
+  expect(found('glurak ex mew 199/165 charizard 151 glurak ex')).toEqual(['german/151/199', 'english/151/199']);
+  expect(found('glurak ex mew 199/165 charizard 151 pikachu')).toEqual([]);
+});
+
+test('counts what the user owns, also under a renamed key', () => {
+  own(ctx, OWNER.id, 'pokemon/german/perfect-order/012', { quantity: 2 });
+  own(ctx, OWNER.id, 'pokemon/german/perfect-order-old/012');
+  own(ctx, OWNER.id, 'pokemon/german/perfect-order/012', { removed: true });
+  own(ctx, GUEST.id, 'pokemon/german/perfect-order-old/012', { quantity: 9 });
+  expect(search('por 12').prints[0]!.owned).toBe(3);
+});
+
+test('sees a new import at once', async () => {
+  expect(found('glurak')).not.toEqual([]);
+  const db = openCatalogDb(ctx.paths.catalogDb);
+  db.exec(`DELETE FROM print WHERE game = 'pokemon'; UPDATE card_set SET prints = 0`);
+  await importCatalog(db, 'pokemon', 1, pokemonSample);
+  db.close();
+  expect(found('glurak')).toEqual([]);
+  expect(found('por 12')).toEqual(['german/perfect-order/012']);
+});
+
+test('answers without a catalogue', () => {
+  const db = openCatalogDb(ctx.paths.catalogDb);
+  db.exec(`DELETE FROM print; DELETE FROM card_set; DELETE FROM search; DELETE FROM search_short;
+    UPDATE meta SET value = 'empty' WHERE key = 'cards-revision'`);
+  db.close();
+  expect(found('glurak 199')).toEqual([]);
+});

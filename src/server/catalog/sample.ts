@@ -1,0 +1,74 @@
+import type { CatalogWriter, PrintInput } from '#games/types.ts';
+import { importCatalog } from '../db/catalog-writer.ts';
+import { openCatalogDb } from '../db/open.ts';
+import { cyberpunkSample, pokemonSample, type TestContext } from '../testing.ts';
+
+// Shared by the tests of this folder. Not imported by the app.
+
+const card = (setKey: string, lang: string, id: string, name: string, more: Partial<PrintInput> = {}): PrintInput => ({
+  key: `${setKey}/${id}`,
+  setKey,
+  langs: [lang],
+  name,
+  number: id,
+  variants: [{ key: 'holo', label: 'Holo' }],
+  ...more,
+});
+
+/** Made-up cards on top of the common sample: short names, promos, reprints and a set of more than one page. */
+const moreCards = async (out: CatalogWriter): Promise<void> => {
+  await pokemonSample(out);
+  const set = (key: string, lang: string, name: string, code: string | null, released: string | null) => {
+    out.set({ key: `pokemon/${key}`, lang, name, code, released, total: 165 });
+    return `pokemon/${key}`;
+  };
+  const mew = set('german/151', 'de', '151', 'MEW', '2023-09-22');
+  const mewEn = set('english/151', 'en', '151', 'MEW', '2023-09-22');
+  const ja = set('japanese/card-151', 'ja', 'ポケモンカード151', 'SV2a', '2023-06-16');
+  const classic = set('german/base-set', 'de', 'Grundset', 'BS+', '1999-12-01');
+  const promo = set('german/promos', 'de', 'EX-Promokarten', 'PR-SV', '2023-03-31');
+  const later = set('german/reprints', 'de', 'Nachdrucke', null, '2023-06-20');
+  const big = set('german/big', 'de', 'Riesenset', 'BIG', null);
+  const zard = { group: 'charizard-1', aka: ['Charizard ex', 'Glurak'], rarityRank: 9 };
+
+  out.print(card(mew, 'de', '199', 'Glurak ex', { ...zard, number: '199/165' }));
+  out.print(card(mew, 'de', '006', 'Glurak ex', { ...zard, number: '006/165', rarityRank: 5 }));
+  out.print(card(mew, 'de', '151', 'Mew ex', { number: '151/165' }));
+  out.print(card(mewEn, 'en', '199', 'Charizard ex', { ...zard, nameAlt: 'Glurak ex', number: '199/165' }));
+  out.print(card(ja, 'ja', '201', 'リザードンex', { ...zard, nameAlt: 'Glurak ex', number: '201/165' }));
+  out.print(card(ja, 'ja', '150', 'R団のミュウツー', { nameAlt: 'Team Rockets Mewtu', number: '150/165' }));
+  out.print(card(later, 'de', '7', 'Glurak ex', { ...zard, reprint: true }));
+  out.print(card(classic, 'de', '4', 'Glurak', { aka: ['Charizard'], number: '4/102', image: 'dd04' }));
+  out.print(card(promo, 'de', 'TG05', 'Evoli', { number: 'TG05/TG30' }));
+  out.print(card(promo, 'de', '500', 'Évoli', { number: 'No. 500' }));
+  out.print(card(promo, 'de', '105', 'N', { number: '105/124' }));
+  out.print(card(promo, 'de', '100', 'Nidoran ♀', { number: '100%"*' }));
+  for (let i = 1; i <= 130; i++) out.print(card(big, 'de', String(i).padStart(3, '0'), `Testmon ${i % 7}`));
+};
+
+export const importMoreCards = async (ctx: TestContext): Promise<void> => {
+  const db = openCatalogDb(ctx.paths.catalogDb);
+  try {
+    await importCatalog(db, 'pokemon', 1, moreCards);
+    await importCatalog(db, 'cyberpunk', 1, cyberpunkSample);
+  } finally {
+    db.close();
+  }
+};
+
+/** Puts a card into a user's collection without the collection feature. */
+export const own = (
+  ctx: TestContext,
+  userId: number,
+  printKey: string,
+  { variantKey = 'holo', quantity = 1, removed = false } = {},
+): number => {
+  const { lastInsertRowid } = ctx.db
+    .prepare(
+      `INSERT INTO main.entry (user_id, game, print_key, variant_key, lang, condition, quantity, facts, added_at,
+         updated_at, removed_at)
+       VALUES (?, ?, ?, ?, 'de', 'NM', ?, '{}', '', ?, ?)`,
+    )
+    .run(userId, printKey.split('/')[0], printKey, variantKey, quantity, '', removed ? 'x' : null);
+  return Number(lastInsertRowid);
+};
