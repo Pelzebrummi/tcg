@@ -1,9 +1,18 @@
+import { GAMES } from '#games/index.ts';
 import type { Settings } from '#shared/api.ts';
 import { DEFAULT_FACTORS } from '#shared/conditions.ts';
 import type { Db } from '../db/open.ts';
 
+/** German where a game is printed in German, otherwise its main language. */
+const preferredLang = Object.fromEntries(
+  GAMES.map(({ meta: { id, languages } }) => [
+    id,
+    languages.some(({ code }) => code === 'de') ? 'de' : languages[0]!.code,
+  ]),
+);
+
 export const defaultSettings = (): Settings => ({
-  preferredLang: { pokemon: 'de', cyberpunk: 'en' },
+  preferredLang,
   defaultCondition: 'NM',
   keepPhotos: true,
   seriesMode: false,
