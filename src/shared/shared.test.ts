@@ -1,0 +1,125 @@
+import { describe, expect, test } from 'vitest';
+import { addDays, berlinTime, dayFromNumber, dayNumber, dayOf, daysBetween, formatDay, isDay } from './days.ts';
+import { centsOf, formatChange, formatMoney, formatPlain, parseMoney } from './money.ts';
+import { fold, numberSort, shortNumber } from './text.ts';
+import { holdBack, marketValue, type RawPrice } from './valuation.ts';
+
+const raw = (r: Partial<RawPrice>): RawPrice => ({ trend: null, avg7: null, avg30: null, avg: null, low: null, ...r });
+
+describe('days', () => {
+  test('uses the calendar day in Berlin', () => {
+    expect(dayOf(new Date('2026-12-29T22:59:00Z'))).toBe('2026-12-29');
+    expect(dayOf(new Date('2026-12-29T23:30:00Z'))).toBe('2026-12-30');
+    expect(dayOf(new Date('2026-07-01T22:30:00Z'))).toBe('2026-07-02');
+    expect(berlinTime(new Date('2026-12-29T03:30:00Z'))).toEqual({ day: '2026-12-29', hour: 4, minute: 30 });
+    expect(berlinTime(new Date('2026-12-29T23:05:00Z'))).toEqual({ day: '2026-12-30', hour: 0, minute: 5 });
+  });
+  test('calculates across months and years', () => {
+    expect(addDays('2026-12-29', 5)).toBe('2027-01-03');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+    expect(daysBetween('2026-12-29', '2027-01-03')).toBe(5);
+    expect(dayFromNumber(dayNumber('2026-12-29'))).toBe('2026-12-29');
+  });
+  test('recognises valid days only', () => {
+    expect(isDay('2026-02-29')).toBe(false);
+    expect(isDay('2028-02-29')).toBe(true);
+    expect(isDay('29.12.2026')).toBe(false);
+    expect(formatDay('2026-12-29')).toBe('29.12.2026');
+  });
+});
+
+describe('money', () => {
+  test.each([
+    ['1.234,50', 123450],
+    ['1234,5', 123450],
+    ['12.50', 1250],
+    ['12.5', 1250],
+    ['1.234', 123400],
+    ['1,234.50', 123450],
+    ['1.234.567', 123456700],
+    [' 12 € ', 1200],
+    ['0,05', 5],
+    ['0', 0],
+  ])('reads %s', (text, cents) => expect(parseMoney(text)).toBe(cents));
+  test.each(['', 'abc', '-5', '1,234', '12,345', ',', '99999999999'])('refuses %s', (text) => {
+    expect(parseMoney(text)).toBe(null);
+  });
+  test('writes German amounts', () => {
+    expect(formatMoney(123450)).toBe('1.234,50\u00a0€');
+    expect(formatPlain(123450)).toBe('1234,50');
+    expect(formatChange(150)).toBe('+1,50\u00a0€');
+    expect(formatChange(0)).toBe('0,00\u00a0€');
+  });
+  test('treats zero in price files as missing', () => {
+    expect(centsOf(19.99)).toBe(1999);
+    expect(centsOf(0)).toBe(null);
+    expect(centsOf(null)).toBe(null);
+    expect(centsOf(0.004)).toBe(1);
+  });
+});
+
+describe('text', () => {
+  test('makes names comparable', () => {
+    expect(fold('  Pokémon  Straße ')).toBe('pokemon strasse');
+    expect(fold('Ｍｅｗ　ｅｘ')).toBe('mew ex');
+    expect(fold('Farfetch’d')).toBe("farfetch'd");
+    expect(fold('ガマゲロゲ')).toBe('ガマゲロゲ');
+    expect(fold('Ärger')).toBe('arger');
+  });
+  test('shortens numbers the way people type them', () => {
+    expect(shortNumber('012/088')).toBe('12');
+    expect(shortNumber('TG05/TG30')).toBe('TG5');
+    expect(shortNumber('005a')).toBe('5A');
+    expect(shortNumber('β011')).toBe('Β11');
+    expect(shortNumber('000')).toBe('0');
+  });
+  test('sorts numbers naturally', () => {
+    const list = ['TG05', '10', '2', '005b', '005a', 'TG04/TG30', '102/102', '005'];
+    expect(list.toSorted((a, b) => numberSort(a) - numberSort(b))).toEqual([
+      '2',
+      '005',
+      '005a',
+      '005b',
+      '10',
+      '102/102',
+      'TG04/TG30',
+      'TG05',
+    ]);
+    expect(numberSort(null)).toBeGreaterThan(numberSort('ZZZ999999'));
+  });
+});
+
+describe('marketValue', () => {
+  test('takes the median, so one broken figure does no harm', () => {
+    expect(marketValue(raw({ trend: 2, avg7: 510, avg30: 500 }))).toEqual({ value: 500, flags: ['thin'] });
+    expect(marketValue(raw({ trend: 480, avg7: 510, avg30: 500 }))).toEqual({ value: 500, flags: [] });
+  });
+  test('takes the mean of two, or the lower one when they contradict each other', () => {
+    expect(marketValue(raw({ trend: 100, avg30: 200 }))).toEqual({ value: 150, flags: [] });
+    expect(marketValue(raw({ trend: 100, avg30: 301 }))).toEqual({ value: 100, flags: ['thin'] });
+  });
+  test('falls back to the overall average', () => {
+    expect(marketValue(raw({ trend: 0, avg: 120 }))).toEqual({ value: 120, flags: [] });
+  });
+  test('never takes an asking price for a value', () => {
+    expect(marketValue(raw({ low: 1_500_000 }))).toEqual({ value: null, flags: ['offer'] });
+    expect(marketValue(raw({}))).toEqual({ value: null, flags: [] });
+  });
+});
+
+describe('holdBack', () => {
+  const next = { value: 2, flags: [] };
+  test('keeps the old value for a week when the new one is absurd', () => {
+    expect(holdBack({ value: 5000, day: '2026-12-28' }, next, '2026-12-29')).toEqual({ value: 5000, flags: ['held'] });
+    expect(holdBack({ value: 5000, day: '2026-12-28' }, { value: 25001, flags: [] }, '2026-12-29').value).toBe(5000);
+    expect(holdBack({ value: 5000, day: '2026-12-20' }, next, '2026-12-29')).toEqual(next);
+  });
+  test('lets normal changes and cheap cards pass', () => {
+    expect(holdBack({ value: 5000, day: '2026-12-28' }, { value: 1000, flags: [] }, '2026-12-29').value).toBe(1000);
+    expect(holdBack({ value: 499, day: '2026-12-28' }, next, '2026-12-29').value).toBe(2);
+    expect(holdBack(null, next, '2026-12-29').value).toBe(2);
+  });
+  test('does not invent a value when there is none today', () => {
+    expect(holdBack({ value: 5000, day: '2026-12-28' }, { value: null, flags: [] }, '2026-12-29').value).toBe(null);
+  });
+});

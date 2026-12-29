@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "lib": ["es2024", "esnext.iterator", "esnext.collection"],
+    "types": ["node"]
+  },
+  "include": ["src/server", "src/games", "src/shared", "tools", "tests", "*.config.ts"]
+}

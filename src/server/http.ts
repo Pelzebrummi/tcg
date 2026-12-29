@@ -1,0 +1,43 @@
+import type { FastifyInstance } from 'fastify';
+import type { z } from 'zod';
+import type { ApiError } from '#shared/api.ts';
+import { log } from './log.ts';
+
+/** An error whose German message may be shown to the user. */
+export class HttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export const badRequest = (message: string): HttpError => new HttpError(400, 'bad-request', message);
+export const notFound = (message = 'Nicht gefunden.'): HttpError => new HttpError(404, 'not-found', message);
+export const conflict = (message: string): HttpError => new HttpError(409, 'conflict', message);
+
+/** Validates input from outside. */
+export const parse = <T extends z.ZodType>(schema: T, input: unknown): z.output<T> => {
+  const result = schema.safeParse(input);
+  if (result.success) return result.data;
+  const where = result.error.issues.map((issue) => issue.path.join('.') || 'Anfrage').join(', ');
+  throw badRequest(`Ungültige Angaben: ${where}`);
+};
+
+export const registerErrors = (app: FastifyInstance): void => {
+  app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    const status = error instanceof HttpError ? error.status : (error.statusCode ?? 500);
+    const body: ApiError =
+      error instanceof HttpError
+        ? { code: error.code, message: error.message }
+        : status === 413
+          ? { code: 'too-large', message: 'Die Datei ist zu groß.' }
+          : status < 500
+            ? { code: 'bad-request', message: 'Die Anfrage war ungültig.' }
+            : { code: 'internal', message: 'Auf dem Server ist ein Fehler aufgetreten.' };
+    if (status >= 500) log.error(`${request.method} ${request.url.split('?')[0]}`, error);
+    return reply.status(status).send(body);
+  });
+};

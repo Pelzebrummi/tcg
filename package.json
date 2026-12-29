@@ -1,0 +1,71 @@
+{
+  "name": "kartei",
+  "version": "1.0.0",
+  "description": "Selbst gehostete Sammlungsverwaltung für Pokémon, Cyberpunk und weitere Sammelkartenspiele",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "imports": {
+    "#shared/*": "./src/shared/*",
+    "#games/*": "./src/games/*",
+    "#server/*": "./src/server/*",
+    "#web/*": "./src/web/*"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c blue,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "node --watch --watch-path=src/server --watch-path=src/shared --watch-path=src/games src/server/main.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node src/server/main.ts",
+    "typecheck": "concurrently -g --raw \"tsc -p tsconfig.server.json\" \"tsc -p tsconfig.web.json\"",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm run test"
+  },
+  "dependencies": {
+    "@fastify/compress": "9.4.3",
+    "@fastify/cookie": "11.1.6",
+    "@fastify/static": "11.0.0",
+    "better-sqlite3": "13.2.0",
+    "fastify": "5.12.10",
+    "fontkit": "3.1.1",
+    "onnxruntime-node": "1.31.1",
+    "pdfkit": "0.21.0",
+    "sharp": "0.35.6",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.10.0",
+    "@biomejs/biome": "2.6.12",
+    "@phosphor-icons/react": "2.1.10",
+    "@playwright/test": "1.66.1",
+    "@tanstack/react-query": "5.109.0",
+    "@tanstack/react-query-persist-client": "5.109.0",
+    "@tanstack/react-virtual": "3.15.5",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.12",
+    "@types/pdfkit": "0.17.7",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@types/yauzl": "3.4.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "concurrently": "10.1.0",
+    "fake-indexeddb": "6.2.9",
+    "happy-dom": "21.0.4",
+    "idb-keyval": "6.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "workbox-precaching": "7.4.1"
+  }
+}

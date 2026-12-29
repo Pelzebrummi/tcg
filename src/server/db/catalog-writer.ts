@@ -1,0 +1,199 @@
+import { gzipSync } from 'node:zlib';
+import type { CatalogWriter, PriceRef } from '#games/types.ts';
+import { fold, numberSort, shortNumber } from '#shared/text.ts';
+import type { Db } from './open.ts';
+
+export interface ImportStats {
+  sets: number;
+  prints: number;
+  variants: number;
+  priced: number;
+}
+
+export class ImportRefused extends Error {}
+
+/** Current number of prints of a game. */
+export const countPrints = (db: Db, game: string): number =>
+  db.prepare('SELECT coalesce(sum(prints), 0) FROM card_set WHERE game = ?').pluck().get(game) as number;
+
+/** Key under which previousPrices() lists a variant. */
+export const priceKey = (printKey: string, variantKey: string): string => `${printKey}|${variantKey}`;
+
+export const readPriceRefs = (db: Db, game: string): Map<string, PriceRef> => {
+  const rows = db
+    .prepare(
+      `SELECT p.key AS print, v.key AS variant, v.cm_product, v.cm_sub, v.tcg_product, v.tcg_sub, v.estimate
+       FROM variant v JOIN print p ON p.id = v.print_id
+       WHERE p.game = ? AND (v.cm_product IS NOT NULL OR v.tcg_product IS NOT NULL)`,
+    )
+    .iterate(game) as Iterable<{
+    print: string;
+    variant: string;
+    cm_product: number | null;
+    cm_sub: string | null;
+    tcg_product: number | null;
+    tcg_sub: string | null;
+    estimate: number;
+  }>;
+  const refs = new Map<string, PriceRef>();
+  for (const row of rows) {
+    refs.set(priceKey(row.print, row.variant), {
+      ...(row.cm_product !== null && { cardmarket: { product: row.cm_product, alt: row.cm_sub === 'alt' } }),
+      ...(row.tcg_product !== null && { tcgplayer: { product: row.tcg_product, sub: row.tcg_sub ?? '' } }),
+      ...(row.estimate === 1 && { estimate: true }),
+    });
+  }
+  return refs;
+};
+
+/**
+ * Replaces the catalogue of one game in a single transaction. Readers see the old catalogue until everything is
+ * written, and an interrupted or implausible import leaves it as it was.
+ */
+export const importCatalog = async (
+  db: Db,
+  game: string,
+  minPrints: number,
+  load: (out: CatalogWriter) => Promise<void>,
+): Promise<ImportStats> => {
+  const before = countPrints(db, game);
+  const stats: ImportStats = { sets: 0, prints: 0, variants: 0, priced: 0 };
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('DELETE FROM search WHERE rowid IN (SELECT id FROM print WHERE game = ?)').run(game);
+    db.prepare('DELETE FROM variant WHERE print_id IN (SELECT id FROM print WHERE game = ?)').run(game);
+    db.prepare('DELETE FROM print WHERE game = ?').run(game);
+    db.prepare('DELETE FROM card_text WHERE set_id IN (SELECT id FROM card_set WHERE game = ?)').run(game);
+    db.prepare('DELETE FROM card_set WHERE game = ?').run(game);
+    db.prepare('DELETE FROM moved WHERE game = ?').run(game);
+
+    const addSet = db.prepare(
+      `INSERT INTO card_set (key, game, lang, name, name_alt, code, series, released, total)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const addPrint = db.prepare(
+      `INSERT INTO print (key, game, set_id, langs, name, name_alt, number, number_short, number_sort, rarity,
+         rarity_rank, category, artist, image, attrs, card_group, refs, reprint)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const addVariant = db.prepare(
+      `INSERT INTO variant (print_id, position, key, label, finish, edition, stamp, tell, image, foil, is_default,
+         cm_product, cm_sub, tcg_product, tcg_sub, estimate)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const addNames = db.prepare('INSERT INTO search (rowid, names) VALUES (?, ?)');
+    const addText = db.prepare('INSERT OR REPLACE INTO card_text VALUES (?, ?)');
+    const addMoved = db.prepare('INSERT OR REPLACE INTO moved VALUES (?, ?, ?)');
+
+    const sets = new Map<string, { id: number; prints: number }>();
+    const setOf = (key: string) => {
+      const set = sets.get(key);
+      if (!set) throw new Error(`Set ${key} was not written before its prints`);
+      return set;
+    };
+    const own = (key: string) => {
+      if (!key.startsWith(`${game}/`)) throw new Error(`Key ${key} does not start with ${game}/`);
+      return key;
+    };
+
+    await load({
+      set: (s) => {
+        const { lastInsertRowid } = addSet.run(
+          own(s.key),
+          game,
+          s.lang,
+          s.name,
+          s.nameAlt && s.nameAlt !== s.name ? s.nameAlt : null,
+          s.code ?? null,
+          s.series ?? null,
+          s.released ?? null,
+          s.total ?? null,
+        );
+        sets.set(s.key, { id: Number(lastInsertRowid), prints: 0 });
+        stats.sets++;
+      },
+      print: (p) => {
+        const set = setOf(p.setKey);
+        if (p.langs.length === 0) throw new Error(`Print ${p.key} has no language`);
+        if (p.variants.length === 0) throw new Error(`Print ${p.key} has no variant`);
+        const nameAlt = p.nameAlt && p.nameAlt !== p.name ? p.nameAlt : null;
+        const id = Number(
+          addPrint.run(
+            own(p.key),
+            game,
+            set.id,
+            p.langs.join(','),
+            p.name,
+            nameAlt,
+            p.number ?? null,
+            p.number ? shortNumber(p.number) : null,
+            numberSort(p.number ?? null),
+            p.rarity ?? null,
+            p.rarityRank ?? 0,
+            p.category ?? null,
+            p.artist ?? null,
+            p.image ?? null,
+            JSON.stringify(p.attrs ?? {}),
+            p.group ?? null,
+            JSON.stringify(p.refs ?? {}),
+            p.reprint ? 1 : 0,
+          ).lastInsertRowid,
+        );
+        addNames.run(id, [...new Set([p.name, nameAlt ?? '', ...(p.aka ?? [])].filter(Boolean).map(fold))].join('\n'));
+        const chosen = Math.max(
+          0,
+          p.variants.findIndex((v) => v.isDefault),
+        );
+        const keys = new Set<string>();
+        p.variants.forEach((v, position) => {
+          if (keys.has(v.key)) throw new Error(`Variant ${v.key} appears twice in ${p.key}`);
+          keys.add(v.key);
+          addVariant.run(
+            id,
+            position,
+            v.key,
+            v.label,
+            v.finish ?? null,
+            v.edition ?? null,
+            v.stamp ?? null,
+            v.tell ?? null,
+            v.image ?? null,
+            v.foil ? JSON.stringify(v.foil) : null,
+            position === chosen ? 1 : 0,
+            v.price?.cardmarket?.product ?? null,
+            v.price?.cardmarket ? (v.price.cardmarket.alt ? 'alt' : '') : null,
+            v.price?.tcgplayer?.product ?? null,
+            v.price?.tcgplayer?.sub ?? null,
+            v.price?.estimate ? 1 : 0,
+          );
+          stats.variants++;
+          if (v.price?.cardmarket || v.price?.tcgplayer) stats.priced++;
+        });
+        set.prints++;
+        stats.prints++;
+      },
+      text: (setKey, cards) => {
+        addText.run(setOf(setKey).id, gzipSync(JSON.stringify(cards)));
+      },
+      moved: (oldKey, newKey) => {
+        addMoved.run(own(oldKey), own(newKey), game);
+      },
+    });
+
+    if (stats.prints < minPrints) {
+      throw new ImportRefused(`Der Katalog enthält nur ${stats.prints} Karten, erwartet sind mindestens ${minPrints}.`);
+    }
+    if (stats.prints < before * 0.8) {
+      throw new ImportRefused(`Der neue Katalog hat nur ${stats.prints} statt bisher ${before} Karten.`);
+    }
+    const setPrints = db.prepare('UPDATE card_set SET prints = ? WHERE id = ?');
+    for (const set of sets.values()) setPrints.run(set.prints, set.id);
+    db.exec('COMMIT');
+  } catch (error) {
+    if (db.inTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  return stats;
+};

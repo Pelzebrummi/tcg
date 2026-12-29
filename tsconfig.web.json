@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "lib": ["es2024", "dom", "dom.iterable", "esnext.iterator", "esnext.collection"],
+    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src/web", "src/shared"]
+}
