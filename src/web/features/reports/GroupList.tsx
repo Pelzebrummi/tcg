@@ -1,8 +1,9 @@
 import { cardsText, formatCount } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
+import { totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import { BarRow } from '../../ui/chart/BarList.tsx';
-import { totalFields } from './columns.ts';
+
 import { Figure } from './Figure.tsx';
 import css from './GroupList.module.css';
 import { useWindowRows } from './windowRows.ts';

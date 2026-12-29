@@ -10,6 +10,8 @@ export type Filter =
   | { field: FieldId; op: 'in' | 'notIn'; values: string[] }
   | { field: FieldId; op: 'range'; min: number | null; max: number | null }
   | { field: FieldId; op: 'days'; from: Day | null; to: Day | null }
+  /** The last days up to the day of the report. 1 is that day alone. */
+  | { field: FieldId; op: 'last'; days: number }
   /** Has a value (true) or has none (false). */
   | { field: FieldId; op: 'known'; known: boolean };
 

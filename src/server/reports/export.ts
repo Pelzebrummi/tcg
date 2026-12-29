@@ -4,6 +4,7 @@ import type { ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
 import { describeReport } from '#shared/report/describe.ts';
 import type { ReportField } from '#shared/report/field.ts';
+import { isUnfiltered } from '#shared/report/filter.ts';
 import { runReport } from '#shared/report/run.ts';
 import { valueHistory } from '../collection/history.ts';
 import { listCollection } from '../collection/service.ts';
@@ -37,17 +38,19 @@ export const exportReport = async (
   const name = fileName(title, day, format);
   const all = listCollection(ctx, userId);
   const config = withColumns(wanted, fields);
-  const report = runReport(all, config, fields);
+  const report = runReport(all, config, fields, day);
   if (format === 'csv') return { name, type: 'text/csv; charset=utf-8', body: writeCsv(report) };
 
   // Without a filter the history also has the cards that left the collection since, like the one on the screen.
-  const entryIds = report.rows.length === all.length ? null : report.rows.map(({ id }) => id);
+  const entryIds = isUnfiltered(config, fields) ? null : report.rows.map(({ id }) => id);
+  const wantedRows = new Set(report.rows);
   const task = {
     title,
     day,
     config,
     phrases: describeReport(config, fields, all),
-    rows: report.rows,
+    // In their first order. The document sorts them itself, and it must come to the same result.
+    rows: all.filter((row) => wantedRows.has(row)),
     history: await valueHistory(ctx, userId, { entryIds, from: null }),
     games: ctx.games.map(({ meta }) => meta),
     factors: getSettings(ctx.db, userId).factors,

@@ -18,7 +18,8 @@ interface PreparedRow {
 export interface Table {
   writeHead(): void;
   prepare(row: CollectionRow): PreparedRow;
-  writeTotals(totals: Totals): void;
+  /** The label may run on over everything before the first sum. */
+  writeTotals(totals: Totals, label: string): void;
 }
 
 /** The table of the cards in the widths of the plan. */
@@ -88,7 +89,7 @@ export const createTable = (paper: Paper, { columns, below, cell, head }: Plan):
       };
     },
 
-    writeTotals: (totals) => {
+    writeTotals: (totals, label) => {
       const summed = columns.flatMap((column) => {
         const { field } = column;
         if (!isNumeric(field) || !field.total) return [];
@@ -96,13 +97,16 @@ export const createTable = (paper: Paper, { columns, below, cell, head }: Plan):
         return [{ column, text: value === null ? '–' : field.format(value) }];
       });
       if (summed.length === 0) return;
-      paper.reserve(line + 3 * PAD);
+      const start = columns.find(({ field }) => !isNumeric(field))?.x ?? null;
+      const end = summed.find(({ column }) => column.x > (start ?? 0))?.column.x ?? right - left;
+      const lines = start === null ? [] : type.wrap(label, amount, end - start - 6);
+      const height = Math.max(1, lines.length) * line;
+      paper.reserve(height + 3 * PAD);
       paper.line(paper.y, COLORS.ink, 0.8);
       const y = paper.y + 1.5 * PAD + ascent(cell);
-      const first = columns.find(({ field }) => !isNumeric(field));
-      if (first) writeCell(first, 'Summe', y, amount);
+      for (const [i, text] of lines.entries()) type.write(text, left + start!, y + i * line, amount);
       for (const { column, text } of summed) writeCell(column, text, y, amount);
-      paper.y += line + 3 * PAD;
+      paper.y += height + 3 * PAD;
     },
   };
 };

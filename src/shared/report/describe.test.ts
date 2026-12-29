@@ -30,6 +30,7 @@ describe('describeReport', () => {
     ['Änderung in 30 Tagen über 0 €', { field: 'change30', op: 'range', min: 1, max: null }],
     ['Änderung in 30 Tagen unter 0 €', { field: 'change30', op: 'range', min: null, max: -1 }],
     ['Hinzugefügt seit 01.12.2026', { field: 'addedAt', op: 'days', from: '2026-12-01', to: null }],
+    ['Hinzugefügt in den letzten 30 Tagen', { field: 'addedAt', op: 'last', days: 30 }],
     ['Kaufdatum bis 01.12.2026', { field: 'paidOn', op: 'days', from: null, to: '2026-12-01' }],
     ['Kaufdatum 01.12.2026 bis 31.12.2026', { field: 'paidOn', op: 'days', from: '2026-12-01', to: '2026-12-31' }],
     ['Kaufdatum: 01.12.2026', { field: 'paidOn', op: 'days', from: '2026-12-01', to: '2026-12-01' }],
@@ -45,6 +46,10 @@ describe('describeReport', () => {
       { field: 'price', op: 'range', min: null, max: null },
     ];
     expect(phrases({ filters, groupBy: ['gone'], sort: [{ field: 'gone', dir: 'asc' }], search: '  ' })).toEqual([]);
+  });
+  test('a set without any card left has no name, and its key would say nothing', () => {
+    const filters: Filter[] = [{ field: 'set', op: 'in', values: ['cyberpunk/group-24845'] }];
+    expect(phrases({ filters })).toEqual(['Set: nicht mehr vorhanden']);
   });
   test('covers search, grouping and order, and points back to the filter', () => {
     const config: ReportConfig = {

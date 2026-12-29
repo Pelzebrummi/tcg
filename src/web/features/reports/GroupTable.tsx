@@ -1,9 +1,9 @@
 import { formatCount } from '#shared/counts.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
-import type { ReportField } from '#shared/report/field.ts';
+import { type ReportField, type TotalField, totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import { useReportFields } from '../filter/filters.ts';
-import { type TotalField, totalFields, widthOfFigures } from './columns.ts';
+import { widthOfFigures } from './columns.ts';
 import { type Column, DataTable } from './DataTable.tsx';
 import { Figure } from './Figure.tsx';
 import css from './GroupTable.module.css';

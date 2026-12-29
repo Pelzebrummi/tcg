@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ExportRequest, ReportInput } from '#shared/api.ts';
+import type { ExportRequest, ReportChange, ReportInput } from '#shared/api.ts';
 import { reportConfigSchema } from '#shared/report/schema.ts';
 import { badRequest } from '../http.ts';
 
@@ -7,7 +7,7 @@ const line = (max: number) => z.string().normalize().trim().min(1).max(max);
 
 const input = z.object({ name: line(80), config: reportConfigSchema });
 export const reportInput: z.ZodType<ReportInput> = input;
-export const reportChange: z.ZodType<Partial<ReportInput>> = input.partial();
+export const reportChange: z.ZodType<ReportChange> = input.extend({ before: reportConfigSchema }).partial();
 /** The title of an opened group consists of several names, so it may be longer. */
 export const exportInput: z.ZodType<ExportRequest> = z.object({
   title: line(1000),

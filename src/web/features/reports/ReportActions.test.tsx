@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { runReport } from '#shared/report/run.ts';
+import { queryClient, reportsQuery } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { refusal } from '../../testing.tsx';
 import { reportPath, viewPath } from './link.ts';
@@ -162,10 +163,38 @@ describe('own reports', () => {
     await heading('Meine Karten (geändert)');
     await user.click(await button('Speichern'));
     await heading('Meine Karten');
-    const change = { config: { ...report.config, sort: [{ field: 'set', dir: 'asc' }] } };
+    const change = { config: { ...report.config, sort: [{ field: 'set', dir: 'asc' }] }, before: report.config };
     expect(server.sent('PATCH /api/reports/1').map(({ body }) => body)).toEqual([change]);
     await user.click(await button('Rückgängig'));
     await heading('Meine Karten (geändert)');
+  });
+
+  describe('changed on another device in the meantime', () => {
+    const newer = { ...report, config: { ...report.config, groupBy: ['lang'] } };
+    const arrive = () => act(() => queryClient.setQueryData(reportsQuery.queryKey, [newer]));
+
+    test('is followed as long as nothing was changed here', async () => {
+      await openEvaluation(path, { reports: [report] });
+      await screen.findByRole('heading', { name: 'Nach Set' });
+      arrive();
+      await screen.findByRole('heading', { name: 'Nach Sprache' });
+      await heading('Meine Karten');
+      expect(shownView()).toEqual(viewOf(newer.config, 1));
+    });
+
+    test('is not replaced by what was changed here', async () => {
+      const { server, user } = await openEvaluation(path, { device: 'desktop', reports: [report] });
+      await heading('Meine Karten');
+      await user.click(within(await screen.findByRole('table')).getByRole('button', { name: 'Set' }));
+      await heading('Meine Karten (geändert)');
+      const mine = shownView();
+      arrive();
+      server.on('PATCH /api/reports/1', refusal(409, 'conflict', 'Inzwischen geändert.'));
+      await user.click(await button('Speichern'));
+      await screen.findByText('Inzwischen geändert.');
+      expect(server.sent('PATCH /api/reports/1')[0]!.body).toEqual({ config: mine.config, before: report.config });
+      expect(shownView()).toEqual(mine);
+    });
   });
 
   test('can be renamed and duplicated', async () => {

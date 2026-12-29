@@ -1,5 +1,6 @@
 import { formatCount } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
+import { type TotalField, totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import { ascent, COLORS, lineHeight, type Paper, STYLES, writeHeading } from './paper.ts';
 import type { Style } from './typesetter.ts';
@@ -13,10 +14,51 @@ const NAMES: readonly Style[] = [
   { face: 'text', size: 7.5, color: COLORS.soft },
   { face: 'text', size: 7, color: COLORS.soft },
 ];
-/** Right ends of the columns, measured from the right margin. */
-const ENDS = { pieces: 196, value: 122, share: 40, page: 0 };
+/** Right ends of the columns, measured from the right margin. The chosen sums stand between the cards and the value. */
+const ENDS = { sums: 196, value: 122, share: 40, page: 0 };
+/** Room for the number of cards. */
+const PIECES = 55;
+const GAP = 14;
+/** Longer names go on in a second line when the figures need the room. */
+const LONG_NAME = 150;
 /** Length of a bar for the whole value. Narrow pages need the room for the names. */
 const BAR = 90;
+
+const everyGroup = (groups: readonly Group[], depth = 0): { group: Group; depth: number }[] =>
+  groups.flatMap((group) => [{ group, depth }, ...everyGroup(group.children, depth + 1)]);
+
+const figureStyle = (depth: number): Style => {
+  const { face, size, color } = NAMES[depth]!;
+  return { face: 'label', size: face === 'label' ? size : size * 1.06, color };
+};
+
+const sumText = ({ total, format }: TotalField, { totals }: Group): string => {
+  const sum = total(totals);
+  return sum === null ? '–' : format(sum);
+};
+
+interface Sum {
+  field: TotalField;
+  /** Distance of the right end from the right margin. */
+  end: number;
+}
+
+/** The sums that leave room for the names. All of them stand below the cards of each group as well. */
+const sumsFor = ({ type }: Paper, { groups, columns }: ReportResult, room: number): { sums: Sum[]; end: number } => {
+  const all = everyGroup(groups);
+  const sums: Sum[] = [];
+  let end = ENDS.sums;
+  let free = room;
+  for (const field of totalFields(columns).reverse()) {
+    const texts = all.map(({ group, depth }) => type.width(sumText(field, group), figureStyle(depth)));
+    const width = GAP + Math.max(type.width(field.label, STYLES.small), ...texts);
+    if (width > free) break;
+    sums.unshift({ field, end });
+    end += width;
+    free -= width;
+  }
+  return { sums, end };
+};
 
 const percent = new Intl.NumberFormat('de-DE', {
   style: 'percent',
@@ -34,10 +76,18 @@ const shareText = (share: number | null): string => {
 export type Places = ReadonlyMap<Group, { page: number; name: string }>;
 
 /** All groups with their figures. The returned function adds the pages of the cards once they are known. */
-export const writeOverview = (paper: Paper, { groups, levels }: ReportResult): ((places: Places) => void) => {
+export const writeOverview = (paper: Paper, report: ReportResult): ((places: Places) => void) => {
   const { type, left, right, doc } = paper;
-  const bar = right > paper.height ? BAR : 0;
-  const namesEnd = right - ENDS.pieces - 55 - bar;
+  const { groups, levels } = report;
+  const longest = Math.max(
+    ...everyGroup(groups).map(
+      ({ group: { label, rows }, depth }) => depth * INDENT + type.width(label, NAMES[depth]!, rows[0]!.lang),
+    ),
+  );
+  const room = right - left - ENDS.sums - PIECES - Math.min(longest, LONG_NAME);
+  const { sums, end: piecesEnd } = sumsFor(paper, report, room);
+  const bar = right > paper.height && room - (piecesEnd - ENDS.sums) > BAR + 10 ? BAR : 0;
+  const namesEnd = right - piecesEnd - PIECES - bar;
   const entries: { group: Group; page: number; y: number; style: Style }[] = [];
 
   const heightOf = (group: Group, depth: number): number => {
@@ -51,7 +101,8 @@ export const writeOverview = (paper: Paper, { groups, levels }: ReportResult): (
 
   const head = () => {
     const y = paper.y + ascent(STYLES.small);
-    paper.writeLeftOf('Karten', right - ENDS.pieces, y, STYLES.small);
+    paper.writeLeftOf('Karten', right - piecesEnd, y, STYLES.small);
+    for (const { field, end } of sums) paper.writeLeftOf(field.label, right - end, y, STYLES.small);
     paper.writeLeftOf('Wert', right - ENDS.value, y, STYLES.small);
     paper.writeLeftOf('Anteil am Gesamtwert', right - ENDS.share, y, STYLES.small);
     paper.writeLeftOf('Seite', right - ENDS.page, y, STYLES.small);
@@ -74,9 +125,9 @@ export const writeOverview = (paper: Paper, { groups, levels }: ReportResult): (
         .fillOpacity(depth === 0 ? 1 : 0.55)
         .fill(COLORS.pen)
         .fillOpacity(1);
-    const size = style.face === 'label' ? style.size : style.size * 1.06;
-    const figure: Style = { face: 'label', size, color: style.color };
-    paper.writeLeftOf(formatCount(pieces), right - ENDS.pieces, y, figure);
+    const figure = figureStyle(depth);
+    paper.writeLeftOf(formatCount(pieces), right - piecesEnd, y, figure);
+    for (const { field, end } of sums) paper.writeLeftOf(sumText(field, group), right - end, y, figure);
     paper.writeLeftOf(value === null ? 'kein Preis' : formatMoney(value), right - ENDS.value, y, figure);
     paper.writeLeftOf(shareText(group.shareOfAll), right - ENDS.share, y, figure);
     entries.push({ group, page: paper.page, y, style: figure });

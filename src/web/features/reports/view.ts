@@ -1,6 +1,7 @@
 import type { FieldId, Filter, ReportConfig } from '#shared/report/config.ts';
 import { isNumeric, type ReportField } from '#shared/report/field.ts';
 import { type Group, MAX_LEVELS } from '#shared/report/run.ts';
+import { isSame } from '#shared/report/same.ts';
 
 /** A part of the report one has gone into, usually a group. */
 export interface OpenedPart {
@@ -29,15 +30,6 @@ export const viewOf = (config: ReportConfig, saved: number | null = null): View 
   name: null,
   saved,
 });
-
-/** The same text for the same settings. The server may send properties in another order. */
-const canonical = (value: unknown): string =>
-  JSON.stringify(value, (_, part: unknown) =>
-    part !== null && typeof part === 'object' && !Array.isArray(part)
-      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : part,
-  );
-export const isSame = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
 
 const enter = (view: View, part: OpenedPart, name: string): View => ({
   ...view,

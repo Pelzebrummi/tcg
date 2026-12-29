@@ -17,7 +17,15 @@ const price = (value: number | null) => ({ value, origin: 'cardmarket' as const,
 const rows: CollectionRow[] = [
   sampleRow({ id: 1, lang: 'de', quantity: 3, price: price(80), location: 'Ordner 1' }),
   sampleRow({ id: 2, lang: 'ja', quantity: 1, price: price(6000), location: null }),
-  sampleRow({ id: 3, lang: 'en', quantity: 2, price: price(null), location: null, change30: -100 }),
+  sampleRow({
+    id: 3,
+    lang: 'en',
+    quantity: 2,
+    price: price(null),
+    location: null,
+    change30: -100,
+    addedAt: '2026-01-02T12:00:00.000Z',
+  }),
 ];
 
 let latest: ReportConfig;
@@ -75,6 +83,16 @@ test('a price range comes from a band, from typing or from the question whether 
   expect(sheet.getByRole('button', { name: '2 Karten zeigen' })).toBeTruthy();
   await user.click(sheet.getByRole('button', { name: 'Zurücksetzen' }));
   expect(latest.filters).toEqual([]);
+});
+
+test('the last days are a period that moves on, not a date', async () => {
+  const { user, sheet } = await open('Filter');
+  await user.click(sheet.getByRole('button', { name: 'Hinzugefügt' }));
+  await user.click(await sheet.findByRole('button', { name: 'Letzte 30 Tage' }));
+  expect(latest.filters).toEqual([{ field: 'addedAt', op: 'last', days: 30 }]);
+  expect(sheet.getByLabelText<HTMLInputElement>('Von').value).toBe('');
+  await user.click(sheet.getByRole('button', { name: 'Zurück' }));
+  expect(await sheet.findByText('Hinzugefügt in den letzten 30 Tagen')).toBeTruthy();
 });
 
 test('all fields lead to their choices, and losses can be entered with a minus', async () => {

@@ -274,7 +274,7 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
     }),
     list('option', 'lang', 'Sprache', (row) => filled(row.lang), { nameOf: listed(languages) }),
     list('option', 'set', 'Set', (row) => filled(row.set.key) ?? filled(row.set.name), {
-      nameOf: (key, row) => (row ? fullSetName(row.set) : key),
+      nameOf: (_, row) => (row ? fullSetName(row.set) : 'nicht mehr vorhanden'),
       details: (row) => [languageOf(row), row.set.series, row.set.code],
     }),
     list('option', 'series', 'Serie', (row) => filled(row.set.series)),

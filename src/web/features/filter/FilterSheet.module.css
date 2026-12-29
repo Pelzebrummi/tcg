@@ -22,6 +22,6 @@
 }
 .foot {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
 }

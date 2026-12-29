@@ -4,18 +4,9 @@ import { defaultConfig } from '#shared/report/defaults.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { type Group, runReport } from '#shared/report/run.ts';
+import { isSame } from '#shared/report/same.ts';
 import { SAMPLE_GAMES, sampleRows } from '#shared/report/sample.ts';
-import {
-  closeParts,
-  isSame,
-  openCards,
-  openGroup,
-  openWithoutPrice,
-  sortBy,
-  type View,
-  viewOf,
-  withConfig,
-} from './view.ts';
+import { closeParts, openCards, openGroup, openWithoutPrice, sortBy, type View, viewOf, withConfig } from './view.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
 const rows = sampleRows(600);

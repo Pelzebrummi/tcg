@@ -39,6 +39,8 @@ const describeFilter = (field: ReportField, filter: Filter, rows: readonly Colle
       return filter.known ? field.present : field.missing;
     case 'days':
       return span(field.label, filter.from && formatDay(filter.from), filter.to && formatDay(filter.to), 'seit');
+    case 'last':
+      return `${field.label} ${filter.days === 1 ? 'heute' : `in den letzten ${filter.days} Tagen`}`;
     case 'range': {
       if (!isNumeric(field)) return field.label;
       const { min, max } = filter;

@@ -7,7 +7,10 @@ import { type View, viewOf } from './view.ts';
 const config = {
   ...defaultConfig('phone'),
   search: 'Glurak リザードン & 100 %',
-  filters: [{ field: 'set', op: 'in' as const, values: ['pokemon/german/perfect-order', ''] }],
+  filters: [
+    { field: 'set', op: 'in' as const, values: ['pokemon/german/perfect-order', ''] },
+    { field: 'addedAt', op: 'last' as const, days: 30 },
+  ],
   groupBy: ['game', 'lang'],
 };
 const viewIn = (path: string) => matchPath('/auswertung/ansicht/:view', path)!.view!;
@@ -45,6 +48,7 @@ test('a damaged address is no report', () => {
     { filters: [{ field: 'set', op: 'in', values: [1] }] },
     { filters: [{ field: 'price', op: 'range', min: '1', max: null }] },
     { filters: [{ field: 'paidOn', op: 'days', from: 5, to: null }] },
+    { filters: [{ field: 'paidOn', op: 'last', days: '30' }] },
     { filters: [{ field: 'paidOn', op: 'later' }] },
     { groupBy: [7] },
     { columns: 'name' },

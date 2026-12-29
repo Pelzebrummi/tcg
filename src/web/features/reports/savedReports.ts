@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { ReportInput, SavedReport } from '#shared/api.ts';
+import type { ReportChange, ReportInput, SavedReport } from '#shared/api.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
+import { isSame } from '#shared/report/same.ts';
 import { api, messageOf } from '../../app/api.ts';
 import { queryClient, reportsQuery } from '../../app/queries.ts';
 import { toast } from '../../ui/Toaster.tsx';
@@ -44,9 +45,30 @@ export const createReport = async (input: ReportInput): Promise<SavedReport> => 
   return created;
 };
 
-const change = async (id: number, part: Partial<ReportInput>): Promise<void> => {
-  const changed = await api.patch<SavedReport>(`/api/reports/${id}`, part);
-  await update((reports) => reports.map((report) => (report.id === id ? changed : report)));
+/** What the own reports contained when this device last showed them unchanged, or saved them. */
+const shown = new Map<number, ReportConfig>();
+
+/**
+ * Called with what a report shows on screen. Returns what it has to show instead when it was changed on another
+ * device and nothing was changed here. Otherwise the version it started with is kept for saving.
+ */
+export const follow = ({ id, config: latest }: SavedReport, config: ReportConfig): ReportConfig | null => {
+  const start = shown.get(id);
+  const isUntouched = start !== undefined && isSame(start, config);
+  if (start === undefined || isUntouched || isSame(latest, config)) shown.set(id, latest);
+  return isUntouched && !isSame(latest, config) ? latest : null;
+};
+
+const change = async (id: number, part: ReportChange): Promise<void> => {
+  try {
+    const changed = await api.patch<SavedReport>(`/api/reports/${id}`, part);
+    if (part.config) shown.set(id, changed.config);
+    await update((reports) => reports.map((report) => (report.id === id ? changed : report)));
+  } catch (error) {
+    // Another device may have changed or deleted it.
+    void queryClient.invalidateQueries({ queryKey: reportsQuery.queryKey });
+    throw error;
+  }
 };
 
 export const renameReport = async ({ id, name: before }: SavedReport, name: string): Promise<void> => {
@@ -55,9 +77,10 @@ export const renameReport = async ({ id, name: before }: SavedReport, name: stri
 };
 
 /** The report keeps its name and shows something else from now on. */
-export const overwriteReport = async ({ id, config: before }: SavedReport, config: ReportConfig): Promise<void> => {
-  await change(id, { config });
-  toastWithUndo('Gespeichert', () => change(id, { config: before }));
+export const overwriteReport = async ({ id, config: latest }: SavedReport, config: ReportConfig): Promise<void> => {
+  const before = shown.get(id) ?? latest;
+  await change(id, { config, before });
+  toastWithUndo('Gespeichert', () => change(id, { config: before, before: config }));
 };
 
 export const removeReport = async ({ id, name, config }: SavedReport): Promise<void> => {

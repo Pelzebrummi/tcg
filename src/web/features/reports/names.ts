@@ -3,7 +3,7 @@ import type { ReportConfig } from '#shared/report/config.ts';
 import { READY_REPORTS } from '#shared/report/defaults.ts';
 import { describeReport } from '#shared/report/describe.ts';
 import type { ReportField } from '#shared/report/field.ts';
-import { isSame } from './view.ts';
+import { isSame } from '#shared/report/same.ts';
 
 const short = (text: string, longest = 60): string =>
   text.length > longest ? `${text.slice(0, longest - 2).trimEnd()} …` : text;

@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { CollectionRow, PriceInfo } from '#shared/card.ts';
 import { DEFAULT_FACTORS } from '#shared/conditions.ts';
-import { formatMoney } from '#shared/money.ts';
+import { cardsText } from '#shared/counts.ts';
+import { formatChange, formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
-import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
+import { DEFAULT_COLUMNS, READY_REPORTS } from '#shared/report/defaults.ts';
 import { describeReport } from '#shared/report/describe.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { type Group, runReport } from '#shared/report/run.ts';
@@ -204,10 +205,33 @@ test('the overview has value, share, number and the page of every group', async 
     const [, share, page] = /\t([^\t]+)\t(\d+)$/.exec(line!)!;
     if (shareOfAll! > 0.001) expect(Number.parseFloat(share!.replace(',', '.'))).toBeCloseTo(shareOfAll! * 100, 0);
     // The page really has the heading of this group.
-    const figures = `${totals.pieces} ${totals.pieces === 1 ? 'Karte' : 'Karten'}, ${value}`;
-    expect(lines[Number(page) - 1]).toContain(`${label}\t${figures}`);
+    const missing = totals.withoutPrice > 0 && totals.value !== null ? `, davon ${totals.withoutPrice} ohne Preis` : '';
+    expect(lines[Number(page) - 1]).toContain(`${label}\t${cardsText(totals.pieces)}${missing}, ${value}`);
   }
   expect(pages.length).toBeGreaterThan(3);
+});
+
+test('groups have the same sums as on the screen', async () => {
+  const { config } = READY_REPORTS.find(({ id }) => id === 'kaeufe')!;
+  const { lines, report } = await print(sampleRows(200), config);
+  const text = lines.flat();
+  expect(text).toContain('Karten\tKaufpreis gesamt\tGewinn\tWert\tAnteil am Gesamtwert\tSeite');
+  const month = report.groups.find(({ totals }) => totals.withoutPrice > 0 && totals.gain && totals.cards > 1)!;
+  const { pieces, cards, value, paid, gain, withoutPrice } = month.totals;
+  const [spent, earned, worth] = [formatMoney(paid!), formatChange(gain!), formatMoney(value!)].map(plain);
+  expect(text.some((line) => line.startsWith(`${month.label}\t${pieces}\t${spent}\t${earned}\t${worth}\t`))).toBe(true);
+  expect(text).toContain(`${month.label}\t${pieces} Karten, davon ${withoutPrice} ohne Preis, ${worth}`);
+  expect(text).toContain(`Summe ${month.label}\t${pieces}\t${spent}\t${worth}\t${earned}`);
+  expect(cards).toBeGreaterThan(1);
+  // One card is its own sum.
+  const single = report.groups.find(({ rows }) => rows.length === 1);
+  if (single) expect(text.join('\n')).not.toContain(`Summe ${single.label}\t`);
+  expect(text.some((line) => line.startsWith('Gesamtsumme\t'))).toBe(true);
+});
+
+test('without other sums than number and value, the heading of a group already says it all', async () => {
+  const { lines } = await print(sampleRows(60), { groupBy: ['lang'] });
+  expect(lines.flat().filter((line) => line.startsWith('Summe')).length).toBe(1);
 });
 
 describe('the last section', () => {

@@ -1,5 +1,5 @@
 import type { FieldId } from '#shared/report/config.ts';
-import { isNumeric, type NumberField, type ReportField, type Totals } from '#shared/report/field.ts';
+import { isNumeric, type NumberField, type ReportField } from '#shared/report/field.ts';
 import type { Column } from './DataTable.tsx';
 
 type Width = Column<never>['width'];
@@ -35,15 +35,3 @@ export const widthOfFigures = (field: NumberField, values: readonly (number | nu
   const longest = [Math.max(0, ...known), Math.min(0, ...known)].map((value) => field.format(value).length);
   return [Math.max(least, Math.ceil(Math.max(...longest) * 7.2) + 14 + (isChange(field) ? 17 : 0)), share];
 };
-
-export type TotalField = NumberField & { total: (totals: Totals) => number | null };
-
-/**
- * Chosen columns that can be added up, apart from the value and the number of cards, which are visible everywhere.
- * Groups and the head of the report show them too: a report about purchases has to say what was paid.
- */
-export const totalFields = (columns: readonly ReportField[]): TotalField[] =>
-  columns.filter(
-    (field): field is TotalField =>
-      isNumeric(field) && field.total !== null && field.id !== 'value' && field.id !== 'quantity',
-  );

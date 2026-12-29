@@ -47,7 +47,7 @@ export const facetCounts = (
 ): Facet | null => {
   const field = fields.find((f) => f.id === id);
   if (!field?.can.filter) return null;
-  const found = filterRows(rows, config, fields, id);
+  const found = filterRows(rows, config, fields, { except: id });
 
   if (isNumeric(field)) return { kind: 'range', ...limits(found, field.read) };
   if (!isList(field)) {

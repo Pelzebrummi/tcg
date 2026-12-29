@@ -120,6 +120,15 @@ describe('filters', () => {
   });
 });
 
+test('the last days are counted from the day of the report, not from the day it was saved', () => {
+  const rows = rowsOf({ paidOn: '2026-11-29' }, { paidOn: '2026-11-30' }, { paidOn: '2026-12-29' }, { paidOn: null });
+  const recent = config({ filters: [{ field: 'paidOn', op: 'last', days: 30 }] });
+  const on = (day: string) => ids(runReport(rows, recent, fields, day).rows);
+  expect(on('2026-12-29')).toEqual([2, 3]);
+  expect(on('2027-01-10')).toEqual([3]);
+  expect(on('2027-02-07')).toEqual([]);
+});
+
 describe('search', () => {
   const rows = rowsOf(
     { name: 'リザ', nameAlt: 'Glutdrache', number: '012/088' },

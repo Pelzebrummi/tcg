@@ -68,8 +68,8 @@ test('every change is visible at once and can be taken back', async () => {
   expect(server.sent('PATCH /api/reports/2').map(({ body }) => body)).toEqual([
     { name: 'Tauschen' },
     { name: 'Verkaufen' },
-    { config: changed },
-    { config },
+    { config: changed, before: config },
+    { config, before: changed },
   ]);
 
   await removeReport(old);

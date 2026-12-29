@@ -1,13 +1,14 @@
 import { ChartBarHorizontalIcon } from '@phosphor-icons/react/ChartBarHorizontal';
 import { ColumnsIcon } from '@phosphor-icons/react/Columns';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass';
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useEffect, useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import type { FieldId, ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
 import type { ReportField } from '#shared/report/field.ts';
-import { activeFilters } from '#shared/report/filter.ts';
+import { activeFilters, isUnfiltered } from '#shared/report/filter.ts';
 import { type Group, type ReportResult, runReport } from '#shared/report/run.ts';
+import { isSame } from '#shared/report/same.ts';
 import { useCollection } from '../../app/queries.ts';
 import { router, usePlace, useSheet } from '../../app/router.ts';
 import { useWide } from '../../app/screen.ts';
@@ -29,9 +30,9 @@ import { ReportControls } from './ReportControls.tsx';
 import { ReportHead } from './ReportHead.tsx';
 import css from './ReportScreen.module.css';
 import { SortSheet } from './SortSheet.tsx';
-import { useSavedReports } from './savedReports.ts';
+import { follow, useSavedReports } from './savedReports.ts';
 import { Trail } from './Trail.tsx';
-import { closeParts, isSame, openCards, openGroup, openWithoutPrice, sortBy, type View, withConfig } from './view.ts';
+import { closeParts, openCards, openGroup, openWithoutPrice, sortBy, type View, withConfig } from './view.ts';
 
 /** The cards of a report and the groups of its first level. The levels below follow when one goes into a group. */
 const useReport = (
@@ -68,6 +69,10 @@ export const ReportScreen = ({ view }: { view: View }) => {
   // From inside a group nobody wants to overwrite the report it belongs to.
   const saved = (isWhole && reports.find(({ id }) => id === view.saved)) || null;
   const isChanged = saved !== null && !isSame(saved.config, config);
+  useEffect(() => {
+    const newer = saved && follow(saved, config);
+    if (newer) router.rename(viewPath(withConfig(view, newer)));
+  }, [saved, config, view]);
   const own = useMemo(
     () => ({ title: screenTitle(config, fields, rows), name: describedName(config, fields, rows) }),
     [config, fields, rows],
@@ -81,8 +86,8 @@ export const ReportScreen = ({ view }: { view: View }) => {
   const shown = useDeferredValue(config);
   const result = useReport(rows, shown, fields);
   const ids = useMemo(
-    () => (result.rows.length === rows.length ? null : result.rows.map(({ id }) => id).sort((a, b) => a - b)),
-    [result, rows],
+    () => (isUnfiltered(shown, fields) ? null : result.rows.map(({ id }) => id).sort((a, b) => a - b)),
+    [result, shown, fields],
   );
 
   const change = (next: ReportConfig) => router.rename(viewPath(withConfig(view, next)));

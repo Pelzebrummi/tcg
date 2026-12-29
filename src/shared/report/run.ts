@@ -1,4 +1,5 @@
 import type { CollectionRow } from '../card.ts';
+import type { Day } from '../days.ts';
 import type { FieldId, Filter, ReportConfig } from './config.ts';
 import { isNumeric, NONE, type ReportField, type Totals } from './field.ts';
 import { filterRows } from './filter.ts';
@@ -106,14 +107,15 @@ const knownFields = (ids: readonly FieldId[], fields: Fields, use: 'group' | 'co
 const share = (part: number | null, whole: number | null): number | null =>
   part === null || !whole ? null : part / whole;
 
-/** Filters, sorts, groups and adds up. The app, the PDF and the CSV all show what this returns. */
+/** Filters, sorts, groups and adds up, as of the given day. The app, the PDF and the CSV all show what this returns. */
 export const runReport = (
   rows: readonly CollectionRow[],
   config: ReportConfig,
   allFields: readonly ReportField[],
+  today?: Day,
 ): ReportResult => {
   const fields: Fields = new Map(allFields.map((field) => [field.id, field]));
-  const found = sortRows(filterRows(rows, config, allFields), config, fields);
+  const found = sortRows(filterRows(rows, config, allFields, { today }), config, fields);
   const totals = totalsOf(found);
   const levels = knownFields(config.groupBy, fields, 'group').slice(0, MAX_LEVELS);
   const plans = levels.map((field) => ({

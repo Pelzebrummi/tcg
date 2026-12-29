@@ -6,14 +6,17 @@ import type { ReportConfig } from '#shared/report/config.ts';
 import { defaultConfig } from '#shared/report/defaults.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { runReport } from '#shared/report/run.ts';
+import { valueHistory } from '../collection/history.ts';
 import { addEntry, listCollection } from '../collection/service.ts';
 import { log } from '../log.ts';
 import { GUEST, OWNER, type TestContext, testContext, testServer } from '../testing.ts';
 import { printPdf } from './pdf/print.ts';
 import { linesOf, readPdf } from './pdf/testing.ts';
 import { registerReports } from './routes.ts';
+import { followMovedSets } from './service.ts';
 
 vi.mock('./pdf/print.ts', { spy: true });
+vi.mock('../collection/history.ts', { spy: true });
 
 let ctx: TestContext;
 let app: FastifyInstance;
@@ -84,6 +87,41 @@ test('names have 1 to 80 characters, and only real configurations are saved', as
   expect(await list()).toHaveLength(1);
 });
 
+test('a change made on another device in the meantime is not overwritten', async () => {
+  const { id } = await save('Teure Karten');
+  const bySet = { ...config, groupBy: ['set'] };
+  const byLang = { ...config, groupBy: ['lang'] };
+  expect((await send('PATCH', `/${id}`, { config: bySet, before: config })).statusCode).toBe(200);
+  // Another name does not get in the way of what the report shows.
+  await send('PATCH', `/${id}`, { name: 'Wertvolle Karten' });
+  const late = await send('PATCH', `/${id}`, { config: byLang, before: config });
+  expect([late.statusCode, late.json().message]).toEqual([
+    409,
+    'Diese Auswertung wurde inzwischen auf einem anderen Gerät geändert. Speichere deine als neue Auswertung, dann bleibt beides erhalten.',
+  ]);
+  expect((await list())[0]).toMatchObject({ name: 'Wertvolle Karten', config: bySet });
+  expect((await send('PATCH', `/${id}`, { config: byLang, before: bySet })).statusCode).toBe(200);
+});
+
+test('a card can be found by the longest note it may have', async () => {
+  const long = { ...config, filters: [{ field: 'note', op: 'in', values: ['x'.repeat(2000)] }] };
+  expect((await send('POST', '', { name: 'Notiz', config: long })).statusCode).toBe(200);
+});
+
+test('saved reports follow a set that gets another key', async () => {
+  const set = (...values: string[]) => ({ ...config, filters: [{ field: 'set', op: 'in' as const, values }] });
+  const parted = await send('POST', '', { name: 'Neu', config: set('pokemon/old', 'pokemon/german/perfect-order') });
+  const other = await send('POST', '', { name: 'Fremd', config: set('pokemon/unknown') });
+  ctx.db.exec(`INSERT INTO cat.moved (old_key, new_key, game) VALUES
+    ('pokemon/old/1', 'pokemon/german/perfect-order/012', 'pokemon'),
+    ('pokemon/old/2', 'pokemon/japanese/nihil-zero/012', 'pokemon'),
+    ('pokemon/older/2', 'pokemon/japanese/nihil-zero/013', 'pokemon')`);
+  followMovedSets(ctx.db);
+  const configOf = async (id: number) => (await list()).find((report) => report.id === id)!.config;
+  expect(await configOf(parted.json().id)).toEqual(set('pokemon/german/perfect-order', 'pokemon/japanese/nihil-zero'));
+  expect(await configOf(other.json().id)).toEqual(set('pokemon/unknown'));
+});
+
 test('a report with fields that no longer exist can still be read and exported', async () => {
   addEntry(ctx, OWNER.id, { printKey: 'pokemon/german/perfect-order/012', requestId: 'one' });
   const old = {
@@ -146,6 +184,22 @@ test('the history in a PDF is the one of its cards', async () => {
     expect(value).toBeGreaterThan(0);
     expect(history.at(-1)).toMatchObject({ value, quantity });
   }
+});
+
+test('a PDF is made from the same cards as the screen', async () => {
+  addEntry(ctx, OWNER.id, { printKey: 'pokemon/german/perfect-order/012', requestId: 'one' });
+  addEntry(ctx, OWNER.id, { printKey: 'pokemon/german/perfect-order/001', requestId: 'two' });
+  const all = listCollection(ctx, OWNER.id);
+  const german: ReportConfig = { ...config, filters: [{ field: 'lang', op: 'in', values: ['de'] }] };
+  await exported({ format: 'pdf', config: { ...german, sort: [{ field: 'number', dir: 'asc' }] } });
+  // In the order of the collection. Sorted already, some would change places when they are sorted a second time.
+  expect(vi.mocked(printPdf).mock.lastCall![0].rows).toEqual(all);
+  // Every card left is a German one, but the collection may have had others.
+  expect(vi.mocked(valueHistory).mock.lastCall![2]).toMatchObject({
+    entryIds: expect.arrayContaining(all.map(({ id }) => id)),
+  });
+  await exported({ format: 'pdf' });
+  expect(vi.mocked(valueHistory).mock.lastCall![2]).toMatchObject({ entryIds: null });
 });
 
 test('a client that goes away stops the work without an error in the log', async () => {

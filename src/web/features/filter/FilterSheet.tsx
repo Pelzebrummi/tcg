@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { cardsText, formatCount } from '#shared/counts.ts';
-import { addDays, dayOf } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
 import type { FieldId, Filter, ReportConfig } from '#shared/report/config.ts';
 import { describeReport } from '#shared/report/describe.ts';
@@ -256,15 +255,14 @@ const RangeEditor = ({ field, rows, config, filter, onFilter }: EditorProps<Nume
 };
 
 const DaysEditor = ({ field, rows, filter, onFilter }: EditorProps<DayField>) => {
-  const today = dayOf(new Date());
   const presets = useMemo((): Preset[] => {
-    const since = (label: string, days: number): Preset => ({
-      label,
-      filter: { field: field.id, op: 'days', from: addDays(today, 1 - days), to: null },
+    const last = (days: number): Preset => ({
+      label: `Letzte ${days} Tage`,
+      filter: { field: field.id, op: 'last', days },
     });
     const years = new Set(rows.flatMap((row) => field.read(row)?.slice(0, 4) ?? []));
     return [
-      ...(field.id === 'released' ? [] : [since('Letzte 7 Tage', 7), since('Letzte 30 Tage', 30)]),
+      ...(field.id === 'released' ? [] : [last(7), last(30)]),
       ...[...years]
         .sort()
         .reverse()
@@ -276,7 +274,7 @@ const DaysEditor = ({ field, rows, filter, onFilter }: EditorProps<DayField>) =>
           }),
         ),
     ];
-  }, [field, rows, today]);
+  }, [field, rows]);
   const range = filter?.op === 'days' ? filter : { from: null, to: null };
   const set = (limits: { from?: string | null; to?: string | null }) => {
     const next = { field: field.id, op: 'days' as const, from: range.from, to: range.to, ...limits };
@@ -305,9 +303,8 @@ const Editor = (props: EditorProps) => {
   return <DaysEditor {...props} field={field} />;
 };
 
-const FilterPage = ({ sheet, rows, config, onChange }: FilterSheetProps) => {
+const FilterPage = ({ sheet, rows, config, onChange, id }: FilterSheetProps & { id: FieldId | null }) => {
   const fields = useReportFields();
-  const id = sheet.data?.field ?? null;
   const field = fields.find((entry) => entry.id === id);
   const pieces = useMemo(() => countPieces(rows, config, fields), [rows, config, fields]);
   const isSet = field ? filterOf(config, field.id) !== undefined : activeFilters(config, fields).length > 0;
@@ -352,7 +349,7 @@ export const FilterSheet = (props: FilterSheetProps) => {
       title={(request) => fields.find(({ id }) => id === request?.field)?.label ?? 'Filter'}
       tall
     >
-      {() => <FilterPage {...props} />}
+      {(request) => <FilterPage {...props} id={request?.field ?? null} />}
     </Sheet>
   );
 };

@@ -1,6 +1,7 @@
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText } from '#shared/counts.ts';
+import { cardsText, formatCount } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
+import { totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
 import type { Plan } from './columns.ts';
 import type { Places } from './overview.ts';
@@ -26,7 +27,7 @@ const firstHeadings = (groups: readonly Group[], depth = 0): Heading[] =>
   groups[0] ? [{ group: groups[0], depth }, ...firstHeadings(groups[0].children, depth + 1)] : [];
 
 /** Every card with the chosen columns, below the headings of its groups. Returns where the groups begin. */
-export const writeCards = (paper: Paper, { rows, groups, totals }: ReportResult, plan: Plan): Places => {
+export const writeCards = (paper: Paper, { rows, groups, totals, columns }: ReportResult, plan: Plan): Places => {
   const { type, left, right, doc } = paper;
   const table = createTable(paper, plan);
   const places = new Map<Group, { page: number; name: string }>();
@@ -36,8 +37,14 @@ export const writeCards = (paper: Paper, { rows, groups, totals }: ReportResult,
   let current: Heading[] = [];
   const bookmarks: PDFKit.PDFOutline[] = [];
 
-  const figuresOf = ({ totals: { pieces: number, value } }: Group): string =>
-    `${cardsText(number)}, ${value === null ? 'kein Preis' : formatMoney(value)}`;
+  /** Number and value stand beside the name of a group. Any other sum needs a line below its cards. */
+  const hasSums = groups.length > 0 && totalFields(columns).length > 0;
+
+  const figuresOf = ({ totals: { pieces, value, withoutPrice } }: Group): string => {
+    if (value === null) return `${cardsText(pieces)}, kein Preis`;
+    const missing = withoutPrice > 0 ? `, davon ${formatCount(withoutPrice)} ohne Preis` : '';
+    return `${cardsText(pieces)}${missing}, ${formatMoney(value)}`;
+  };
   const figureStyle = (depth: number): Style => ({ ...NAMES[depth]!, size: Math.min(NAMES[depth]!.size, 11) });
   const nameLines = ({ group, depth }: Heading): string[] => {
     const figures = type.width(figuresOf(group), figureStyle(depth));
@@ -83,6 +90,9 @@ export const writeCards = (paper: Paper, { rows, groups, totals }: ReportResult,
     waiting.push({ group, depth });
     if (group.children.length === 0) group.rows.forEach(writeRow);
     for (const child of group.children) writeGroup(child, depth + 1);
+    // One card, or one group inside, has just shown the same sums.
+    const isNew = group.children.length !== 1 && group.rows.length > 1;
+    if (hasSums && isNew) table.writeTotals(group.totals, `Summe ${group.label}`);
   };
 
   const writeHead = () => {
@@ -97,7 +107,7 @@ export const writeCards = (paper: Paper, { rows, groups, totals }: ReportResult,
   if (groups.length === 0) rows.forEach(writeRow);
   for (const group of groups) writeGroup(group, 0);
   current = [];
-  table.writeTotals(totals);
+  table.writeTotals(totals, hasSums ? 'Gesamtsumme' : 'Summe');
   paper.repeat = null;
   return places;
 };

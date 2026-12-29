@@ -44,6 +44,8 @@ const isFilter = (value: unknown): value is Filter => {
       return isOr('number', value.min) && isOr('number', value.max);
     case 'days':
       return isOr('string', value.from) && isOr('string', value.to);
+    case 'last':
+      return Number.isInteger(value.days) && Number(value.days) > 0;
     case 'known':
       return typeof value.known === 'boolean';
     default:

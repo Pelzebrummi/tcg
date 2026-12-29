@@ -1,7 +1,22 @@
 import type { CollectionRow } from '../card.ts';
+import { addDays, type Day, dayOf } from '../days.ts';
 import { fold, shortNumber } from '../text.ts';
 import type { FieldId, Filter, ReportConfig } from './config.ts';
 import { FILTER_OPS, NONE, type ReportField } from './field.ts';
+
+const isEmpty = (filter: Filter): boolean => {
+  switch (filter.op) {
+    case 'range':
+      return filter.min === null && filter.max === null;
+    case 'days':
+      return filter.from === null && filter.to === null;
+    case 'in':
+    case 'notIn':
+      return filter.values.length === 0;
+    default:
+      return false;
+  }
+};
 
 /**
  * The filters that have an effect. Left out are unfinished ones without any value or limit, and those for a field or an
@@ -14,18 +29,16 @@ export const activeFilters = (
   config.filters.flatMap((filter, index) => {
     const field = fields.find((f) => f.id === filter.field);
     if (!field?.can.filter || !FILTER_OPS[field.kind].includes(filter.op)) return [];
-    const empty =
-      filter.op === 'range'
-        ? filter.min === null && filter.max === null
-        : filter.op === 'days'
-          ? filter.from === null && filter.to === null
-          : filter.op !== 'known' && filter.values.length === 0;
-    return empty ? [] : [{ filter, field, index }];
+    return isEmpty(filter) ? [] : [{ filter, field, index }];
   });
+
+/** Nothing narrows the report down, so it contains the collection as it is, whatever comes and goes. */
+export const isUnfiltered = (config: ReportConfig, fields: readonly ReportField[]): boolean =>
+  config.search.trim() === '' && activeFilters(config, fields).length === 0;
 
 type Test = (row: CollectionRow) => boolean;
 
-const testOf = (filter: Filter, field: ReportField): Test => {
+const testOf = (filter: Filter, field: ReportField, today: Day): Test => {
   switch (filter.op) {
     case 'known':
       return field.kind === 'options'
@@ -46,6 +59,8 @@ const testOf = (filter: Filter, field: ReportField): Test => {
         return typeof value === 'string' && (from === null || value >= from) && (to === null || value <= to);
       };
     }
+    case 'last':
+      return testOf({ field: filter.field, op: 'days', from: addDays(today, 1 - filter.days), to: null }, field, today);
     default: {
       const wanted = new Set(filter.values);
       const included: Test =
@@ -99,16 +114,23 @@ const searchTest = (search: string): Test | null => {
   };
 };
 
-/** Rows that match the search and all filters. `except` leaves out the filters of one field. */
+export interface FilterOptions {
+  /** Leaves out the filters of this field. */
+  except?: FieldId;
+  /** The day from which "the last 30 days" are counted. */
+  today?: Day;
+}
+
+/** Rows that match the search and all filters. */
 export const filterRows = (
   rows: readonly CollectionRow[],
   config: ReportConfig,
   fields: readonly ReportField[],
-  except?: FieldId,
+  { except, today = dayOf(new Date()) }: FilterOptions = {},
 ): CollectionRow[] => {
   const tests = activeFilters(config, fields)
     .filter(({ field }) => field.id !== except)
-    .map(({ filter, field }) => testOf(filter, field));
+    .map(({ filter, field }) => testOf(filter, field, today));
   const search = searchTest(config.search);
   if (search) tests.push(search);
   return rows.filter((row) => tests.every((matches) => matches(row)));

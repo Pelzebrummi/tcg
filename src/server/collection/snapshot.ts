@@ -1,6 +1,7 @@
 import { type Day, dayNumber, dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
+import { followMovedSets } from '../reports/service.ts';
 import { getSettings } from '../settings/service.ts';
 import { followMoves, livingEntries, writeTransaction } from './entries.ts';
 import { type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
@@ -53,6 +54,7 @@ export const completeDay = (db: Db, userId: number, day: Day): void => {
 export const snapshotDay = (ctx: AppContext, day: Day): void =>
   writeTransaction(ctx.db, () => {
     followMoves(ctx.db);
+    followMovedSets(ctx.db);
     const users = ctx.db.prepare('SELECT id FROM main.user').pluck().all() as number[];
     for (const userId of users) snapshotUser(ctx.db, userId, day);
   });

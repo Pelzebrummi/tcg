@@ -1,14 +1,14 @@
 import { cardsText, formatCount } from '#shared/counts.ts';
 import { addDays, dayOf } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
-import type { Totals } from '#shared/report/field.ts';
+import { type Totals, totalFields } from '#shared/report/field.ts';
 import type { ReportResult } from '#shared/report/run.ts';
 import { RANGES, type Range } from '../../app/history.ts';
 import { usePreference } from '../../app/screen.ts';
 import { HeroAmount } from '../../ui/HeroAmount.tsx';
 import { TabbedPaper } from '../../ui/Paper.tsx';
 import { Change, formatPercent } from '../../ui/Price.tsx';
-import { totalFields } from './columns.ts';
+
 import { Figure } from './Figure.tsx';
 import css from './ReportHead.module.css';
 import { ReportHistory } from './ReportHistory.tsx';

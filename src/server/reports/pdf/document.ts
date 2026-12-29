@@ -40,7 +40,7 @@ const writeSummary = (paper: Paper, report: ReportResult, { history }: PdfTask, 
 
 /** A report as a document for printing and handing on. */
 export const writePdf = async (task: PdfTask): Promise<Buffer> => {
-  const report = runReport(task.rows, task.config, reportFields(task.games));
+  const report = runReport(task.rows, task.config, reportFields(task.games), task.day);
   const doc = new PDFDocument({
     autoFirstPage: false,
     bufferPages: true,

@@ -216,7 +216,7 @@ export type ScanConfirmation = Omit<NewEntry, 'requestId'>;
 
 /**
  * GET /api/reports answers with SavedReport[], sorted by name. POST /api/reports takes ReportInput and answers with the
- * new SavedReport. PATCH /api/reports/:id takes a part of it and answers with SavedReport. DELETE /api/reports/:id, 204.
+ * new SavedReport. PATCH /api/reports/:id takes ReportChange and answers with SavedReport. DELETE /api/reports/:id, 204.
  */
 export interface SavedReport {
   id: number;
@@ -226,6 +226,9 @@ export interface SavedReport {
 }
 
 export type ReportInput = Pick<SavedReport, 'name' | 'config'>;
+
+/** `before` is the configuration that is replaced. If it is another one by now, the answer is 409. */
+export type ReportChange = Partial<ReportInput & { before: ReportConfig }>;
 
 /** POST /api/reports/export. Answers with the file; its name is in content-disposition. */
 export interface ExportRequest {

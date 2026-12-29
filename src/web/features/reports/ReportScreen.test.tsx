@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
 import { runReport } from '#shared/report/run.ts';
+import { SAMPLE_GAMES } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
 import { reportPath, viewPath } from './link.ts';
 import { config, fields, heading, openEvaluation, rows, saved, shownView } from './testing.tsx';
@@ -95,32 +96,50 @@ test('purchase price and gain only cover the cards for which both are known', as
   expect(gainPieces).toBeLessThan(paidPieces);
 });
 
-test('the history is only fetched when it is in view, for exactly the visible cards', async () => {
-  const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(report: (typeof seen)[number]) {
-        seen.push(report);
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
-  const settings = config({ filters: [{ field: 'lang', op: 'in', values: ['ja'] }] });
-  const { server } = await openEvaluation(reportPath(settings));
-  await expectTotal(run(settings).totals.value);
-  expect(server.sent('POST /api/history')).toHaveLength(0);
-  act(() => {
-    for (const report of seen) report([{ isIntersecting: true }]);
+describe('the history', () => {
+  /** What has asked to be told when the history comes into view. */
+  let waiting: ((entries: { isIntersecting: boolean }[]) => void)[];
+  const lookAt = () =>
+    act(() => {
+      for (const report of waiting) report([{ isIntersecting: true }]);
+    });
+  beforeEach(() => {
+    waiting = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(report: (typeof waiting)[number]) {
+          waiting.push(report);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
   });
-  await waitFor(() => expect(server.sent('POST /api/history')).toHaveLength(1));
-  const { entryIds } = server.sent('POST /api/history')[0]!.body;
-  expect(entryIds).toEqual(
+  const idsOf = (settings: ReportConfig) =>
     run(settings)
       .rows.map(({ id }) => id)
-      .sort((a, b) => a - b),
-  );
+      .sort((a, b) => a - b);
+
+  test('is only fetched when it is in view, for exactly the visible cards', async () => {
+    const settings = config({ filters: [{ field: 'lang', op: 'in', values: ['ja'] }] });
+    const { server } = await openEvaluation(reportPath(settings));
+    await expectTotal(run(settings).totals.value);
+    expect(server.sent('POST /api/history')).toHaveLength(0);
+    lookAt();
+    await waitFor(() => expect(server.sent('POST /api/history')).toHaveLength(1));
+    expect(server.sent('POST /api/history')[0]!.body.entryIds).toEqual(idsOf(settings));
+  });
+
+  test('has none of the cards that are gone when a filter happens to fit all that are left', async () => {
+    const all = config({ filters: [{ field: 'game', op: 'in', values: SAMPLE_GAMES.map(({ id }) => id) }] });
+    const { server } = await openEvaluation(reportPath(all));
+    await expectTotal(run(all).totals.value);
+    lookAt();
+    await waitFor(() => expect(server.sent('POST /api/history')).toHaveLength(1));
+    expect(idsOf(all)).toHaveLength(rows.length);
+    expect(server.sent('POST /api/history')[0]!.body.entryIds).toEqual(idsOf(all));
+  });
 });
 
 describe('the table of the desktop', () => {

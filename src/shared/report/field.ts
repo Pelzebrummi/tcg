@@ -108,6 +108,18 @@ export const isNumeric = (field: ReportField): field is NumberField =>
 export const isList = (field: ReportField): field is TextField | OptionsField | FlagField =>
   !isNumeric(field) && field.kind !== 'day';
 
+export type TotalField = NumberField & { total: (totals: Totals) => number | null };
+
+/**
+ * Chosen columns that can be added up, apart from the value and the number of cards, which are visible everywhere.
+ * Groups and the head of the report show them too: a report about purchases has to say what was paid.
+ */
+export const totalFields = (columns: readonly ReportField[]): TotalField[] =>
+  columns.filter(
+    (field): field is TotalField =>
+      isNumeric(field) && field.total !== null && field.id !== 'value' && field.id !== 'quantity',
+  );
+
 /** What a filter dialog can offer per kind. Any other combination in a saved report is ignored. */
 export const FILTER_OPS: Record<FieldKind, readonly Filter['op'][]> = {
   text: ['in', 'notIn', 'known'],
@@ -116,5 +128,5 @@ export const FILTER_OPS: Record<FieldKind, readonly Filter['op'][]> = {
   flag: ['in', 'notIn', 'known'],
   number: ['range', 'known'],
   money: ['range', 'known'],
-  day: ['days', 'known'],
+  day: ['days', 'last', 'known'],
 };
