@@ -19,6 +19,7 @@ const aSet = (changes: Partial<SetInfo>): SetInfo => ({
 const asked = ({ url }: Call) => Object.fromEntries(new URL(url, 'http://x').searchParams);
 /** What was typed and chosen before belongs to the screen of the test before. */
 beforeEach(() => act(() => router.replace('/sets')));
+const choose = (label: string, option: string) => userEvent.selectOptions(screen.getByLabelText(label), option);
 
 const names = () => screen.getAllByRole('link').map(({ textContent }) => textContent);
 
@@ -80,6 +81,7 @@ test('game and language stay chosen on the device', async () => {
   unmount();
   show(<SetsScreen />);
   expect(screen.getByLabelText<HTMLSelectElement>('Sprache').value).toBe('ja');
+  await choose('Sprache', 'Deutsch');
 });
 
 const card = (number: number, changes: Parameters<typeof samplePrint>[0] = {}) =>
@@ -122,11 +124,29 @@ test('the progress of a set counts different cards, not pieces', async () => {
   expect(screen.getAllByRole('link')[0]!.getAttribute('href')).toBe('/karte/pokemon/german/testset/001');
 });
 
-test('a set whose cards differ in language names all of them', async () => {
-  fakeServer({ [CARDS]: [card(1, { langs: ['ja'] }), card(2, { langs: ['de'] }), card(3, { langs: ['de'] })] });
+test('a set with cards in several languages shows the one chosen in the list, and counts like it', async () => {
+  const both = { langs: ['de', 'ja'] };
+  fakeServer({ [CARDS]: [card(1, both), card(2, both), card(3, { langs: ['ja'] })], [SETS]: [aSet({})] });
+  const own = (id: number, number: number, lang: string) =>
+    sampleRow({ id, printKey: `pokemon/german/testset/00${number}`, lang });
+  setCollection([own(1, 1, 'de'), own(2, 1, 'ja'), own(3, 3, 'ja')]);
+  const { unmount } = show(<SetScreen setKey="pokemon/german/testset" />);
+  expect(await screen.findByText('1 von 2')).toBeTruthy();
+  expect(screen.getAllByRole('link')).toHaveLength(2);
+  await choose('Sprache', 'Japanisch');
+  expect(screen.getByText('2 von 3')).toBeTruthy();
+  unmount();
+  show(<SetsScreen />);
+  expect(screen.getByLabelText<HTMLSelectElement>('Sprache').value).toBe('ja');
+  await choose('Sprache', 'Deutsch');
+});
+
+test('a set in one language names it and offers no other', async () => {
+  fakeServer({ [CARDS]: [card(1), card(2)] });
   setCollection([]);
   show(<SetScreen setKey="pokemon/german/testset" />);
-  expect(await screen.findByText('Testserie, Deutsch, Japanisch')).toBeTruthy();
+  expect(await screen.findByText('Testserie, Deutsch')).toBeTruthy();
+  expect(screen.queryByLabelText('Sprache')).toBeNull();
 });
 
 test('a set that does not exist leads to all sets, and a failing server can be asked again', async () => {

@@ -25,7 +25,18 @@
 }
 
 .facts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 10px 16px 12px;
   color: var(--ink-2);
   font-size: var(--size-note);
+}
+.facts > div {
+  flex: 1;
+}
+/* The language stays readable, the text beside it can use more lines. */
+.facts > div + * {
+  flex: none;
 }

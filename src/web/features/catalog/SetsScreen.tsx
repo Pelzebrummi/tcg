@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
-import { useGames, useSettings } from '../../app/queries.ts';
+import { useGames } from '../../app/queries.ts';
 import { useKept, usePreference } from '../../app/screen.ts';
 import { useBack } from '../../app/useBack.ts';
 import { Chip } from '../../ui/Chip.tsx';
@@ -8,18 +8,17 @@ import { cx } from '../../ui/cx.ts';
 import { SearchField, Select } from '../../ui/fields.tsx';
 import { Screen } from '../../ui/Screen.tsx';
 import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
+import { NoCards } from './NoCards.tsx';
 import { SeriesList } from './SeriesList.tsx';
 import css from './SetsScreen.module.css';
-import { searchSets, setsQuery } from './sets.ts';
+import { searchSets, setsQuery, useSetLang } from './sets.ts';
 import { startOver } from './startOver.ts';
 
 /** All sets of a game in one language, and how far the own collection has got with them. */
 export default function SetsScreen() {
   const back = useBack();
   const games = useGames();
-  const { preferredLang } = useSettings();
   const [gameId, setGame] = usePreference('sets-game', games[0]!.id);
-  const [langs, setLangs] = usePreference<Record<string, string>>('sets-lang', {});
   const [text, setText] = useKept('search', '');
   const [onlyStarted, setOnlyStarted] = useKept('started', false);
   const list = useRef<HTMLDivElement>(null);
@@ -33,7 +32,7 @@ export default function SetsScreen() {
 
   const game = games.find(({ id }) => id === gameId) ?? games[0]!;
   const { languages } = game;
-  const wanted = langs[game.id] ?? preferredLang[game.id];
+  const [wanted, setLang] = useSetLang(game.id);
   const { code: lang, name: langName } = languages.find(({ code }) => code === wanted) ?? languages[0]!;
   const { data, error, refetch, isPlaceholderData } = useQuery({
     ...setsQuery(game.id, lang),
@@ -66,7 +65,7 @@ export default function SetsScreen() {
               <Select
                 label="Sprache"
                 value={lang}
-                onChange={choose((code) => setLangs({ ...langs, [game.id]: code }))}
+                onChange={choose(setLang)}
                 options={languages.map(({ code, name }) => ({ value: code, label: name }))}
               />
             </div>
@@ -98,7 +97,11 @@ export default function SetsScreen() {
           text={`Sobald du eine Karte auf ${langName} hast, steht ihr Set hier.`}
         />
       ) : (
-        <EmptyState title="Noch keine Sets" text="Für diese Sprache gibt es im Katalog noch keine Karten." />
+        <NoCards
+          game={game.id}
+          title="Noch keine Sets"
+          text="Für diese Sprache gibt es im Katalog noch keine Karten."
+        />
       )}
     </Screen>
   );

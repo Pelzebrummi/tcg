@@ -43,8 +43,9 @@ const DeleteForm = ({ account: { id, name }, close }: PageProps) => {
   return (
     <SheetForm form={form} action="Endgültig löschen" danger disabled={!isSameName(typed, name)} onSubmit={remove}>
       <p>
-        Die ganze Sammlung von {name} wird endgültig gelöscht, dazu alle Fotos, Kaufpreise und Berichte. Das lässt sich
-        nicht rückgängig machen. Die Sicherungen auf dem Server enthalten die Daten noch, bis neuere sie ersetzt haben.
+        Die ganze Sammlung von {name} wird endgültig gelöscht, dazu alle Fotos, Kaufpreise und Auswertungen. Das lässt
+        sich nicht rückgängig machen. Die Sicherungen auf dem Server enthalten die Daten noch, bis neuere sie ersetzt
+        haben.
       </p>
       <Fields>
         <Field label={`Tippe zur Bestätigung „${name}“ ein.`} stacked>

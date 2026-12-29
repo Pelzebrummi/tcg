@@ -1,5 +1,5 @@
 import { PencilSimpleIcon } from '@phosphor-icons/react/PencilSimple';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { fold } from '#shared/text.ts';
 import { cardPath, router, useSheet } from '../../app/router.ts';
@@ -23,7 +23,7 @@ export default function SearchScreen() {
   const [recent, setRecent] = usePreference<string[]>('recent-searches', []);
   const add = useSheet<AddRequest>('add');
   const field = useRef<HTMLInputElement>(null);
-  const isAdded = useRef(false);
+  const [isAdded, setAdded] = useState(false);
   const { q, game, lang } = search.wish;
   const text = q.trim();
 
@@ -40,13 +40,13 @@ export default function SearchScreen() {
   };
 
   useEffect(() => {
-    if (add.isOpen || !isAdded.current) return;
-    isAdded.current = false;
+    if (add.isOpen || !isAdded) return;
+    setAdded(false);
     // On the phone the keyboard would cover the results.
     if (!wide) return;
     field.current?.focus({ preventScroll: true });
     field.current?.select();
-  }, [add.isOpen, wide]);
+  }, [add.isOpen, isAdded, wide]);
 
   return (
     <SearchFrame
@@ -70,9 +70,7 @@ export default function SearchScreen() {
         sheet={add}
         known={search.prints?.find(({ key }) => key === add.data?.printKey)}
         autoFocus={wide}
-        onAdded={() => {
-          isAdded.current = true;
-        }}
+        onAdded={() => setAdded(true)}
       />
     </SearchFrame>
   );

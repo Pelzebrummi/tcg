@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
+import type { JobState, Status } from '#shared/api.ts';
 import type { PrintSummary } from '#shared/card.ts';
 import { type Call, fakeServer, refusal, samplePrint, show } from '../../testing.tsx';
 import { SearchBox } from './SearchBox.tsx';
@@ -61,6 +62,64 @@ test('without a result there is another way, and a failure can be tried again', 
   await user.click(screen.getByRole('button', { name: /noch einmal|erneut/i }));
   expect(await screen.findByText('Nichts gefunden')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Selbst eintragen' })).toBeTruthy();
+});
+
+test('more results that do not arrive are asked for once, and again when somebody wants to', async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      seen: (entries: { isIntersecting: boolean }[]) => void;
+      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+        this.seen = seen;
+      }
+      observe() {
+        this.seen([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    },
+  );
+  const second = samplePrint({ key: 'pokemon/german/testset/002', name: 'Wassertropf' });
+  let answer: unknown = refusal(502, 'internal', 'Der Server startet gerade neu.');
+  const server = fakeServer({
+    [SEARCH]: (call: Call) => (asked(call).offset === '60' ? answer : { prints: [samplePrint()], next: 60 }),
+  });
+  const asksForMore = () => server.sent(SEARCH).filter((call) => asked(call).offset === '60').length;
+  show(<Search />);
+  expect(await screen.findByText('Der Server startet gerade neu.')).toBeTruthy();
+  expect(screen.getByText('Flammpfote')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(asksForMore()).toBe(1);
+  answer = { prints: [second], next: null };
+  await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+  expect(await screen.findByText('Wassertropf')).toBeTruthy();
+});
+
+test('without a catalogue it says so instead of claiming that the card does not exist', async () => {
+  const job = (state: JobState['state'], message: string | null = null): JobState => ({
+    ...{ id: 'catalog:pokemon', label: 'Katalog Pokémon', state, progress: null, message },
+    ...{ startedAt: null, finishedAt: null },
+  });
+  const status = (prints: number, jobs: JobState[]) =>
+    ({
+      games: [
+        { id: 'pokemon', prints },
+        { id: 'cyberpunk', prints: 554 },
+      ],
+      jobs,
+    }) as unknown as Status;
+  const server = fakeServer({
+    [SEARCH]: { prints: [], next: null },
+    'GET /api/status': status(0, [job('running')]),
+  });
+  show(<Search />);
+  expect(await screen.findByText(/Die Karten für Pokémon werden noch geladen/)).toBeTruthy();
+  expect(screen.queryByText('Nichts gefunden')).toBeNull();
+  server.on('GET /api/status', status(0, [job('failed', 'github.com ist nicht erreichbar.')]));
+  expect(await screen.findByText(/github\.com ist nicht erreichbar\./, {}, { timeout: 4000 })).toBeTruthy();
+  // The other game is complete, so there a card that was not found does not exist.
+  await userEvent.selectOptions(screen.getByLabelText('Spiel'), 'Cyberpunk');
+  expect(await screen.findByText('Nichts gefunden')).toBeTruthy();
 });
 
 test('says that nothing was found only when the server has said so for this text', async () => {

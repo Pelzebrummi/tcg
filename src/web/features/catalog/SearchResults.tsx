@@ -8,7 +8,8 @@ import { cx } from '../../ui/cx.ts';
 import { List } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Amount } from '../../ui/Price.tsx';
-import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
+import { ErrorState, Waiting } from '../../ui/states.tsx';
+import { NoCards } from './NoCards.tsx';
 import css from './SearchResults.module.css';
 import type { CardSearch } from './search.ts';
 
@@ -36,13 +37,14 @@ export interface SearchResultsProps {
 
 /** Results of a card search. A tap picks a card. */
 export const SearchResults = ({ search, onPick, onAdd, otherwise }: SearchResultsProps) => {
-  const { wish, prints, isStale, error, retry, more } = search;
+  const { wish, prints, isStale, error, retry, more, moreError } = search;
   if (error && !prints) return <ErrorState error={error} onRetry={retry} />;
   // An empty result of the text before says nothing about this one.
   if (!prints || (prints.length === 0 && isStale)) return <Waiting />;
   if (prints.length === 0) {
     return (
-      <EmptyState
+      <NoCards
+        game={wish.game}
         title="Nichts gefunden"
         text={
           wish.q.trim()
@@ -85,7 +87,7 @@ export const SearchResults = ({ search, onPick, onAdd, otherwise }: SearchResult
           })}
         </List>
       </Paper>
-      {more && <End more={more} />}
+      {more && (moreError ? <ErrorState error={moreError} onRetry={more} /> : <End more={more} />)}
     </div>
   );
 };

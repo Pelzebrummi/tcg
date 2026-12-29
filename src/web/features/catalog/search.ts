@@ -24,8 +24,10 @@ export interface CardSearch {
   isStale: boolean;
   error: Error | null;
   retry: () => void;
-  /** Fetches the next results. Undefined when there are no more. */
+  /** Fetches the next results. Undefined when there are no more, and while they are on their way. */
   more: (() => void) | undefined;
+  /** Why the next results did not arrive. */
+  moreError: Error | null;
 }
 
 /** Waits until the value has not changed for a moment. */
@@ -43,7 +45,7 @@ const ANYTHING: SearchWish = { q: '', game: '', lang: '', set: '' };
 const useResults = (wish: SearchWish, setWish: (change: (current: SearchWish) => SearchWish) => void): CardSearch => {
   const text = useSettled(wish.q.trim(), 140);
   const asked = { ...wish, q: text };
-  const { data, error, isPlaceholderData, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const { data, error, isPlaceholderData, refetch, ...next } = useInfiniteQuery({
     queryKey: ['search', asked],
     queryFn: ({ pageParam, signal }) => {
       const query = new URLSearchParams({ offset: String(pageParam) });
@@ -62,7 +64,8 @@ const useResults = (wish: SearchWish, setWish: (change: (current: SearchWish) =>
     isStale: isPlaceholderData || text !== wish.q.trim(),
     error,
     retry: () => void refetch(),
-    more: hasNextPage && !isFetchingNextPage ? () => void fetchNextPage() : undefined,
+    more: next.hasNextPage && !next.isFetchingNextPage ? () => void next.fetchNextPage() : undefined,
+    moreError: next.isFetchNextPageError ? error : null,
   };
 };
 

@@ -5,6 +5,7 @@ import { UserCircleIcon } from '@phosphor-icons/react/UserCircle';
 import { WarningIcon } from '@phosphor-icons/react/Warning';
 import type { Status } from '#shared/api.ts';
 import { CONDITION_NAMES } from '#shared/conditions.ts';
+import type { GameMeta } from '#shared/game.ts';
 import { useAction } from '../../app/action.ts';
 import { useBootstrap } from '../../app/queries.ts';
 import { useSheet } from '../../app/router.ts';
@@ -17,6 +18,7 @@ import { Screen } from '../../ui/Screen.tsx';
 import { ConfirmSheet } from '../../ui/Sheet.tsx';
 import { outbox } from '../scan/outbox.ts';
 import { versionText } from './device.ts';
+import { jobsOf } from './jobs.ts';
 import css from './settings.module.css';
 import { signOut } from './signOut.ts';
 import { isBusy, useStatus } from './useStatus.ts';
@@ -27,6 +29,13 @@ const priceNews = ({ games, jobs }: Status): string => {
   if (jobs.some(isBusy)) return 'Wird gerade aktualisiert';
   const [oldest] = games.flatMap(({ priceDay }) => priceDay ?? []).sort();
   return oldest ? `Preise ${fromDay(oldest)}` : 'Noch keine Preise';
+};
+
+/** How many things the page about data and prices has to say. */
+const hintsOf = (status: Status, metas: readonly GameMeta[]): number => {
+  const { games, recognition, backup } = jobsOf(status, metas);
+  const jobs = [...games.flatMap((game) => game.jobs), ...recognition, backup];
+  return status.warnings.length + jobs.filter(({ problem }) => problem).length;
 };
 
 const Hints = ({ count }: { count: number }) => (
@@ -43,13 +52,13 @@ const unsentWarning = (count: number): string =>
 
 /** Leads to everything around the collection. */
 export default function MoreScreen() {
-  const { user, settings } = useBootstrap();
+  const { user, settings, games } = useBootstrap();
   const { data: status, error } = useStatus();
   const hasUpdate = useStore(updateReady);
   const leave = useSheet('sign-out');
   const [isLeaving, run] = useAction();
   const unsent = useStore(outbox).length;
-  const hints = status ? status.warnings.length + status.jobs.filter(({ state }) => state === 'failed').length : 0;
+  const hints = status ? hintsOf(status, games) : 0;
   return (
     <Screen title="Mehr" width="reading">
       {hasUpdate && (

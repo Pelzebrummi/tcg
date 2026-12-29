@@ -1,3 +1,4 @@
+import { dehydrate } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -45,9 +46,17 @@ test('says what every area is about right now', async () => {
     warnings: ['Eins.', 'Zwei.'],
   });
   await queryClient.invalidateQueries({ queryKey: ['status'] });
-  show(<MoreScreen />);
+  const second = show(<MoreScreen />);
   expect(await screen.findByText('Preise von gestern')).toBeTruthy();
   expect(screen.getByText('3 Hinweise')).toBeTruthy();
+  second.unmount();
+
+  // No job has failed, but without its model nobody can scan.
+  const recognition = { state: 'failed', progress: null, message: 'Die Kartenerkennung konnte nicht starten.' };
+  server.on('GET /api/status', { ...status, recognition });
+  await queryClient.invalidateQueries({ queryKey: ['status'] });
+  show(<MoreScreen />);
+  expect(await screen.findByText('1 Hinweis')).toBeTruthy();
 });
 
 const signOut = async () => {
@@ -65,7 +74,7 @@ test('signing out ends the session and leaves nothing on the device', async () =
   const server = fakeServer({ 'GET /api/status': status, 'POST /api/logout': new Response(null, { status: 204 }) });
   localStorage.setItem('kartei-theme', 'dark');
   setCollection([]);
-  await persister.persistClient({ timestamp: 1, buster: '1', clientState: { mutations: [], queries: [] } });
+  await persister.persistClient({ timestamp: 1, buster: '1', clientState: dehydrate(queryClient) });
   await waitFor(async () => expect(await stored()).toBeTruthy(), { timeout: 4000 });
   show(<MoreScreen />);
   await signOut();

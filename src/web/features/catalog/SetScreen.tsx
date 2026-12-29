@@ -3,17 +3,18 @@ import { useMemo } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { setName } from '#shared/names.ts';
 import { ApiFailure } from '../../app/api.ts';
-import { useCollection } from '../../app/queries.ts';
+import { useCollection, useGame } from '../../app/queries.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { useKept } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
+import { Select } from '../../ui/fields.tsx';
 import { TabbedPaper } from '../../ui/Paper.tsx';
 import { Screen } from '../../ui/Screen.tsx';
 import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
 import { CardGrid } from './CardGrid.tsx';
 import { SetHead } from './SetHead.tsx';
 import css from './SetScreen.module.css';
-import { knownSet, setCardsQuery } from './sets.ts';
+import { knownSet, setCardsQuery, useSetLang } from './sets.ts';
 
 const CHOICES = [
   { id: 'all', label: 'Alle' },
@@ -22,10 +23,19 @@ const CHOICES = [
 ] as const;
 type Choice = (typeof CHOICES)[number]['id'];
 
-const SetCards = ({ setKey, cards }: { setKey: string; cards: readonly PrintSummary[] }) => {
+const SetCards = ({ setKey, cards: all }: { setKey: string; cards: readonly PrintSummary[] }) => {
   const { rows } = useCollection();
   const [choice, setChoice] = useKept<Choice>('choice', 'all');
-  const own = useMemo(() => rows.filter(({ set }) => set.key === setKey), [rows, setKey]);
+  const { game } = all[0]!;
+  const [wanted, setLang] = useSetLang(game);
+  const languages = useGame(game).languages.filter(({ code }) => all.some(({ langs }) => langs.includes(code)));
+  // In Cyberpunk the same print exists in several languages. Then the page shows one of them, like the list before it.
+  const lang = languages.length > 1 ? (languages.find(({ code }) => code === wanted) ?? languages[0]!).code : null;
+  const cards = lang ? all.filter(({ langs }) => langs.includes(lang)) : all;
+  const own = useMemo(
+    () => rows.filter((row) => row.set.key === setKey && (!lang || row.lang === lang)),
+    [rows, setKey, lang],
+  );
   const pieces = useMemo(() => {
     const byPrint = new Map<string, number>();
     for (const { printKey, quantity } of own) byPrint.set(printKey, (byPrint.get(printKey) ?? 0) + quantity);
@@ -35,7 +45,22 @@ const SetCards = ({ setKey, cards }: { setKey: string; cards: readonly PrintSumm
   const shown = { all: cards, owned, missing: cards.filter(({ key }) => !pieces.has(key)) }[choice];
   return (
     <div className={css.set}>
-      <SetHead cards={cards} owned={owned.length} rows={own} />
+      <SetHead
+        cards={cards}
+        owned={owned.length}
+        rows={own}
+        languages={languages}
+        choice={
+          lang && (
+            <Select
+              label="Sprache"
+              value={lang}
+              onChange={setLang}
+              options={languages.map(({ code, name }) => ({ value: code, label: name }))}
+            />
+          )
+        }
+      />
       <TabbedPaper tabs={CHOICES} active={choice} onSelect={setChoice} label="Welche Karten">
         {shown.length > 0 ? (
           <CardGrid prints={shown} pieces={pieces} />

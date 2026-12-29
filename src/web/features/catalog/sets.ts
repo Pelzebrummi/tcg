@@ -3,7 +3,8 @@ import type { SetAnswer, SetInfo } from '#shared/api.ts';
 import type { PrintDetail, SetRef } from '#shared/card.ts';
 import { fold } from '#shared/text.ts';
 import { api, withQuery } from '../../app/api.ts';
-import { queryClient } from '../../app/queries.ts';
+import { queryClient, useSettings } from '../../app/queries.ts';
+import { usePreference } from '../../app/screen.ts';
 
 // Changes of the collection reload every query whose key starts with 'sets'.
 
@@ -20,6 +21,13 @@ export const setCardsQuery = (key: string) =>
     queryKey: ['sets', 'cards', key],
     queryFn: ({ signal }) => api.get<SetAnswer>(withQuery('/api/catalog/set', { key }), { signal }),
   });
+
+/** The language of the sets of a game. Their list and the page of a set share the choice, so both count the same cards. */
+export const useSetLang = (game: string): [lang: string | undefined, choose: (lang: string) => void] => {
+  const { preferredLang } = useSettings();
+  const [langs, setLangs] = usePreference<Record<string, string>>('sets-lang', {});
+  return [langs[game] ?? preferredLang[game], (lang) => setLangs({ ...langs, [game]: lang })];
+};
 
 /** What a screen before has already loaded about a set, so that its page has a name from the start. */
 export const knownSet = (key: string): SetRef | undefined => {
