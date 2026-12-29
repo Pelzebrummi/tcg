@@ -43,15 +43,20 @@ const addUser = (file: string) => {
   db.close();
 };
 
-/** Overwrites the first page of a table. */
-const damagePage = (file: string, table: string) => {
+const overwritePage = (file: string, page: number) => {
   const db = new BetterSqlite3(file, { readonly: true });
-  const page = db.prepare('SELECT rootpage FROM sqlite_schema WHERE name = ?').pluck().get(table) as number;
   const size = db.pragma('page_size', { simple: true }) as number;
   db.close();
   const fd = openSync(file, 'r+');
   writeSync(fd, Buffer.alloc(size, 'x'), 0, size, (page - 1) * size);
   closeSync(fd);
+};
+/** Overwrites the first page of a table. */
+const damagePage = (file: string, table: string) => {
+  const db = new BetterSqlite3(file, { readonly: true });
+  const page = db.prepare('SELECT rootpage FROM sqlite_schema WHERE name = ?').pluck().get(table) as number;
+  db.close();
+  overwritePage(file, page);
 };
 
 describe('app.db', () => {
@@ -198,6 +203,45 @@ describe('catalog.db', () => {
     expect(db.prepare('SELECT count(*) FROM cat.print').pluck().get()).toBe(6);
     expect(db.prepare('SELECT count(*) FROM main.user').pluck().get()).toBe(1);
     db.close();
+  });
+
+  describe('the history of prices, which nobody can fetch again, moves to the new file', () => {
+    const DAYS = 5000;
+    const history = () => {
+      const db = openDatabases(p);
+      const days = db.prepare('SELECT day FROM cat.price_day ORDER BY day').pluck().all();
+      db.close();
+      return days;
+    };
+    beforeEach(() => {
+      openAppDb(p).close();
+      const cat = openCatalogDb(p.catalogDb);
+      const insert = cat.prepare(`INSERT INTO price_day VALUES ('cardmarket', 1, '', ?, 450)`);
+      cat.transaction(() => Array.from({ length: DAYS }, (_, day) => insert.run(day)))();
+      cat.close();
+    });
+
+    test('completely, when something else is damaged', () => {
+      damagePage(p.catalogDb, 'print');
+      expect(history()).toHaveLength(DAYS);
+      expect(readdirSync(dir).filter((name) => name.startsWith('catalog'))).toEqual(['catalog.db']);
+    });
+
+    test('up to the damaged place', () => {
+      const db = new BetterSqlite3(p.catalogDb, { readonly: true });
+      const last = `SELECT pageno FROM dbstat WHERE name = 'price_day' AND pagetype = 'leaf' ORDER BY path DESC LIMIT 1`;
+      const page = db.prepare(last).pluck().get() as number;
+      db.close();
+      overwritePage(p.catalogDb, page);
+      const days = history();
+      expect(days.length).toBeGreaterThan(DAYS / 2);
+      expect(days.length).toBeLessThan(DAYS);
+    });
+
+    test('unless nothing can be read', () => {
+      writeFileSync(p.catalogDb, 'garbage '.repeat(1000));
+      expect(history()).toEqual([]);
+    });
   });
 
   test('is also replaced when the last import has run into damage that no check finds', async () => {

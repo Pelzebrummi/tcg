@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { RequestListener } from 'node:http';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type FakeInternet, fakeInternet } from '../jobs/testing.ts';
 import { type TestContext, testContext } from '../testing.ts';
 import { installRelease } from './assets.ts';
@@ -71,20 +71,29 @@ test('all files appear at once, with progress over the whole, and the next start
 
 test('an interrupted download goes on where it stopped', async () => {
   const [first, second] = MODEL_FILES;
-  const stop = new AbortController();
+  const folder = path.join(ctx.paths.models, 'download');
+  const received = () => {
+    const part = existsSync(folder) && readdirSync(folder).find((name) => name.endsWith(`${second}.part`));
+    return part ? statSync(path.join(folder, part)).size : 0;
+  };
   web.pages.set(ADDRESS + second, (_request, response) => {
     const body = contents.get(second)!;
     response.writeHead(200, { 'content-length': body.length }).write(body.subarray(0, 150_000));
-    setTimeout(() => stop.abort(new Error('stopped')), 100);
   });
+  const stop = new AbortController();
+  const stopped = expect(run(stop.signal)).rejects.toThrow('stopped');
+  await vi.waitFor(() => expect(received()).toBeGreaterThan(0));
   const began = performance.now();
-  await expect(run(stop.signal)).rejects.toThrow('stopped');
+  stop.abort(new Error('stopped'));
+  await stopped;
   expect(performance.now() - began).toBeLessThan(2000);
   expect(modelsPresent(ctx.paths.models)).toBe(false);
+
+  const part = received();
   web.pages.set(ADDRESS + second, serve(second, contents.get(second)!));
   asked = [];
   await run();
-  expect(asked[0]).toBe(`${second} 150000`);
+  expect(asked[0]).toBe(`${second} ${part}`);
   expect(asked.some((request) => request.startsWith(first))).toBe(false);
   expect(MODEL_FILES.every(installed)).toBe(true);
 });

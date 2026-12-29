@@ -139,6 +139,47 @@ const damageOf = (file: string): unknown => {
   }
 };
 
+/** Copies the history of prices into a new catalogue. Damage ends it, and what was read until then stays. */
+const saveHistory = (file: string, next: string): void => {
+  const target = openCatalogDb(next);
+  try {
+    const source = new BetterSqlite3(file, { readonly: true });
+    try {
+      const rows = source.prepare('SELECT source, product, sub, day, value FROM price_day').raw().iterate();
+      const insert = target.prepare('INSERT INTO price_day (source, product, sub, day, value) VALUES (?, ?, ?, ?, ?)');
+      target.exec('BEGIN');
+      try {
+        for (const row of rows) insert.run(row as unknown[]);
+      } finally {
+        target.exec('COMMIT');
+      }
+    } finally {
+      source.close();
+    }
+  } finally {
+    target.close();
+  }
+};
+
+/** Starts a new catalog.db. Everything in it can be fetched again, except the history of prices. */
+const replaceCatalog = (file: string): void => {
+  const next = `${file}.tmp`;
+  const drop = (name: string) => {
+    for (const suffix of ['', '-wal', '-shm', '-journal']) rmSync(name + suffix, { force: true });
+  };
+  drop(next);
+  try {
+    saveHistory(file, next);
+  } catch (error) {
+    log.warn('Vom Preisverlauf der Karten ließ sich nicht alles retten', error);
+    // On a full disk the new file is not complete either. Without the old one there is room again.
+    if (faultOf(error) !== 'damaged') drop(next);
+  }
+  drop(file);
+  if (existsSync(next)) renameSync(next, file);
+  else openCatalogDb(file).close();
+};
+
 /**
  * The connection the server works with: app.db as `main`, catalog.db attached as `cat`.
  * Nothing in the server process writes to `cat`.
@@ -151,13 +192,11 @@ export const openDatabases = (p: Paths): Database => {
       .prepare(`SELECT message FROM job WHERE id LIKE 'catalog:%' AND state = 'failed' AND message = ?`)
       .pluck()
       .get(FAULT_MESSAGES.damaged);
-    // The catalogue holds nothing that cannot be fetched again. It can only be replaced here: later the server has the
-    // file open and would go on reading the old one.
+    // It can only be replaced here: later the server has the file open and would go on reading the old one.
     const damage = noticed ?? damageOf(p.catalogDb);
     if (damage) {
       log.warn('Der Kartenkatalog ist beschädigt und wird neu aufgebaut', damage);
-      for (const suffix of ['', '-wal', '-shm']) rmSync(p.catalogDb + suffix, { force: true });
-      openCatalogDb(p.catalogDb).close();
+      replaceCatalog(p.catalogDb);
     }
     db.prepare('ATTACH ? AS cat').run(p.catalogDb);
     return db;

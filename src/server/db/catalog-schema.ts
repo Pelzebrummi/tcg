@@ -6,7 +6,7 @@ export const CARDS_VERSION = 2;
 const CARDS = ['search', 'search_short', 'variant', 'print', 'card_set', 'card_text', 'moved'];
 
 /**
- * Schema of catalog.db: everything that comes from outside and can be fetched again.
+ * Schema of catalog.db: everything that comes from outside. All of it can be fetched again, except price_day.
  * Only background jobs write here, each in one transaction, so readers always see a complete state.
  */
 export const prepareCatalog = (db: Database): void => {
