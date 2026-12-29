@@ -1,0 +1,67 @@
+import { expect, test } from 'vitest';
+import { tcgcsvClient } from './tcgcsv.ts';
+import { fakeSource } from './testing.ts';
+
+const URL = 'https://tcgcsv.com/tcgplayer/92';
+const envelope = (results: unknown[]) => ({ totalItems: results.length, success: true, errors: [], results });
+
+test('lists groups and does not take the build time for a release day', async () => {
+  const client = tcgcsvClient(
+    fakeSource({
+      'https://tcgcsv.com/last-updated.txt': '2026-12-28T20:05:28+0000\n',
+      [`${URL}/groups`]: envelope([
+        { groupId: 1, name: 'Night Market', abbreviation: 'NM01', publishedOn: '2026-09-10T00:00:00' },
+        { groupId: 2, name: 'Undated', abbreviation: '', publishedOn: '2026-12-28T20:05:28.123' },
+        { groupId: 3, name: 'Without any date', abbreviation: null },
+      ]),
+    }),
+    92,
+  );
+  expect(await client.version()).toBe('2026-12-28T20:05:28+0000');
+  expect(await client.groups()).toEqual([
+    { id: 1, name: 'Night Market', code: 'NM01', released: '2026-09-10' },
+    { id: 2, name: 'Undated', code: null, released: null },
+    { id: 3, name: 'Without any date', code: null, released: null },
+  ]);
+});
+
+test('joins products with their attributes and prices', async () => {
+  const client = tcgcsvClient(
+    fakeSource({
+      [`${URL}/1/products`]: envelope([
+        {
+          productId: 11,
+          name: 'Neon Courier (Epic)',
+          imageCount: 1,
+          extendedData: [
+            { name: 'Number', displayName: 'Number', value: 'B011' },
+            { name: 'Rarity', displayName: 'Rarity', value: 'E' },
+          ],
+        },
+        { productId: 12, name: 'Booster Box', imageCount: 0, extendedData: [] },
+      ]),
+      [`${URL}/1/prices`]: envelope([
+        { productId: 11, lowPrice: 1, marketPrice: 12.68, subTypeName: 'Foil' },
+        { productId: 11, lowPrice: 1, marketPrice: null, subTypeName: 'Normal' },
+      ]),
+    }),
+    92,
+  );
+  const [courier, box] = await client.products(1);
+  expect(courier).toMatchObject({ id: 11, name: 'Neon Courier (Epic)', hasImage: true });
+  expect(courier!.attributes.get('Number')).toBe('B011');
+  expect(courier!.finishes).toEqual([
+    { sub: 'Foil', usd: 1268 },
+    { sub: 'Normal', usd: null },
+  ]);
+  expect(box).toMatchObject({ id: 12, hasImage: false, finishes: [] });
+});
+
+test('fails instead of delivering half of a group', async () => {
+  const broken = tcgcsvClient(fakeSource({ [`${URL}/groups`]: { success: false, errors: ['x'], results: [] } }), 92);
+  await expect(broken.groups()).rejects.toThrow('unvollständige Antwort');
+  const odd = tcgcsvClient(fakeSource({ [`${URL}/groups`]: '<html>' }), 92);
+  await expect(odd.groups()).rejects.toThrow('unvollständige Antwort');
+  const missing = tcgcsvClient(fakeSource({ [`${URL}/1/products`]: envelope([]) }), 92);
+  await expect(missing.products(1)).rejects.toThrow('404');
+});

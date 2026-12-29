@@ -1,0 +1,71 @@
+{
+  "spelling": {
+    "Tetratonic": "Tetratronic"
+  },
+  "products": {
+    "739100": {
+      "card": "Dorio Gunnarsdóttir",
+      "set": {
+        "Number": "083"
+      },
+      "why": "printed on the card; TCGplayer lists 057 twice"
+    },
+    "715074": {
+      "card": "Memory Relapse",
+      "set": {
+        "Cost": "4"
+      },
+      "why": "printed on the card"
+    },
+    "714262": {
+      "card": "Memory Relapse (Beta)",
+      "set": {
+        "Cost": "4"
+      },
+      "why": "printed on the retail card"
+    },
+    "715283": {
+      "card": "Floor It",
+      "set": {
+        "RAM": "x1"
+      },
+      "why": "same as in the main set"
+    },
+    "714158": {
+      "card": "Floor It (Beta)",
+      "set": {
+        "RAM": "x1"
+      },
+      "why": "same as in the main set"
+    },
+    "739585": {
+      "card": "Guts - Rebecca's Carnage",
+      "set": {
+        "Color": "Red"
+      },
+      "why": "gold frame, but the square cost field of red cards"
+    }
+  },
+  "pairs": {
+    "904772": {
+      "card": "Rebecca - Having a Moment",
+      "print": "cyberpunk/PRM01/promo/005",
+      "why": "number 007 has the same name; 005 is the one on sale"
+    },
+    "920528": {
+      "card": "Misty Olszewski - Mender of Broken Spirits",
+      "print": "cyberpunk/PRM01/promo/006",
+      "why": "only card of this name in the set"
+    },
+    "905261": {
+      "card": "Adam Smasher - Ender of Legends",
+      "print": "cyberpunk/PRM01/promo/008",
+      "why": "only card of this name in the set"
+    },
+    "924040": {
+      "card": "Jackie & V — Chooms to the End",
+      "print": null,
+      "why": "in no catalogue yet"
+    }
+  }
+}

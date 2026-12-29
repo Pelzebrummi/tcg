@@ -1,0 +1,28 @@
+import type { PriceRef, SourceIo } from '../types.ts';
+
+/** A source that answers from memory. Everything that is not listed is missing, as on a real server. */
+export const fakeSource = (
+  answers: Record<string, unknown>,
+  previous: Map<string, PriceRef> = new Map(),
+): SourceIo & { notes: string[] } => {
+  const notes: string[] = [];
+  const answer = (url: string): unknown => {
+    if (!(url in answers)) throw new Error(`${new URL(url).host} antwortet mit Fehler 404.`);
+    return structuredClone(answers[url]);
+  };
+  return {
+    notes,
+    dir: '',
+    signal: new AbortController().signal,
+    text: async (url) => String(answer(url)),
+    json: async <T>(url: string) => answer(url) as T,
+    download: async () => {
+      throw new Error('not available in this test');
+    },
+    progress: () => {},
+    note: (message) => {
+      notes.push(message);
+    },
+    previousPrices: () => previous,
+  };
+};

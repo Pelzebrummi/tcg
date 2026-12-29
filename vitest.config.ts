@@ -8,6 +8,7 @@ export default defineConfig({
           name: 'server',
           environment: 'node',
           include: ['src/{server,games,shared}/**/*.test.ts', 'tools/**/*.test.ts'],
+          globalSetup: ['src/server/testing-setup.ts'],
         },
       },
       {

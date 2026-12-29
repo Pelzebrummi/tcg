@@ -1,4 +1,5 @@
 import type { GameMeta } from '#shared/game.ts';
+import { GERMAN_TYPES } from './energy.ts';
 
 export const meta: GameMeta = {
   id: 'pokemon',
@@ -28,21 +29,9 @@ export const meta: GameMeta = {
       id: 'types',
       label: 'Typ',
       kind: 'options',
-      values: {
-        Grass: 'Pflanze',
-        Fire: 'Feuer',
-        Water: 'Wasser',
-        Lightning: 'Elektro',
-        Psychic: 'Psycho',
-        Fighting: 'Kampf',
-        Darkness: 'Finsternis',
-        Metal: 'Metall',
-        Fairy: 'Fee',
-        Dragon: 'Drache',
-        Colorless: 'Farblos',
-      },
+      values: GERMAN_TYPES,
     },
-    { id: 'stage', label: 'Entwicklungsstufe', kind: 'option' },
+    { id: 'stage', label: 'Stufe oder Art', kind: 'option' },
     { id: 'hp', label: 'KP', kind: 'number' },
     { id: 'regulation', label: 'Regulationszeichen', kind: 'option' },
   ],

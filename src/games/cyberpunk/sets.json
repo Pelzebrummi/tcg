@@ -1,0 +1,151 @@
+{
+  "sets": [
+    {
+      "code": "MS01-WNC",
+      "run": "beta",
+      "name": "Welcome to Night City (Beta)",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24845 }],
+      "expansion": 6714
+    },
+    {
+      "code": "MS01-WNC",
+      "run": "retail",
+      "name": "Welcome to Night City",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24855 }],
+      "expansion": 6761
+    },
+    {
+      "code": "SD01-HEI",
+      "run": "beta",
+      "name": "The Heist (Beta)",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24847 }],
+      "expansion": 6715
+    },
+    {
+      "code": "SD01-HEI",
+      "run": "retail",
+      "name": "The Heist",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24859 }],
+      "expansion": 6762
+    },
+    {
+      "code": "SD02-EBP",
+      "run": "beta",
+      "name": "Embracing Power (Beta)",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24846 }],
+      "expansion": 6716
+    },
+    {
+      "code": "SD02-EBP",
+      "run": "retail",
+      "name": "Embracing Power",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24858 }],
+      "expansion": 6763
+    },
+    {
+      "code": "PRM-WNC",
+      "run": "beta",
+      "name": "Box Toppers (Beta)",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24848 }],
+      "expansion": 6717
+    },
+    {
+      "code": "PRM-WNC",
+      "run": "retail",
+      "name": "Box Toppers",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24857 }],
+      "expansion": 6764
+    },
+    {
+      "code": "PRR01-WNC",
+      "run": "beta",
+      "name": "Pre-Release (Beta)",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24880 }],
+      "expansion": 6718
+    },
+    {
+      "code": "PRR02-WNC",
+      "run": "retail",
+      "name": "Pre-Release",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24928 }],
+      "expansion": 6765
+    },
+    {
+      "code": "NCB01-WNC",
+      "run": "promo",
+      "name": "Night City Brawl Season 1",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24884 }, { "id": 24927, "from": "037", "to": "037" }],
+      "expansion": 6953
+    },
+    {
+      "code": "NCS01-WNC",
+      "run": "promo",
+      "name": "Night City Showdown Season 1",
+      "series": "Block A",
+      "langs": ["en", "fr"],
+      "groups": [{ "id": 24860, "from": "001", "to": "004" }, { "id": 24927, "from": "005", "to": "005" }],
+      "expansion": 6954
+    },
+    {
+      "code": "EOR01-WNC",
+      "run": "promo",
+      "name": "Edgerunner Open Season 1",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24883 }],
+      "expansion": 6955,
+      "cards": 55
+    },
+    {
+      "code": "JDG-WNC",
+      "run": "promo",
+      "name": "Judge Promos",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24927, "from": "001", "to": "003" }],
+      "expansion": 6952
+    },
+    {
+      "code": "PRM01",
+      "run": "promo",
+      "name": "Set 1 Promos",
+      "series": "Block A",
+      "langs": ["en"],
+      "groups": [{ "id": 24860, "from": "004a", "to": "008" }],
+      "expansion": 6719,
+      "byHand": true
+    },
+    {
+      "code": "MS02-BUR",
+      "run": "retail",
+      "name": "Edgerunners: Burn Bright",
+      "series": "Block B",
+      "langs": ["en"],
+      "groups": [{ "id": 24982 }],
+      "expansion": 6962
+    }
+  ],
+  "withoutCatalogue": { "6720": "The Heist - Demo Deck", "6721": "Embracing Power - Demo Deck", "6722": "Alpha Kit" }
+}

@@ -1,9 +1,9 @@
 import type { Database } from 'better-sqlite3';
 
 /** Raise when the card tables change. They are dropped and filled again by the next import; prices stay. */
-export const CARDS_VERSION = 1;
+export const CARDS_VERSION = 2;
 
-const CARDS = ['search', 'variant', 'print', 'card_set', 'card_text', 'moved'];
+const CARDS = ['search', 'search_short', 'variant', 'print', 'card_set', 'card_text', 'moved'];
 
 /**
  * Schema of catalog.db: everything that comes from outside and can be fetched again.
@@ -89,9 +89,12 @@ export const prepareCatalog = (db: Database): void => {
         reprint INTEGER NOT NULL
       ) STRICT;
       CREATE INDEX print_set ON print(set_id, number_sort);
+      CREATE INDEX print_langs ON print(set_id, langs);
       CREATE INDEX print_group ON print(card_group) WHERE card_group IS NOT NULL;
       CREATE INDEX print_image ON print(image) WHERE image IS NOT NULL;
-      CREATE INDEX print_number ON print(number_short);
+      CREATE INDEX print_number ON print(number_short, number);
+      -- The digits of a number without letters in front, so that 500 finds "No. 500" and 11 finds "β011".
+      CREATE INDEX print_digits ON print(number_sort % 100000000, number_short, number);
 
       CREATE TABLE variant (
         print_id INTEGER NOT NULL,
@@ -118,10 +121,16 @@ export const prepareCatalog = (db: Database): void => {
       CREATE TABLE card_text (set_id INTEGER PRIMARY KEY, body BLOB NOT NULL) STRICT;
 
       CREATE TABLE moved (old_key TEXT PRIMARY KEY, new_key TEXT NOT NULL, game TEXT NOT NULL) STRICT, WITHOUT ROWID;
+      CREATE INDEX moved_new ON moved(new_key);
 
-      -- Folded names of a print, joined by line breaks; rowid is print.id. The trigram index finds parts of words
-      -- in every script.
+      -- Folded names of a print; rowid is print.id. The printed name and name_alt stand between line breaks, further
+      -- names follow after tabs. The trigram index finds parts of words in every script.
       CREATE VIRTUAL TABLE search USING fts5(names, tokenize = 'trigram', content = '', contentless_delete = 1);
+
+      -- The same for search terms of one and two characters: shortTerms of the names, separated by spaces.
+      CREATE VIRTUAL TABLE search_short USING fts5(
+        terms, tokenize = 'ascii', content = '', contentless_delete = 1, detail = none
+      );
     `);
     db.prepare(`INSERT OR REPLACE INTO meta VALUES ('cards-version', ?)`).run(String(CARDS_VERSION));
   })();

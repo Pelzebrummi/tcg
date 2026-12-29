@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { inject } from 'vitest';
 import { GAMES } from '#games/index.ts';
 import type { CatalogWriter, PrintInput } from '#games/types.ts';
 import type { UserInfo } from '#shared/api.ts';
@@ -267,16 +268,17 @@ export const setPrice = (
   db.close();
 };
 
-export interface TestContext extends AppContext {
-  /** Jobs that were requested, in order. */
-  requested: JobId[];
-  close(): void;
+declare module 'vitest' {
+  export interface ProvidedContext {
+    /** Folder with the databases of buildSamples, see testing-setup.ts. */
+    samples: string;
+  }
 }
 
-/** A complete server context in its own temporary folder, with the sample catalogue, prices and two accounts. */
-export const testContext = async (change: Partial<AppContext> = {}): Promise<TestContext> => {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'kartei-test-'));
-  const p = paths(dataDir);
+/** Writes the sample catalogue, prices and two accounts into a new folder. */
+export const buildSamples = async (): Promise<string> => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'kartei-samples-'));
+  const p = paths(dir);
   createFolders(p);
   const cat: Db = openCatalogDb(p.catalogDb);
   await importCatalog(cat, 'pokemon', 1, pokemonSample);
@@ -294,6 +296,26 @@ export const testContext = async (change: Partial<AppContext> = {}): Promise<Tes
   const db = openDatabases(p);
   const addUser = db.prepare('INSERT INTO user (id, name, password, admin, created_at) VALUES (?, ?, ?, ?, ?)');
   for (const user of [OWNER, GUEST]) addUser.run(user.id, user.name, 'unusable', user.admin ? 1 : 0, NOW.toISOString());
+  db.close();
+  return dir;
+};
+
+export interface TestContext extends AppContext {
+  /** Jobs that were requested, in order. */
+  requested: JobId[];
+  close(): void;
+}
+
+/** A complete server context in its own temporary folder, with the sample catalogue, prices and two accounts. */
+export const testContext = async (change: Partial<AppContext> = {}): Promise<TestContext> => {
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'kartei-test-'));
+  const p = paths(dataDir);
+  createFolders(p);
+  // Building them anew for every test would take most of the time.
+  const samples = paths(inject('samples'));
+  copyFileSync(samples.appDb, p.appDb);
+  copyFileSync(samples.catalogDb, p.catalogDb);
+  const db = openDatabases(p);
 
   const requested: JobId[] = [];
   const unavailable = async (): Promise<never> => {

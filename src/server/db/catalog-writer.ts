@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import type { CatalogWriter, PriceRef } from '#games/types.ts';
 import { fold, numberSort, shortNumber } from '#shared/text.ts';
+import { shortTerms } from '../catalog/words.ts';
 import type { Db } from './open.ts';
 
 export interface ImportStats {
@@ -18,6 +19,13 @@ export const countPrints = (db: Db, game: string): number =>
 
 /** Key under which previousPrices() lists a variant. */
 export const priceKey = (printKey: string, variantKey: string): string => `${printKey}|${variantKey}`;
+
+/** Text for the name search. Only the card's own names stand between line breaks, so that a whole name can be found. */
+const searchNames = (own: (string | null)[], aka: string[]): string => {
+  const names = new Set(own.filter((name) => name !== null).map(fold));
+  const others = new Set(aka.map(fold)).difference(names);
+  return `\n${[...names].join('\n')}\n${[...others].map((name) => `\t${name}`).join('')}`;
+};
 
 export const readPriceRefs = (db: Db, game: string): Map<string, PriceRef> => {
   const rows = db
@@ -62,6 +70,7 @@ export const importCatalog = async (
   db.exec('BEGIN IMMEDIATE');
   try {
     db.prepare('DELETE FROM search WHERE rowid IN (SELECT id FROM print WHERE game = ?)').run(game);
+    db.prepare('DELETE FROM search_short WHERE rowid IN (SELECT id FROM print WHERE game = ?)').run(game);
     db.prepare('DELETE FROM variant WHERE print_id IN (SELECT id FROM print WHERE game = ?)').run(game);
     db.prepare('DELETE FROM print WHERE game = ?').run(game);
     db.prepare('DELETE FROM card_text WHERE set_id IN (SELECT id FROM card_set WHERE game = ?)').run(game);
@@ -83,6 +92,7 @@ export const importCatalog = async (
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const addNames = db.prepare('INSERT INTO search (rowid, names) VALUES (?, ?)');
+    const addShort = db.prepare('INSERT INTO search_short (rowid, terms) VALUES (?, ?)');
     const addText = db.prepare('INSERT OR REPLACE INTO card_text VALUES (?, ?)');
     const addMoved = db.prepare('INSERT OR REPLACE INTO moved VALUES (?, ?, ?)');
 
@@ -140,7 +150,9 @@ export const importCatalog = async (
             p.reprint ? 1 : 0,
           ).lastInsertRowid,
         );
-        addNames.run(id, [...new Set([p.name, nameAlt ?? '', ...(p.aka ?? [])].filter(Boolean).map(fold))].join('\n'));
+        const names = searchNames([p.name, nameAlt], p.aka ?? []);
+        addNames.run(id, names);
+        addShort.run(id, [...shortTerms(names)].join(' '));
         const chosen = Math.max(
           0,
           p.variants.findIndex((v) => v.isDefault),
@@ -189,6 +201,8 @@ export const importCatalog = async (
     }
     const setPrints = db.prepare('UPDATE card_set SET prints = ? WHERE id = ?');
     for (const set of sets.values()) setPrints.run(set.prints, set.id);
+    // Tells readers that the cards have changed and not only the prices.
+    db.exec(`INSERT INTO meta VALUES ('cards-revision', 1) ON CONFLICT (key) DO UPDATE SET value = value + 1`);
     db.exec('COMMIT');
   } catch (error) {
     if (db.inTransaction) db.exec('ROLLBACK');

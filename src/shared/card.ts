@@ -105,7 +105,7 @@ export interface PublishedPrice {
 
 export interface PrintDetail extends PrintSummary {
   text: CardText | null;
-  /** The same card in other languages and print runs, newest first. */
+  /** The same card in other languages and print runs: of every language the closest release first, then the second. */
   siblings: { key: string; lang: string; setName: string; number: string | null }[];
   /** All published figures, for people who want to check the value. */
   published: PublishedPrice[];

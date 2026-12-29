@@ -26,6 +26,8 @@ export type ImageWidth = 240 | 480 | 960;
 // ---- Catalogue -----------------------------------------------------------------------------------------------------
 
 export interface CatalogSource {
+  /** Raise it when this module makes something else of the same source, so that installed apps import again. */
+  revision: number;
   /** An import with fewer prints is broken and gets refused. */
   minPrints: number;
   /** Cheap request that changes whenever the source has something new. */
