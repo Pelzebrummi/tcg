@@ -10,8 +10,8 @@ export const RELEASE: Manifest = {
   files: [
     {
       name: 'gallery.bin',
-      size: 160717339,
-      sha256: '0ad0501f583fbc05bba020f58516b46e8184a8a13db557448685febe4b8109d5',
+      size: 161027236,
+      sha256: 'c321eee25b81ff2dde0b6fdb055d8c79ca1a6c6b28501ec8cc672eead264825a',
     },
     {
       name: 'matcher.onnx',
@@ -35,8 +35,8 @@ export const RELEASE: Manifest = {
     },
     {
       name: 'licences.txt',
-      size: 20116,
-      sha256: '8bb9e204f7054e7220b55eea9827915d7b6da62dccbc1b945b5a011cd2142efd',
+      size: 20803,
+      sha256: '9a988af3c2e991d7e7b33c1cae002ffe34081e9e2b51b5982fb2c86a8f1bac13',
     },
   ],
 };
