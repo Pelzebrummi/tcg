@@ -90,8 +90,9 @@ if (import.meta.main) {
   const jobs = addresses.flatMap((address) =>
     sizes.flatMap((size) => themes.map((theme) => ({ address, size, theme }))),
   );
-  await Promise.all(
-    jobs.map(async ({ address, size, theme }) => {
+  const work = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { address, size, theme } = job;
       const app = await openApp(address, {
         size,
         theme,
@@ -103,6 +104,8 @@ if (import.meta.main) {
       await app.page.screenshot({ path: path.join(out, name), fullPage: has('full') });
       await app.close();
       console.log(path.join(out, name));
-    }),
-  );
+    }
+  };
+  // More browsers at once slow each other down so much that a picture is taken before anything is there.
+  await Promise.all(Array.from({ length: 4 }, work));
 }
