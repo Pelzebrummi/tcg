@@ -26,9 +26,25 @@ export interface SessionInfo {
   version: string;
 }
 
+/**
+ * POST /api/setup creates the first account, POST /api/login signs in. Both answer with SessionInfo.
+ * POST /api/users creates another account and answers with UserInfo; GET /api/users answers with UserInfo[].
+ * POST /api/logout and DELETE /api/users/:id have no body and answer 204.
+ */
 export interface Credentials {
   name: string;
   password: string;
+}
+
+/** POST /api/password, answers 204. A wrong `current` gives 400 with the code wrong-password. */
+export interface PasswordChange {
+  current: string;
+  next: string;
+}
+
+/** POST /api/users/:id/password for other accounts, answers 204. */
+export interface PasswordReset {
+  next: string;
 }
 
 export interface Settings {
