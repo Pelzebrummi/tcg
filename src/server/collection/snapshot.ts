@@ -31,7 +31,8 @@ export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[]
   }
 };
 
-const snapshotUser = (db: Db, userId: number, day: Day): void => {
+/** Writes the day of a whole collection anew. */
+export const snapshotUser = (db: Db, userId: number, day: Day): void => {
   const { factors } = getSettings(db, userId);
   writeDay(db, userId, valueEntries(db, livingEntries(db, userId), factors, day), day);
 };

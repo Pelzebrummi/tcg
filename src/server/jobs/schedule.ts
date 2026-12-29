@@ -28,6 +28,7 @@ const dueJobs = ({ db, games, paths, jobs, now }: AppContext, day: Day, isStart:
   const failed = new Set(jobs.states().flatMap(({ id, state }) => (state === 'failed' ? id : [])));
   const catalogs: JobId[] = [];
   const outdated: JobId[] = [];
+  const values: JobId[] = [];
   const due: JobId[] = [];
   // The model also has to be checked after an update of the app, which always is a start.
   if (isStart || failed.has('assets')) due.push('assets');
@@ -39,11 +40,11 @@ const dueJobs = ({ db, games, paths, jobs, now }: AppContext, day: Day, isStart:
       catalogs.push(`catalog:${meta.id}`);
     } else if (daysBetween(catalog.checked, day) >= CATALOG_DAYS) outdated.push(`catalog:${meta.id}`);
     const priceDay = readPricesInfo(db, meta.id)?.day ?? '';
-    if ((prices.cardmarket || prices.tcgplayer) && priceDay < day) due.push(`prices:${meta.id}`);
+    if ((prices.cardmarket || prices.tcgplayer) && priceDay < day) values.push(`prices:${meta.id}`);
   }
   if ((lastBackup(paths, dayOf(now())) ?? '') < day) due.push('backup');
-  // With the catalogue cards can already be searched and added while a new server still fetches the rest.
-  return [...catalogs, ...due, ...outdated];
+  // With catalogue and prices cards can already be searched and added while a new server fetches the big model.
+  return [...catalogs, ...values, ...due, ...outdated];
 };
 
 /**

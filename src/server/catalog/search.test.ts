@@ -69,6 +69,15 @@ describe('finds cards the way people type them', () => {
     expect(found('500')).toEqual(['german/promos/500']);
     expect(search('johnny 11').prints.map((print) => print.number)).toEqual(['011', 'β011']);
   });
+  test('by a number with the beta sign, which no German keyboard has', () => {
+    for (const typed of ['β011', 'B011', 'ß011', 'johnny b011']) {
+      expect(
+        search(typed).prints.map((print) => print.number),
+        typed,
+      ).toEqual(['β011']);
+    }
+    expect(found('b11')).toEqual([]);
+  });
   test('by the name of the set', () => {
     expect(found('optimale 86')).toEqual(['german/perfect-order/086']);
     expect(found('perfect order webarak')).toEqual(['german/perfect-order/001']);

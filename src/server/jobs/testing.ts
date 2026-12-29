@@ -76,7 +76,7 @@ export const sampleGame = (change: Partial<GameModule> = {}): GameModule => ({
 
 export interface TestWork extends Work {
   db: Db;
-  progress: string[];
+  progress: [part: number | null, message: string][];
   notes: string[];
   close(): void;
 }
@@ -86,7 +86,7 @@ export const testWork = (net: Net, module: GameModule, now = () => NOW): TestWor
   const folder = mkdtempSync(path.join(os.tmpdir(), 'kartei-work-'));
   const catalogFile = path.join(folder, 'catalog.db');
   const db = openCatalogDb(catalogFile);
-  const progress: string[] = [];
+  const progress: TestWork['progress'] = [];
   const notes: string[] = [];
   return {
     db,
@@ -97,7 +97,7 @@ export const testWork = (net: Net, module: GameModule, now = () => NOW): TestWor
     dir: path.join(folder, 'downloads'),
     signal: new AbortController().signal,
     events: {
-      progress: (_part, message) => void progress.push(message),
+      progress: (part, message) => void progress.push([part, message]),
       alive: () => {},
       note: (message) => void notes.push(message),
     },

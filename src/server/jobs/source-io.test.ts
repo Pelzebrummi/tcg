@@ -40,7 +40,8 @@ test('downloads into the folder of the game, and not again while the checksum fi
   writeFileSync(file, 'damaged');
   await io.download(URL_, 'data.zip', { sha256: sha256('content') });
   expect(readFileSync(file, 'utf8')).toBe('content');
-  expect(work.progress.length).toBeGreaterThan(0);
+  // The bar moves on during the longest wait of a new installation, up to the point where the import goes on.
+  expect(work.progress.at(-1)).toEqual([0.1, 'Herunterladen: 0 von 0 MB']);
 });
 
 test('goes through the daily copies for tcgcsv.com', async () => {

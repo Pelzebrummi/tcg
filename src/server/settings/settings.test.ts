@@ -1,6 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { GUEST, OWNER, type TestContext, testContext, testServer } from '../testing.ts';
+import { dayNumber } from '#shared/days.ts';
+import { valueHistory } from '../collection/history.ts';
+import { addEntry, listCollection, removeEntries } from '../collection/service.ts';
+import { GUEST, OWNER, type TestContext, TODAY, testContext, testServer } from '../testing.ts';
 import { registerSettings } from './routes.ts';
 import { defaultSettings, getSettings } from './service.ts';
 
@@ -48,6 +51,35 @@ test('a change touches only what it names, and only the own settings', async () 
   expect(getSettings(ctx.db, OWNER.id)).toEqual(expected);
   expect(getSettings(ctx.db, GUEST.id)).toEqual(base);
   expect((await patch({})).json()).toEqual(expected);
+});
+
+test('the value of today follows the deductions at once, also when they are switched off again', async () => {
+  let requests = 0;
+  const add = (condition: 'NM' | 'PO', userId = OWNER.id) =>
+    addEntry(ctx, userId, { printKey: 'pokemon/german/perfect-order/012', condition, requestId: `s${++requests}` })
+      .rows[0]!;
+  add('PO');
+  add('PO', GUEST.id);
+  const recorded = (userId = OWNER.id) =>
+    ctx.db
+      .prepare(
+        'SELECT sum(d.value * d.quantity) FROM entry_day d JOIN entry e ON e.id = d.entry_id WHERE d.day = ? AND e.user_id = ?',
+      )
+      .pluck()
+      .get(dayNumber(TODAY), userId);
+  const full = recorded() as number;
+  expect(full).toBeGreaterThan(0);
+
+  await patch({ factors: { on: true, percent: { PO: 80 } } });
+  expect(recorded()).toBe(listCollection(ctx, OWNER.id)[0]!.price.value);
+  expect(recorded()).toBeLessThan(full);
+  expect(recorded(GUEST.id)).toBe(full);
+  // Written with the deductions. Without them it must not stay like that.
+  const second = add('NM');
+  await patch({ factors: { on: false } });
+  expect(recorded()).toBe(2 * full);
+  removeEntries(ctx, OWNER.id, { ids: [second.id] });
+  expect((await valueHistory(ctx, OWNER.id, { entryIds: null, from: null })).at(-1)!.value).toBe(full);
 });
 
 test.each([

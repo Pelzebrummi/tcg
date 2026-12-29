@@ -9,6 +9,8 @@ import { readText } from './read-text.ts';
 import type { Work } from './work.ts';
 
 const megabytes = (bytes: number): string => (bytes / 1e6).toFixed(0);
+/** How much of the whole work a download is, so the bar does not stand still meanwhile. */
+const DOWNLOAD = 0.1;
 
 /** The outside world as a catalogue module sees it. */
 export const createSourceIo = (work: Work): SourceIo => {
@@ -43,7 +45,7 @@ export const createSourceIo = (work: Work): SourceIo => {
         sha256: check?.sha256,
         onProgress: (received, total) =>
           events.progress(
-            part,
+            part + (total ? (DOWNLOAD * received) / total : 0),
             `Herunterladen: ${megabytes(received)}${total === null ? '' : ` von ${megabytes(total)}`} MB`,
           ),
       });

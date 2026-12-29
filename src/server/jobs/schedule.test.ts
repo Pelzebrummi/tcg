@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 describe('at start', () => {
-  test('fetches everything that is missing, first what is needed to look for cards', () => {
+  test('fetches everything that is missing, first what is needed to look for cards, then what they are worth', () => {
     ctx.games = ['pokemon', 'chess'].map((id) =>
       sampleGame({
         meta: { ...sampleGame().meta, id },
@@ -111,9 +111,9 @@ describe('at start', () => {
     expect(log).toEqual([
       '15:00 catalog:pokemon',
       '15:00 catalog:chess',
-      '15:00 assets',
       '15:00 prices:pokemon',
       '15:00 prices:chess',
+      '15:00 assets',
       '15:00 backup',
     ]);
   });
@@ -141,7 +141,7 @@ describe('at start', () => {
   test('makes up for a run missed without power', () => {
     settled('2026-12-26');
     begin('2026-12-29T01:00:00Z');
-    expect(log).toEqual(['02:00 assets', '02:00 prices:pokemon', '02:00 backup']);
+    expect(log).toEqual(['02:00 prices:pokemon', '02:00 assets', '02:00 backup']);
   });
 
   test('tries again soon when the network is not there yet, but not for ever', async () => {
@@ -158,7 +158,7 @@ describe('at start', () => {
     settled('2026-12-28');
     setBackup('2031-01-01');
     begin('2026-12-29T14:00:00Z');
-    expect(log).toEqual(['15:00 assets', '15:00 prices:pokemon', '15:00 backup']);
+    expect(log).toEqual(['15:00 prices:pokemon', '15:00 assets', '15:00 backup']);
     stop();
     log = [];
     rmSync(ctx.paths.backups, { recursive: true });

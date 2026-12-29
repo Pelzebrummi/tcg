@@ -47,6 +47,9 @@ const byName = (db: Db, word: string, isCode: boolean): number[] => {
 const byWholeName = (db: Db, names: readonly string[]): number[] =>
   names.length > 0 ? matching(db, 'search', names.map((name) => quoted(`\n${name}\n`)).join(' OR ')) : [];
 
+/** Cyberpunk prints β005a. German keyboards do not have the sign, so people type a letter that looks like it. */
+const withBeta = (number: string): string => number.replace(/^(?:b|ss)(?=\d{3}[a-z]?$)/, 'β');
+
 /**
  * Prints with a number, and whether it is printed without further letters: 5 finds TG05, but not exactly.
  * "199/1" already finds 199/165, because people see results while they type.
@@ -54,15 +57,19 @@ const byWholeName = (db: Db, names: readonly string[]): number[] =>
 const byNumber = (db: Db, word: string): [id: number, exact: number][] => {
   const [number = '', total = ''] = word.split('/');
   if (!/\d/.test(number)) return [];
-  const [column, value] = /^\d/.test(number)
-    ? ['number_sort % 100000000', numberSort(number) % 1e8]
-    : ['number_short', shortNumber(number)];
+  const spelled = [number, withBeta(number)].map(shortNumber);
+  const [column, values] = /^\d/.test(number)
+    ? ['number_sort % 100000000', [numberSort(number) % 1e8]]
+    : ['number_short', spelled];
   const start = shortNumber(total);
   const printed = `AND instr(number, '/') > 0 AND substr(ltrim(substr(number, instr(number, '/') + 1), '0'), 1, ?) = ?`;
   return db
-    .prepare(`SELECT id, number_short = ? FROM cat.print WHERE ${column} = ? ${start ? printed : ''}`)
+    .prepare(
+      `SELECT id, number_short IN (?, ?) FROM cat.print
+       WHERE ${column} IN (${values.map(() => '?')}) ${start ? printed : ''}`,
+    )
     .raw()
-    .all(shortNumber(number), value, ...(start ? [start.length, start] : [])) as [number, number][];
+    .all(...spelled, ...values, ...(start ? [start.length, start] : [])) as [number, number][];
 };
 
 /** Single letters and plain numbers must be a whole word of the set's name, or they would fit nearly every set. */
