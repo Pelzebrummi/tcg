@@ -71,6 +71,19 @@ test('unknown codes keep the English name of the dataset', () => {
   ]);
 });
 
+test('a rare pattern is not the usual version of a card that also has a plain one', () => {
+  const usual = (...variants: object[]) => variantsOf(cardWith(variants), labels).find((v) => v.isDefault)?.label;
+  const others = [{ finish: 'poke_ball' }, { finish: 'reverse_holo' }];
+  expect(usual({ finish: 'master_ball' }, ...others, { finish: 'tinsel_holo' }, { finish: 'non_holo' })).toBe(
+    'Lametta-Holo',
+  );
+  expect(usual({ finish: 'master_ball' }, ...others, { finish: 'holo', stamp: 'gym_stamp' })).toBe(
+    'Meisterball-Muster',
+  );
+  expect(usual({ finish: 'reverse_holo', stamp: 'gym_stamp' })).toBe('Reverse Holo');
+  expect(usual({ finish: 'cosmos_holo' }, { finish: 'non_holo' })).toBe('Cosmos-Holo');
+});
+
 test('variants that would have the same label stay distinguishable', () => {
   expect(
     labelsOf(

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isAround } from './labels.ts';
 
 // The parts of the CardCorpus dataset (version 2) the import relies on. Everything else is ignored, so new fields in
 // the dataset do no harm, while a changed shape is noticed.
@@ -32,7 +33,7 @@ const nameFields = {
   englishSubtitle: z.string().optional(),
 };
 
-export const card = z.object({
+const cardFields = z.object({
   id: z.string().min(1),
   ...nameFields,
   number: z.object({ printed: z.string().optional(), short: z.string().optional() }).optional(),
@@ -46,6 +47,16 @@ export const card = z.object({
   variants: z.array(variant).min(1),
   defaultVariant: z.string(),
 });
+
+/** The version most copies of a card are. For some the dataset names a rare pattern although there is a plain version. */
+const usualVariant = ({ variants, defaultVariant }: z.infer<typeof cardFields>): string => {
+  const named = variants.find((v) => v.id === defaultVariant);
+  const isPlain = (v: RawVariant) =>
+    v.finish !== undefined && !isAround(v) && !v.stamp && !v.edition && !v.material && !v.errorState;
+  return (named && isAround(named) && variants.find(isPlain)?.id) || defaultVariant;
+};
+
+export const card = cardFields.transform((one) => ({ ...one, defaultVariant: usualVariant(one) }));
 export type RawCard = z.infer<typeof card>;
 
 const setFields = {

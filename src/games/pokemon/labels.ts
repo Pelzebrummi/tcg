@@ -39,7 +39,7 @@ export const FINISHES: Record<string, string> = {
 };
 
 /** Foils that lie around the picture. Cardmarket lists most of their sales in the reverse holo columns. */
-export const AROUND_THE_PICTURE: ReadonlySet<string> = new Set([
+const AROUND_THE_PICTURE: ReadonlySet<string> = new Set([
   'reverse_holo',
   'poke_ball',
   'master_ball',
@@ -54,6 +54,9 @@ export const AROUND_THE_PICTURE: ReadonlySet<string> = new Set([
   'mirror_holo',
   'glitter_holo',
 ]);
+
+export const isAround = ({ finish }: { finish?: string }): boolean =>
+  finish !== undefined && AROUND_THE_PICTURE.has(finish);
 
 export const EDITIONS: Record<string, string> = {
   first_edition: '1. Edition',

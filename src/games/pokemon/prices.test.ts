@@ -69,6 +69,23 @@ test('the only product of a card goes to its standard variant and the reverse ho
   expect(ownPrices(three, undefined, usual)).toEqual([null, null, null]);
 });
 
+test('where only the reverse holo has a product, its first column belongs to the usual version', () => {
+  const rare = cardWith({ t: { finish: 'tinsel_holo' }, m: { finish: 'master_ball' }, r: { finish: 'reverse_holo' } });
+  const offers = market([7, 8], {
+    m: { cardmarket: { product: 8 } },
+    r: { cardmarket: { product: 7, reverseHolo: true } },
+    t: { tcgplayer: { product: 9, subtype: 'holofoil' } },
+  });
+  expect(ownPrices(rare, offers, () => true)).toEqual([
+    { cardmarket: { product: 7, alt: false }, tcgplayer: { product: 9, sub: 'Holofoil' } },
+    { cardmarket: { product: 8, alt: true } },
+    { cardmarket: { product: 7, alt: true } },
+  ]);
+  const stamped = cardWith({ h: { finish: 'holo' }, r: { finish: 'reverse_holo', stamp: 'gym_stamp' } });
+  const extra = market([7, 8], { r: { cardmarket: { product: 7, reverseHolo: true } } });
+  expect(ownPrices(stamped, extra, usual)[0]).toBeNull();
+});
+
 test('a ball pattern without a product does not get the price of the normal card', () => {
   const pattern = cardWith({ n: { finish: 'non_holo' }, m: { finish: 'master_ball' } });
   expect(ownPrices(pattern, market([7], { n: { cardmarket: { product: 7 } } }), usual)[1]).toBeNull();

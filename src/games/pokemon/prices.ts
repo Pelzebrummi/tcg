@@ -1,7 +1,7 @@
 import { cardmarketSingles, inSecondColumn } from '../lib/cardmarket.ts';
 import type { PriceConfig, PriceRef, SourceIo } from '../types.ts';
 import type { MarketplaceCard, RawCard, RawVariant } from './dataset.ts';
-import { AROUND_THE_PICTURE } from './labels.ts';
+import { isAround } from './labels.ts';
 
 export const CARDMARKET = { game: 6, alt: '-holo' } as const satisfies PriceConfig['cardmarket'];
 
@@ -34,8 +34,6 @@ export const columnChoice = async (io: SourceIo): Promise<ColumnChoice> => {
     return (_, around) => around;
   }
 };
-
-const isAround = (v: RawVariant): boolean => v.finish !== undefined && AROUND_THE_PICTURE.has(v.finish);
 
 /** What two variants must have in common to have the same price. */
 type Look = Pick<RawVariant, 'finish' | 'edition' | 'stamp' | 'material' | 'errorState'>;
@@ -80,6 +78,16 @@ export const ownPrices = (
       if (missing || symbol) refs[i] = { ...ref, cardmarket: { product, alt: isAround(v) } };
     });
   }
+
+  // Some holo rares: the dataset links only the reverse holo, whose product also has the usual version, in the first column.
+  const at = card.variants.findIndex((v) => v.id === card.defaultVariant);
+  const usual = card.variants[at];
+  const shared = refs.find((ref, i) => {
+    const { finish, stamp, edition } = card.variants[i]!;
+    return finish === 'reverse_holo' && stamp === usual?.stamp && edition === usual?.edition && ref?.cardmarket;
+  })?.cardmarket?.product;
+  if (usual && shared !== undefined && uses(shared) === 1 && !isAround(usual) && !refs[at]?.cardmarket)
+    refs[at] = { ...refs[at], cardmarket: { product: shared, alt: false } };
 
   // The same card with another code printed on it is the same product.
   card.variants.forEach((v, i) => {
