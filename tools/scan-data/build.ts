@@ -40,7 +40,8 @@ const out = option('out');
 
 const ABOUT = `Kartei: files for recognising cards
 
-gallery.bin   Fingerprints of card pictures from the CardCorpus Scanner index, CC BY 4.0, https://cardcorpus.com
+gallery.bin   Fingerprints of card pictures from the CardCorpus Scanner index by CardCorpus, https://cardcorpus.com
+              CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
               Changed: reduced to 8 bits per value, second views left out, new file format.
 matcher.onnx  Card matcher of the CardCorpus Scanner, a fine-tune of DINOv3 ViT-S/16, DINOv3 License. Built with DINOv3.
               Changed: converted to ONNX.
