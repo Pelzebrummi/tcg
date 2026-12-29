@@ -35,6 +35,7 @@ export const ROUTES: readonly Route[] = [
   route('/sammlung/:id', '/sammlung', () => import('../features/collection/EntryScreen.tsx')),
   route('/karte/*printKey', '/sammlung', () => import('../features/card/CardScreen.tsx')),
   route('/suchen', '/sammlung', () => import('../features/catalog/SearchScreen.tsx')),
+  route('/suchen/fuer/:entryId', '/sammlung', () => import('../features/catalog/SearchScreen.tsx')),
   route('/suchen/eigene', '/sammlung', () => import('../features/catalog/ManualCardScreen.tsx')),
   route('/sets', '/sammlung', () => import('../features/catalog/SetsScreen.tsx')),
   route('/sets/*setKey', '/sammlung', () => import('../features/catalog/SetScreen.tsx')),

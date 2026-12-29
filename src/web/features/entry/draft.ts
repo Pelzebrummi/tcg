@@ -1,0 +1,117 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import type { EntryFields, Settings } from '#shared/api.ts';
+import type { PrintDetail, PrintSummary, VariantInfo } from '#shared/card.ts';
+import type { GameMeta } from '#shared/game.ts';
+import { setName } from '#shared/names.ts';
+import { printQuery, useGame, useSettings } from '../../app/queries.ts';
+
+/** Which card is added, with what is already known about the copy. */
+export interface AddRequest {
+  printKey: string;
+  variantKey?: string | null;
+  lang?: string | null;
+}
+
+export const variantTitle = ({ label, stamp }: Pick<VariantInfo, 'label' | 'stamp'>): string =>
+  stamp ? `${label}, ${stamp}` : label;
+
+/** A complete form for a card: what was chosen so far, and the usual values for everything else. */
+export const draftOf = (
+  print: Pick<PrintSummary, 'game' | 'langs' | 'variants'>,
+  settings: Pick<Settings, 'defaultCondition' | 'preferredLang'>,
+  chosen: Partial<EntryFields>,
+): EntryFields => {
+  const usual = print.variants.find(({ isDefault }) => isDefault) ?? print.variants[0];
+  const preferred = settings.preferredLang[print.game];
+  const isPrinted = (lang: string | undefined): lang is string => lang !== undefined && print.langs.includes(lang);
+  return {
+    condition: settings.defaultCondition,
+    grader: null,
+    grade: null,
+    quantity: 1,
+    location: null,
+    note: null,
+    paid: null,
+    paidOn: null,
+    ownPrice: null,
+    ...chosen,
+    // The card may have been exchanged since the choice.
+    variantKey: print.variants.some(({ key }) => key === chosen.variantKey) ? chosen.variantKey! : (usual?.key ?? ''),
+    lang: isPrinted(chosen.lang) ? chosen.lang : isPrinted(preferred) ? preferred : (print.langs[0] ?? ''),
+  };
+};
+
+export interface Edition {
+  /** For a selection field. */
+  id: string;
+  printKey: string;
+  lang: string;
+  label: string;
+}
+
+/**
+ * The card in all its languages, the shown one first. Some prints exist in several languages, others have a print of
+ * their own for each. Of several print runs in another language the one with the same number is taken, else the newest.
+ */
+export const editionsOf = (
+  print: Pick<PrintDetail, 'key' | 'langs' | 'number' | 'siblings'>,
+  { languages }: Pick<GameMeta, 'languages'>,
+): Edition[] => {
+  const nameOf = (lang: string) => languages.find(({ code }) => code === lang)?.name ?? lang;
+  const own = print.langs.map((lang) => ({
+    id: `${lang}|${print.key}`,
+    printKey: print.key,
+    lang,
+    label: nameOf(lang),
+  }));
+  const others = [...Map.groupBy(print.siblings, ({ lang }) => lang)]
+    .filter(([lang]) => !print.langs.includes(lang))
+    .map(([lang, siblings]) => {
+      const best = siblings.find(({ number }) => number === print.number) ?? siblings[0]!;
+      const label = `${nameOf(lang)}: ${[best.setName, best.number].filter(Boolean).join(' ')}`;
+      return { id: `${lang}|${best.key}`, printKey: best.key, lang, label };
+    });
+  const order = (lang: string) => languages.findIndex(({ code }) => code === lang);
+  return [...own, ...others.sort((a, b) => order(a.lang) - order(b.lang))];
+};
+
+/** State of a form that describes a new copy of a card. The card itself can be exchanged, for example for its language. */
+export const useDraft = (request: AddRequest) => {
+  const settings = useSettings();
+  const [printKey, setPrintKey] = useState(request.printKey);
+  const [chosen, setChosen] = useState<Partial<EntryFields>>(() => ({
+    ...(request.variantKey ? { variantKey: request.variantKey } : {}),
+    ...(request.lang ? { lang: request.lang } : {}),
+  }));
+  const {
+    data: print,
+    error,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...printQuery(printKey),
+    placeholderData: keepPreviousData,
+  });
+  const game = useGame(print?.game ?? '');
+  const editions = useMemo(() => (print ? editionsOf(print, game) : []), [print, game]);
+  return {
+    print,
+    error,
+    /** Another card was chosen and is still being loaded. */
+    isExchanging: isPlaceholderData,
+    reload: () => void refetch(),
+    editions,
+    draft: print ? draftOf(print, settings, chosen) : null,
+    change: (changes: Partial<EntryFields>) => setChosen((current) => ({ ...current, ...changes })),
+    /** Exchanges the card and keeps condition, quantity and so on. */
+    exchange: ({ printKey: next, lang }: Pick<Edition, 'printKey' | 'lang'>) => {
+      setPrintKey(next);
+      setChosen((current) => ({ ...current, lang }));
+    },
+  };
+};
+
+/** "Optimale Ordnung, 119/088" */
+export const placeOf = (print: Pick<PrintSummary, 'set' | 'number'>): string =>
+  [setName(print.set), print.number].filter(Boolean).join(', ');

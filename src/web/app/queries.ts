@@ -3,7 +3,7 @@ import type { PersistedClient, Persister, PersistQueryClientOptions } from '@tan
 import { del, get, set } from 'idb-keyval';
 import { createContext, useContext, useMemo } from 'react';
 import type { Bootstrap, Collection, HistoryPoint, SavedReport, ScanInfo, Settings, Status } from '#shared/api.ts';
-import type { CollectionRow } from '#shared/card.ts';
+import type { CollectionRow, PrintDetail } from '#shared/card.ts';
 import type { GameMeta } from '#shared/game.ts';
 import { api, send } from './api.ts';
 
@@ -102,6 +102,14 @@ export const historyQuery = (entryIds: number[] | null) =>
       return (await api.post<{ points: HistoryPoint[] }>('/api/history', body, { signal, repeatable: true })).points;
     },
     ...(entryIds === null ? offline : {}),
+  });
+
+/** Everything about one card of the catalogue. */
+export const printQuery = (printKey: string) =>
+  queryOptions({
+    queryKey: ['print', printKey],
+    queryFn: ({ signal }) => api.get<PrintDetail>(`/api/catalog/print?key=${encodeURIComponent(printKey)}`, { signal }),
+    staleTime: 5 * 60_000,
   });
 
 /** Photos that are not confirmed yet, oldest first. */

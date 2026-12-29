@@ -36,6 +36,9 @@
 .stacked .label {
   padding-bottom: 2px;
 }
+.stacked .control > * {
+  flex: 1 1 auto;
+}
 .stacked .control {
   justify-content: stretch;
 }

@@ -36,7 +36,7 @@ import { List, Row } from './ui/List.tsx';
 import { Paper, TabbedPaper } from './ui/Paper.tsx';
 import { Amount, Change, PriceNote } from './ui/Price.tsx';
 import { Screen } from './ui/Screen.tsx';
-import { ConfirmSheet, Sheet } from './ui/Sheet.tsx';
+import { ConfirmSheet, Sheet, SheetFooter } from './ui/Sheet.tsx';
 import { SwipeRow } from './ui/SwipeRow.tsx';
 import { EmptyState } from './ui/states.tsx';
 import { Toaster, toast } from './ui/Toaster.tsx';
@@ -268,19 +268,16 @@ const Gallery = () => {
         text="Fotografiere deine erste Karte. Nach deiner Bestätigung steht sie hier."
         action={<Button kind="primary">Karte scannen</Button>}
       />
-      <Sheet
-        sheet={edit}
-        title="Karte bearbeiten"
-        footer={
-          <Button kind="primary" wide onClick={edit.close}>
-            Speichern
-          </Button>
-        }
-      >
+      <Sheet sheet={edit} title="Karte bearbeiten">
         {({ name }) => (
           <div style={{ display: 'grid', gap: 16 }}>
             <p>{name}</p>
             <Forms />
+            <SheetFooter>
+              <Button kind="primary" wide onClick={edit.close}>
+                Speichern
+              </Button>
+            </SheetFooter>
           </div>
         )}
       </Sheet>

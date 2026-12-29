@@ -1,6 +1,7 @@
 import { Drawer } from '@base-ui/react/drawer';
 import { XIcon } from '@phosphor-icons/react/X';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { useSheet } from '../app/router.ts';
 import { useWide } from '../app/screen.ts';
 import { holdUpdates } from '../app/update.ts';
@@ -8,14 +9,12 @@ import { Button, IconButton } from './Button.tsx';
 import { cx } from './cx.ts';
 import css from './Sheet.module.css';
 
-type SheetControl<T> = ReturnType<typeof useSheet<T>>;
+export type SheetControl<T> = ReturnType<typeof useSheet<T>>;
 
 export interface SheetProps<T> {
   /** From useSheet(). Opening adds a step to the browser history, so the back gesture closes the sheet. */
   sheet: SheetControl<T>;
   title: string;
-  /** Stays visible below the content, for the main button. */
-  footer?: ReactNode;
   /** panel: beside the content on the desktop. dialog: in the middle, for short questions. */
   shape?: 'panel' | 'dialog';
   /** The sheet always takes the whole height on the phone, for example when its content changes while typing. */
@@ -23,12 +22,21 @@ export interface SheetProps<T> {
   children: ReactNode | ((data: T) => ReactNode);
 }
 
+const FooterPlace = createContext<HTMLElement | null>(null);
+
+/** Stays visible below the content of a sheet, for the main button. Goes anywhere inside the sheet. */
+export const SheetFooter = ({ children }: { children: ReactNode }) => {
+  const place = useContext(FooterPlace);
+  return place && createPortal(children, place);
+};
+
 /** A component of its own, so the content is only worked out while the sheet is on screen. */
 const Content = <T,>({ render, data }: { render: (data: T) => ReactNode; data: T }) => render(data);
 
 /** Slides up from the bottom on the phone and can be dragged down. */
-export const Sheet = <T,>({ sheet, title, footer, shape = 'panel', tall, children }: SheetProps<T>) => {
+export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: SheetProps<T>) => {
   const wide = useWide();
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
   // The history answers a moment later. Until then the sheet must not jump back under the finger.
   const [isClosing, setClosing] = useState(false);
   const [data, setData] = useState(sheet.data);
@@ -62,9 +70,11 @@ export const Sheet = <T,>({ sheet, title, footer, shape = 'panel', tall, childre
                 />
               </header>
               <Drawer.Content className={css.body}>
-                {typeof children === 'function' ? <Content render={children} data={data as T} /> : children}
+                <FooterPlace value={footer}>
+                  {typeof children === 'function' ? <Content render={children} data={data as T} /> : children}
+                </FooterPlace>
               </Drawer.Content>
-              {footer && <footer className={css.foot}>{footer}</footer>}
+              <footer ref={setFooter} className={css.foot} />
             </Drawer.Popup>
           </Drawer.Viewport>
         </Drawer.Portal>

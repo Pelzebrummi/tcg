@@ -1,0 +1,17 @@
+.bar {
+  display: grid;
+  grid-template-columns: minmax(7.2em, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.worth {
+  display: grid;
+  color: var(--ink-2);
+  font: 500 var(--size-note) / 1.2 var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.worth strong {
+  color: var(--ink);
+  font-size: 1.45rem;
+  font-weight: 700;
+}

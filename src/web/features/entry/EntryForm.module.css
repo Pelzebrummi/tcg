@@ -1,0 +1,72 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.variants {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 1.5px 0 var(--edge);
+  overflow: clip;
+}
+.caption {
+  float: left;
+  width: 100%;
+  padding: 11px 16px 3px;
+  color: var(--ink-2);
+}
+.variant {
+  display: grid;
+  clear: both;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 16px;
+  cursor: pointer;
+}
+.variant + .variant {
+  border-top: 1px solid var(--ruling);
+}
+.variant:active {
+  background: var(--field);
+}
+.variant:has(:focus-visible) {
+  outline: 3px solid var(--pen);
+  outline-offset: -3px;
+}
+.check {
+  color: var(--pen);
+  opacity: 0;
+}
+.variant:has(:checked) .check {
+  opacity: 1;
+}
+.about {
+  line-height: 1.3;
+}
+.about small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  margin-block: -8px;
+  color: var(--pen);
+}
+.caret {
+  transition: transform 200ms var(--ease);
+}
+.open {
+  transform: rotate(180deg);
+}

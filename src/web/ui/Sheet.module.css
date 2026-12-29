@@ -87,7 +87,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.body:not(:last-child) {
+.body:has(+ .foot:not(:empty)) {
   padding-bottom: 16px;
 }
 .foot {
@@ -97,6 +97,9 @@
   padding: 10px var(--gutter) calc(12px + max(env(safe-area-inset-bottom, 0px), var(--drawer-keyboard-inset, 0px)));
   background: var(--page);
   box-shadow: 0 -1px 0 var(--edge);
+}
+.foot:empty {
+  display: none;
 }
 .question {
   display: grid;
@@ -115,6 +118,7 @@
 }
 .atSide .popup {
   width: 460px;
+  height: auto;
   max-height: none;
   margin: 0 calc(-1 * var(--bleed)) 0 0;
   padding: 0 var(--bleed) 0 0;

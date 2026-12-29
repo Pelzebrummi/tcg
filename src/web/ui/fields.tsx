@@ -81,26 +81,41 @@ export const Field = ({ label, note, error, stacked, children }: FieldProps) => 
 type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'onChange' | 'value' | 'type'>;
 
 export interface TextFieldProps extends TextInputProps {
+  /** Offered while typing. */
+  suggestions?: readonly string[];
   value: string;
   onChange: (value: string) => void;
   type?: 'text' | 'password' | 'url';
   ref?: Ref<HTMLInputElement>;
 }
 
-export const TextField = ({ value, onChange, type = 'text', ...rest }: TextFieldProps) => (
-  <input
-    autoComplete="off"
-    autoCorrect="off"
-    spellCheck={false}
-    enterKeyHint="done"
-    {...useField()}
-    {...rest}
-    type={type}
-    className={css.input}
-    value={value}
-    onChange={(event) => onChange(event.target.value)}
-  />
-);
+export const TextField = ({ value, onChange, type = 'text', suggestions, ...rest }: TextFieldProps) => {
+  const list = useId();
+  return (
+    <>
+      <input
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        {...useField()}
+        {...rest}
+        list={suggestions?.length ? list : undefined}
+        type={type}
+        className={css.input}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {suggestions && suggestions.length > 0 && (
+        <datalist id={list}>
+          {suggestions.map((text) => (
+            <option key={text} value={text} />
+          ))}
+        </datalist>
+      )}
+    </>
+  );
+};
 
 export interface TextAreaProps {
   value: string;
