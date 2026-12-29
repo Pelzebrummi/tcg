@@ -30,11 +30,14 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `Screen` | `Screen` | Rahmen jeder Ansicht: Titel, Zurück, Knöpfe rechts oben, `pinned` für Suche und Filter |
 | `Paper` | `Paper`, `TabbedPaper` | Karteikarte, mit Titel und roter Linie oder mit Reitern |
 | `List` | `List`, `Row` | Zeilen auf einer Karte; `to` öffnet eine Ansicht, `onClick` tut etwas anderes |
-| `fields` | `Fields`, `Field` mit `TextField`, `TextArea`, `MoneyField`, `DateField`, `Select`, `Segmented`, `Switch`, `Stepper`; `SearchField` | Formulare als ausgefüllte Karte |
+| `CardRow` | `CardRow` | Zeile mit Kartenbild, Name, Sprache und Nummer |
+| `Choice` | `Choices`, `Choice` | Zeilen zum Ankreuzen, mit `name` nur eine davon |
+| `fields` | `Fields`, `Field` mit `TextField`, `TextArea`, `MoneyField`, `NumberField`, `DateField`, `Select`, `Segmented`, `Switch`, `Stepper`; `SearchField` | Formulare als ausgefüllte Karte |
 | `Button` | `Button`, `IconButton` | Pro Ansicht höchstens ein `primary` |
 | `Chip` | `Chip`, `Chips` | Filter und schnelle Auswahl |
-| `Sheet` | `Sheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte |
+| `Sheet` | `Sheet`, `SheetFooter`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
 | `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage |
+| `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
 | `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte |
 | `Price` | `Amount`, `Change`, `PriceNote`, `FLAGS` | Beträge, Veränderungen, Herkunft und Hinweise |
 | `LangBadge` | `LangBadge` | Sprache in zwei Buchstaben |
@@ -43,6 +46,15 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `chart` | `HistoryChart`, `BarList` | Verlauf und Vergleich |
 
 Symbole: `import { PlusIcon } from '@phosphor-icons/react/Plus'`. Nie aus `@phosphor-icons/react`, das lädt alle 3000.
+
+Bausteine, die mehrere Bereiche brauchen, aber mehr wissen als `ui`:
+
+| Ordner | Bausteine | Wofür |
+| --- | --- | --- |
+| `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Zustand, Stückzahl, Kauf, Lagerort |
+| `features/filter` | `FilterBar`, `FilterSheet`, `useReportFields`, `fieldSections` | Filter für alles, was eine `ReportConfig` hat, und geordnete Feldlisten |
+| `features/catalog` | `useCardSearch`, `SearchBox`, `SearchResults` | Karten im Katalog suchen, als Ansicht oder in einem Blatt |
+| `features/reports/link` | `reportPath(config)` | Öffnet die Auswertung mit genau diesem Filter |
 
 Styles stehen in CSS-Modulen neben der Komponente. Ein Baustein, der etwas nicht kann, wird erweitert und nicht
 nachgebaut.
@@ -54,7 +66,8 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 
 - `<Link to>` und `router.push(path)` öffnen eine Ansicht, `cardPath(key)` baut die Adresse einer Karte.
 - `const edit = useSheet<Daten>('name')`, dazu `<Sheet sheet={edit} title="…">{(daten) => …}</Sheet>` und
-  `edit.open(daten)`. Die Daten müssen klein und serialisierbar sein, am besten nur eine Id.
+  `edit.open(daten)`. Die Daten müssen klein und serialisierbar sein, am besten nur eine Id. Ein zweites `open` auf
+  demselben Blatt führt darin eine Seite tiefer, mit Zurück-Knopf; `title` darf deshalb eine Funktion der Daten sein.
 - Ansichten stehen in `src/web/app/routes.tsx` und bekommen die Teile der Adresse als Props.
 - Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useWindowVirtualizer` mit
   `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet.
@@ -66,6 +79,12 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - `useCollection()` liefert alle Einträge aus dem Speicher, auch offline. Filtern, sortieren und gruppieren passiert auf
   dem Gerät mit `src/shared/report`.
 - Änderungen nur über `src/web/app/changes.ts`. Danach `toastWithUndo('…', ergebnis)`.
+- Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
+  fängt Doppeltipps ab und zeigt Fehler an.
+- Abfragen stehen in `src/web/app/queries.ts`: `collectionQuery`, `historyQuery`, `printQuery`, `scansQuery`,
+  `reportsQuery`, `statusQuery`.
+- Namen: `cardName(karte)` in Listen, `fullCardName` mit dem gedruckten Namen in Klammern, wo Platz ist, ebenso
+  `setName` und `fullSetName` (`src/shared/names.ts`).
 - `useGame(id)`, `useSettings()`, `saveSettings()` stehen in `src/web/app/queries.ts`. Was zwischen den Spielen
   verschieden ist, kommt immer aus `GameMeta`, nie aus einer Abfrage auf `'pokemon'`.
 - Fehlertexte vom Server sind deutsch und fertig: `messageOf(error)`.
@@ -94,6 +113,12 @@ Karten heißen „verschiedene Karten“.
 
 ## Prüfen
 
-`node tools/browser.ts sammlung` fotografiert eine Ansicht auf Telefon und Desktop, hell und dunkel, nach `.look/`. Mit
-`--webkit` nimmt es die Engine von Safari. Zusätzlich zu prüfen: lange Namen, japanische und chinesische Namen, 0, 1 und
-5000 Einträge, fehlende Bilder und Preise, Bedienung nur mit Tastatur.
+- `KARTEI_LOGIN=Demo:demo-passwort node tools/browser.ts sammlung` fotografiert eine Ansicht auf Telefon und Desktop, hell
+  und dunkel, nach `.look/`. Mit `--webkit` nimmt es die Engine von Safari; unter Windows zeigt die keine
+  Kartenbilder, weil ihr AVIF fehlt. Für ganze Abläufe gibt `openApp(adresse, { size, theme, engine })` eine Seite von
+  Playwright zurück.
+- `node tools/demo/seed.ts <Datenordner>` füllt einen Ordner mit Katalog mit einer Beispielsammlung.
+- Tests benutzen `src/web/testing.tsx`: `show(<Ansicht />)`, `fakeServer({ 'GET /api/…': antwort })`,
+  `setCollection(zeilen)`, `samplePrint()`, dazu `sampleRow()` aus `src/shared/report/sample.ts`.
+- Zusätzlich zu prüfen: lange Namen, japanische und chinesische Namen, 0, 1 und 5000 Einträge, fehlende Bilder und
+  Preise, Bedienung nur mit Tastatur.

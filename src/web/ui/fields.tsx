@@ -135,24 +135,48 @@ export const TextArea = ({ value, onChange, ...rest }: TextAreaProps) => (
   />
 );
 
-export interface MoneyFieldProps {
-  value: Cents | null;
+interface NumericFieldProps {
+  value: number | null;
   /** Called with every valid entry and with null when the field is emptied. */
-  onChange: (value: Cents | null) => void;
+  onChange: (value: number | null) => void;
   placeholder?: string;
-  /** Called with false while the text is no amount, so that the form cannot be saved. */
+  /** Called with false while the text is no number, so that the form cannot be saved. */
   onValid?: (isValid: boolean) => void;
+  /** Allows amounts below zero. The number pad of the iPhone has no minus, so this brings up the full keyboard. */
+  signed?: boolean;
+  /** For a field without a <Field> around it. */
+  label?: string;
 }
 
-/** Reads amounts the way people type them: 12,50 or 12.50 or 1.234,50. */
-export const MoneyField = ({ value, onChange, placeholder = '–', onValid }: MoneyFieldProps) => {
-  const [text, setText] = useState(value === null ? '' : formatPlain(value));
+interface Notation {
+  read(text: string): number | null;
+  write(value: number): string;
+  unit?: string;
+  /** Says how a valid entry looks. */
+  hint: string;
+}
+
+const NumericField = ({
+  value,
+  onChange,
+  placeholder = '–',
+  onValid,
+  signed,
+  label,
+  notation: { read, write, unit, hint },
+}: NumericFieldProps & { notation: Notation }) => {
+  const parse = (typed: string): number | null => {
+    const [, minus, rest] = /^\s*([-−–]?)(.*)$/s.exec(typed)!;
+    const amount = minus && !signed ? null : read(rest!);
+    return minus && amount !== null ? -amount : amount;
+  };
+  const [text, setText] = useState(value === null ? '' : write(value));
   const [shown, setShown] = useState(value);
   const [isWrong, setWrong] = useState(false);
   if (value !== shown) {
     // The value was changed from outside, for example by a button that empties the form.
     setShown(value);
-    setText(value === null ? '' : formatPlain(value));
+    setText(value === null ? '' : write(value));
     setWrong(false);
   }
   const field = useField();
@@ -160,7 +184,7 @@ export const MoneyField = ({ value, onChange, placeholder = '–', onValid }: Mo
 
   const change = (next: string) => {
     setText(next);
-    const amount = next.trim() === '' ? null : parseMoney(next);
+    const amount = next.trim() === '' ? null : parse(next);
     const isValid = amount !== null || next.trim() === '';
     onValid?.(isValid);
     if (!isValid) return;
@@ -169,19 +193,20 @@ export const MoneyField = ({ value, onChange, placeholder = '–', onValid }: Mo
     onChange(amount);
   };
   const leave = () => {
-    const amount = parseMoney(text);
+    const amount = parse(text);
     if (text.trim() !== '' && amount === null) setWrong(true);
-    else if (amount !== null) setText(formatPlain(amount));
+    else if (amount !== null) setText(write(amount));
   };
   return (
     <span className={css.money}>
       <input
         {...field}
+        aria-label={label}
         aria-invalid={isWrong || field['aria-invalid']}
         aria-describedby={isWrong ? problem : field['aria-describedby']}
         className={css.input}
         type="text"
-        inputMode="decimal"
+        inputMode={signed ? 'text' : 'decimal'}
         enterKeyHint="done"
         autoComplete="off"
         placeholder={placeholder}
@@ -190,17 +215,41 @@ export const MoneyField = ({ value, onChange, placeholder = '–', onValid }: Mo
         onFocus={(event) => event.target.select()}
         onBlur={leave}
       />
-      <span className={css.unit} aria-hidden>
-        €
-      </span>
+      {unit && (
+        <span className={css.unit} aria-hidden>
+          {unit}
+        </span>
+      )}
       {isWrong && (
         <span id={problem} className={css.problem} role="alert">
-          Bitte einen Betrag wie 12,50 eingeben.
+          {hint}
         </span>
       )}
     </span>
   );
 };
+
+const MONEY: Notation = {
+  read: parseMoney,
+  write: formatPlain,
+  unit: '€',
+  hint: 'Bitte einen Betrag wie 12,50 eingeben.',
+};
+const NUMBER: Notation = {
+  read: (text) => (/^\s*\d+([.,]\d+)?\s*$/.test(text) ? Number(text.replace(',', '.')) : null),
+  write: (value) => String(value).replace('.', ','),
+  hint: 'Bitte eine Zahl eingeben.',
+};
+
+export interface MoneyFieldProps extends NumericFieldProps {
+  value: Cents | null;
+  onChange: (value: Cents | null) => void;
+}
+
+/** Reads amounts the way people type them: 12,50 or 12.50 or 1.234,50. */
+export const MoneyField = (props: MoneyFieldProps) => <NumericField {...props} notation={MONEY} />;
+
+export const NumberField = (props: NumericFieldProps) => <NumericField {...props} notation={NUMBER} />;
 
 export interface DateFieldProps {
   value: Day | null;

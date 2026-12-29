@@ -154,6 +154,15 @@ describe('sheets', () => {
     expect(router.place()).toMatchObject({ path: '/', index: 0, sheets: [] });
   });
 
+  test('with several pages close in one step', () => {
+    router.openSheet('filter');
+    router.openSheet('filter', { field: 'lang' });
+    router.closeSheet(2);
+    expect(router.place()).toMatchObject({ path: '/', index: 0, sheets: [] });
+    router.closeSheet(2);
+    expect(win.at()).toBe(0);
+  });
+
   test('make room for a screen that is opened from them', () => {
     win.scrollY = 300;
     router.openSheet('add');

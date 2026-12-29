@@ -181,8 +181,18 @@ export interface ScanCandidate {
 }
 
 /**
+ * A photo from the moment it is taken until its card is confirmed or the photo is discarded.
+ *
+ * PUT /api/scans/:id takes the JPEG as the raw body and answers once it is stored. The app picks the id, 32 hex digits,
+ *   so sending the same photo again after a lost connection does not create a second scan.
+ * GET /api/scans lists the photos that still wait for a confirmation, oldest first.
  * GET /api/scans/:id?wait=1 answers as soon as the scan is finished, at the latest after 25 seconds.
- * POST /api/scans takes the JPEG as the raw body and answers once the photo is stored.
+ * GET /api/scans/:id/photo answers with the JPEG.
+ * POST /api/scans/:id/retry recognises the photo again and answers with ScanInfo.
+ * POST /api/scans/:id/confirm takes ScanConfirmation, adds the card and closes the scan. Sending it twice gives the
+ *   same ChangeResult and adds the card once.
+ * DELETE /api/scans/:id discards the photo, 204, also when it is already gone.
+ * POST /api/recognition/warm gets the recognition ready ahead of the first photo, 204.
  */
 export interface ScanInfo {
   id: string;
@@ -196,8 +206,15 @@ export interface ScanInfo {
   candidates: ScanCandidate[];
 }
 
+/** The photo stays with the entry when the settings say so. */
+export type ScanConfirmation = Omit<NewEntry, 'requestId'>;
+
 // ---- Reports -------------------------------------------------------------------------------------------------------
 
+/**
+ * GET /api/reports answers with SavedReport[], sorted by name. POST /api/reports takes ReportInput and answers with the
+ * new SavedReport. PATCH /api/reports/:id takes a part of it and answers with SavedReport. DELETE /api/reports/:id, 204.
+ */
 export interface SavedReport {
   id: number;
   name: string;
@@ -205,7 +222,9 @@ export interface SavedReport {
   updatedAt: string;
 }
 
-/** POST /api/reports/export. Answers with the file. */
+export type ReportInput = Pick<SavedReport, 'name' | 'config'>;
+
+/** POST /api/reports/export. Answers with the file; its name is in content-disposition. */
 export interface ExportRequest {
   title: string;
   format: 'pdf' | 'csv';

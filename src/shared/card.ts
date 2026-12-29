@@ -24,7 +24,7 @@ export interface CardFacts {
   lang: string;
   /** As printed. */
   name: string;
-  /** German name, else the English one; null when equal to the printed name. */
+  /** Name to list a foreign card by: the German one, else the English one. Null when the printed name says it. */
   nameAlt: string | null;
   /** As printed, for example 012/088. */
   number: string | null;

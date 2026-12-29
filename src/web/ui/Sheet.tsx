@@ -1,6 +1,7 @@
 import { Drawer } from '@base-ui/react/drawer';
+import { CaretLeftIcon } from '@phosphor-icons/react/CaretLeft';
 import { XIcon } from '@phosphor-icons/react/X';
-import { createContext, type ReactNode, useContext, useEffect, useId, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { useSheet } from '../app/router.ts';
 import { useWide } from '../app/screen.ts';
@@ -14,7 +15,7 @@ export type SheetControl<T> = ReturnType<typeof useSheet<T>>;
 export interface SheetProps<T> {
   /** From useSheet(). Opening adds a step to the browser history, so the back gesture closes the sheet. */
   sheet: SheetControl<T>;
-  title: string;
+  title: string | ((data: T) => string);
   /** panel: beside the content on the desktop. dialog: in the middle, for short questions. */
   shape?: 'panel' | 'dialog';
   /** The sheet always takes the whole height on the phone, for example when its content changes while typing. */
@@ -33,15 +34,56 @@ export const SheetFooter = ({ children }: { children: ReactNode }) => {
 /** A component of its own, so the content is only worked out while the sheet is on screen. */
 const Content = <T,>({ render, data }: { render: (data: T) => ReactNode; data: T }) => render(data);
 
+/** Everything on the sheet. Exists only while the sheet is on screen, so nothing is left over from the last time. */
+const Pages = <T,>({ sheet, title, children }: Pick<SheetProps<T>, 'sheet' | 'title' | 'children'>) => {
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  /** Scroll position of every page, so that going back ends where one was. */
+  const tops = useRef<number[]>([]);
+  // While the sheet slides out it has no level and no data any more, but must keep its looks.
+  const [page, setPage] = useState({ level: sheet.level, data: sheet.data as T, motion: '' });
+  if (sheet.isOpen && (sheet.level !== page.level || sheet.data !== page.data)) {
+    const motion = sheet.level === page.level ? page.motion : sheet.level > page.level ? 'deeper' : 'back';
+    setPage({ level: sheet.level, data: sheet.data as T, motion });
+  }
+  useLayoutEffect(() => {
+    tops.current.length = page.level;
+    body.current?.scrollTo(0, tops.current[page.level - 1] ?? 0);
+  }, [page.level]);
+
+  return (
+    <>
+      <header className={css.head}>
+        {page.level > 1 && (
+          <IconButton label="Zurück" icon={<CaretLeftIcon size={20} weight="bold" />} onClick={sheet.back} />
+        )}
+        <Drawer.Title className={css.title}>{typeof title === 'function' ? title(page.data) : title}</Drawer.Title>
+        <Drawer.Close render={<IconButton label="Schließen" icon={<XIcon size={15} weight="bold" />} filled />} />
+      </header>
+      <Drawer.Content
+        ref={body}
+        className={css.body}
+        onScroll={(event) => {
+          tops.current[page.level - 1] = event.currentTarget.scrollTop;
+        }}
+      >
+        <FooterPlace value={footer}>
+          <div key={page.level} className={css.page} data-motion={page.motion}>
+            {typeof children === 'function' ? <Content render={children} data={page.data} /> : children}
+          </div>
+        </FooterPlace>
+      </Drawer.Content>
+      <footer ref={setFooter} className={css.foot} />
+    </>
+  );
+};
+
 /** Slides up from the bottom on the phone and can be dragged down. */
 export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: SheetProps<T>) => {
   const wide = useWide();
-  const [footer, setFooter] = useState<HTMLElement | null>(null);
   // The history answers a moment later. Until then the sheet must not jump back under the finger.
   const [isClosing, setClosing] = useState(false);
-  const [data, setData] = useState(sheet.data);
   if (!sheet.isOpen && isClosing) setClosing(false);
-  if (sheet.isOpen && sheet.data !== data) setData(sheet.data);
   const isOpen = sheet.isOpen && !isClosing;
 
   useEffect(() => (isOpen ? holdUpdates() : undefined), [isOpen]);
@@ -63,18 +105,9 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
           <Drawer.Viewport className={cx(css.viewport, wide && (sideways ? css.atSide : css.atCentre))}>
             <Drawer.Popup className={cx(css.popup, tall && css.tall)}>
               {!wide && <div className={css.grabber} aria-hidden />}
-              <header className={css.head}>
-                <Drawer.Title className={css.title}>{title}</Drawer.Title>
-                <Drawer.Close
-                  render={<IconButton label="Schließen" icon={<XIcon size={15} weight="bold" />} filled />}
-                />
-              </header>
-              <Drawer.Content className={css.body}>
-                <FooterPlace value={footer}>
-                  {typeof children === 'function' ? <Content render={children} data={data as T} /> : children}
-                </FooterPlace>
-              </Drawer.Content>
-              <footer ref={setFooter} className={css.foot} />
+              <Pages sheet={sheet} title={title}>
+                {children}
+              </Pages>
             </Drawer.Popup>
           </Drawer.Viewport>
         </Drawer.Portal>

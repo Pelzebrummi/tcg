@@ -1,0 +1,69 @@
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 1.5px 0 var(--edge);
+  overflow: clip;
+}
+/* A floating legend is laid out like any other line. */
+.caption {
+  float: left;
+  width: 100%;
+  padding: 11px 16px 3px;
+  color: var(--ink-2);
+}
+
+.row {
+  display: grid;
+  clear: both;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 16px;
+  cursor: pointer;
+}
+.row + .row {
+  border-top: 1px solid var(--ruling);
+}
+.row:active {
+  background: var(--field);
+}
+.row:has(:focus-visible) {
+  outline: 3px solid var(--pen);
+  outline-offset: -3px;
+}
+.check {
+  color: var(--pen);
+  opacity: 0;
+}
+.row:has(:checked) .check {
+  opacity: 1;
+}
+.text {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.text small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}
+.value {
+  color: var(--ink-2);
+  text-align: right;
+}
+
+@media (min-width: 1024px) {
+  .row {
+    min-height: 40px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--field);
+  }
+}

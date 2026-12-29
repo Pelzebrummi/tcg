@@ -1,0 +1,27 @@
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.set {
+  color: var(--pen);
+  font-weight: 600;
+}
+.count {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.count small {
+  display: block;
+  color: var(--ink-2);
+  font: 500 var(--size-note) / 1.2 var(--font-label);
+}
+.nothing {
+  padding: 6px 4px;
+  color: var(--ink-2);
+}
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 10px;
+}

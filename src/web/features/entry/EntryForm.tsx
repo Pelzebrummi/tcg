@@ -1,11 +1,11 @@
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown';
-import { CheckIcon } from '@phosphor-icons/react/Check';
 import { useId, useMemo, useState } from 'react';
 import type { EntryFields } from '#shared/api.ts';
 import type { PriceInfo, VariantInfo } from '#shared/card.ts';
 import { CONDITION_NAMES, CONDITIONS, type Condition, GRADERS } from '#shared/conditions.ts';
 import { dayOf } from '#shared/days.ts';
 import { useCollection } from '../../app/queries.ts';
+import { Choice, Choices } from '../../ui/Choice.tsx';
 import { cx } from '../../ui/cx.ts';
 import {
   DateField,
@@ -45,26 +45,19 @@ interface VariantChoiceProps {
 const VariantChoice = ({ variants, value, onChange }: VariantChoiceProps) => {
   const name = useId();
   return (
-    <fieldset className={css.variants}>
-      <legend className={css.caption}>Variante</legend>
+    <Choices label="Variante">
       {variants.map((variant) => (
-        <label key={variant.key} className={css.variant}>
-          <input
-            type="radio"
-            className="visually-hidden"
-            name={name}
-            checked={variant.key === value}
-            onChange={() => onChange(variant.key)}
-          />
-          <CheckIcon className={css.check} size={18} weight="bold" aria-hidden />
-          <span className={css.about}>
-            {variantTitle(variant)}
-            {variant.tell && <small>{variant.tell}</small>}
-          </span>
-          <Amount cents={variant.price.value} />
-        </label>
+        <Choice
+          key={variant.key}
+          name={name}
+          title={variantTitle(variant)}
+          detail={variant.tell}
+          value={<Amount cents={variant.price.value} />}
+          checked={variant.key === value}
+          onChange={() => onChange(variant.key)}
+        />
       ))}
-    </fieldset>
+    </Choices>
   );
 };
 

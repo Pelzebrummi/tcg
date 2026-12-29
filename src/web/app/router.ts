@@ -52,8 +52,8 @@ export interface Router {
   /** Shows a root screen. A second tap on the active tab scrolls to the top. */
   tab(path: string): void;
   openSheet(name: string, data?: unknown): void;
-  /** Closes the topmost sheet. */
-  closeSheet(): void;
+  /** Closes the topmost sheet, or as many as given in one step. */
+  closeSheet(count?: number): void;
   /** Scroll position a screen had when it was left. Lists start with it so they render the right rows at once. */
   scrollOf(place: Place): number;
 }
@@ -176,8 +176,9 @@ export const createRouter = (
       win.history.pushState(store(next), '');
       show(next, 'none', null);
     },
-    closeSheet: () => {
-      if (place.sheets.length > 0) win.history.back();
+    closeSheet: (count = 1) => {
+      const open = Math.min(count, place.sheets.length);
+      if (open > 0) win.history.go(-open);
     },
     scrollOf: (p) => scrollByKey.get(p.key) ?? 0,
   };
@@ -206,16 +207,21 @@ export const usePlace = (): Place => useSyncExternalStore(router.subscribe, rout
 
 /**
  * A sheet that belongs to the current screen, for example `const edit = useSheet<{ id: number }>('edit')`.
- * `data` keeps its last value while the sheet slides out.
+ * Opening it again while it is open leads one page deeper inside the same sheet, and the back gesture leads back.
  */
 export const useSheet = <T = undefined>(name: string) => {
   const { sheets } = usePlace();
-  const sheet = sheets.find((s) => s.name === name);
+  const pages = sheets.filter((sheet) => sheet.name === name);
   return {
-    isOpen: sheet !== undefined,
-    data: sheet?.data as T | undefined,
+    isOpen: pages.length > 0,
+    data: pages.at(-1)?.data as T | undefined,
+    /** Number of open pages: 1 for the first. */
+    level: pages.length,
     open: (data: T) => router.openSheet(name, data),
-    close: () => router.closeSheet(),
+    /** One page back, from the first page out of the sheet. */
+    back: () => router.closeSheet(),
+    /** Closes the sheet with all its pages. */
+    close: () => router.closeSheet(pages.length),
   };
 };
 

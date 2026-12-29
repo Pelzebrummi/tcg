@@ -90,6 +90,9 @@
   position: sticky;
   top: calc(var(--top) + env(safe-area-inset-top, 0px));
   z-index: 9;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
   background: var(--page);
   padding: 0 var(--gutter) 10px;
 }

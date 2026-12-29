@@ -1,0 +1,64 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, test, vi } from 'vitest';
+import type { PrintSummary } from '#shared/card.ts';
+import { type Call, fakeServer, refusal, samplePrint, show } from '../../testing.tsx';
+import { SearchBox } from './SearchBox.tsx';
+import { SearchResults } from './SearchResults.tsx';
+import { useCardSearch } from './search.ts';
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
+const Search = ({ onPick = () => {} }: { onPick?: (print: PrintSummary) => void }) => {
+  const search = useCardSearch();
+  return (
+    <>
+      <SearchBox search={search} />
+      <SearchResults search={search} onPick={onPick} otherwise={<button type="button">Selbst eintragen</button>} />
+    </>
+  );
+};
+const SEARCH = 'GET /api/catalog/search';
+const asked = ({ url }: Call) => Object.fromEntries(new URL(url, 'http://x').searchParams);
+
+test('typing asks once for the finished word, not for every letter', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [SEARCH]: { prints: [samplePrint({ owned: 2 })], next: null } });
+  const onPick = vi.fn();
+  show(<Search onPick={onPick} />);
+  await screen.findByText('Flammpfote');
+  await user.type(screen.getByPlaceholderText('Name, Set oder Nummer'), 'glurak');
+  await waitFor(() => expect(asked(server.sent(SEARCH).at(-1)!).q).toBe('glurak'));
+  expect(server.sent(SEARCH).length).toBeLessThan(4);
+  expect(screen.getByText(', 2 im Besitz')).toBeTruthy();
+  await user.click(screen.getByText('Flammpfote'));
+  expect(onPick.mock.calls[0]![0].key).toBe(samplePrint().key);
+});
+
+test('game and language narrow the results down', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [SEARCH]: { prints: [samplePrint()], next: null } });
+  show(<Search />);
+  await user.selectOptions(screen.getByLabelText('Spiel'), 'Pokémon');
+  await user.selectOptions(screen.getByLabelText('Sprache'), 'Japanisch');
+  await waitFor(() => expect(asked(server.sent(SEARCH).at(-1)!)).toEqual({ offset: '0', game: 'pokemon', lang: 'ja' }));
+});
+
+test('without a result there is another way, and a failure can be tried again', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [SEARCH]: refusal(500, 'internal', 'Auf dem Server ist ein Fehler aufgetreten.') });
+  show(<Search />);
+  expect(await screen.findByText('Auf dem Server ist ein Fehler aufgetreten.')).toBeTruthy();
+  server.on(SEARCH, { prints: [], next: null });
+  await user.click(screen.getByRole('button', { name: /noch einmal|erneut/i }));
+  expect(await screen.findByText('Nichts gefunden')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Selbst eintragen' })).toBeTruthy();
+});

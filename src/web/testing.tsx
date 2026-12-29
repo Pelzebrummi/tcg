@@ -8,6 +8,7 @@ import type { CollectionRow, PrintDetail } from '#shared/card.ts';
 import { DEFAULT_FACTORS } from '#shared/conditions.ts';
 import { SAMPLE_DAY, SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
 import { BootstrapContext, collectionQuery, queryClient } from './app/queries.ts';
+import { router } from './app/router.ts';
 import { Toaster } from './ui/Toaster.tsx';
 
 export const settings: Settings = {
@@ -27,13 +28,19 @@ export const bootstrap: Bootstrap = {
 };
 
 /** Renders a screen or a part of it with everything it finds inside the app. */
-export const show = (element: ReactNode, change: Partial<Bootstrap> = {}): RenderResult =>
-  render(
+export const show = (element: ReactNode, change: Partial<Bootstrap> = {}): RenderResult => {
+  // Sheets live in the browser history, which all tests of a file share.
+  onTestFinished(async () => {
+    router.closeSheet(Number.POSITIVE_INFINITY);
+    await vi.waitUntil(() => router.place().sheets.length === 0);
+  });
+  return render(
     <QueryClientProvider client={queryClient}>
       <BootstrapContext value={{ ...bootstrap, ...change }}>{element}</BootstrapContext>
       <Toaster />
     </QueryClientProvider>,
   );
+};
 
 /** The collection as if the server had just sent it. */
 export const setCollection = (rows: CollectionRow[]): void => {

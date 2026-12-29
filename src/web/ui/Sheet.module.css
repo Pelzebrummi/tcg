@@ -77,8 +77,13 @@
   padding: 8px 8px 8px var(--gutter);
 }
 .title {
+  flex: 1 1 auto;
   min-width: 0;
   font-size: 1.35rem;
+}
+.head > button:first-child {
+  margin-left: calc(-1 * var(--gutter) + 6px);
+  margin-right: -8px;
 }
 .body {
   flex: 1 1 auto;
@@ -86,6 +91,20 @@
   padding: 4px var(--gutter) calc(20px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* The next page of the same sheet comes from the right, the previous one from the left. */
+.page[data-motion="deeper"] {
+  animation: page 260ms var(--ease);
+}
+.page[data-motion="back"] {
+  --from: -36px;
+  animation: page 260ms var(--ease);
+}
+@keyframes page {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 36px));
+  }
 }
 .body:has(+ .foot:not(:empty)) {
   padding-bottom: 16px;

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { router, useSheet } from '../app/router.ts';
 import { ConfirmSheet, Sheet } from './Sheet.tsx';
@@ -26,6 +27,39 @@ test('a sheet works out its content only when it is open and closes with the bac
   expect(router.place().sheets).toHaveLength(1);
   act(() => router.closeSheet());
   await waitFor(() => expect(screen.queryByText('Karte Glurak')).toBe(null));
+  expect(router.place().sheets).toHaveLength(0);
+});
+
+const Steps = () => {
+  const sheet = useSheet<{ field: string } | null>('steps');
+  return (
+    <>
+      <button type="button" onClick={() => sheet.open(null)}>
+        Filter
+      </button>
+      <Sheet sheet={sheet} title={(data) => data?.field ?? 'Alle Filter'}>
+        {(data) => (
+          <button type="button" onClick={() => sheet.open({ field: 'Sprache' })}>
+            {data ? 'Seite zwei' : 'Seite eins'}
+          </button>
+        )}
+      </Sheet>
+    </>
+  );
+};
+
+test('a sheet can lead one page deeper; back returns, closing leaves all pages', async () => {
+  const user = userEvent.setup();
+  render(<Steps />);
+  await user.click(screen.getByText('Filter'));
+  expect(screen.queryByRole('button', { name: 'Zurück' })).toBe(null);
+  await user.click(await screen.findByText('Seite eins'));
+  expect(await screen.findByRole('dialog', { name: 'Sprache' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Zurück' }));
+  expect(await screen.findByRole('dialog', { name: 'Alle Filter' })).toBeTruthy();
+  await user.click(screen.getByText('Seite eins'));
+  await user.click(await screen.findByRole('button', { name: 'Schließen' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   expect(router.place().sheets).toHaveLength(0);
 });
 
