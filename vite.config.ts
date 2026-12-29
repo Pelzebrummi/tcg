@@ -23,7 +23,11 @@ export default defineConfig({
       filename: 'sw.ts',
       injectRegister: false,
       useCredentials: true,
-      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,svg,png}'] },
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
+        // iOS fetches the one it needs at the installation.
+        globIgnores: ['icons/start-*.png'],
+      },
       manifest: {
         id: '/',
         name: 'Kartei',
