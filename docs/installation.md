@@ -158,8 +158,9 @@ Kartei braucht eine eigene Domain oder Subdomain, zum Beispiel `kartei.example.d
 `example.de/kartei` geht nicht.
 
 Soll die Adresse nur zu Hause gelten, zeigt ihr DNS-Eintrag auf die private IP-Adresse des Proxys, und das Zertifikat
-entsteht über DNS (DNS-01). Eine FRITZ!Box blockt solche Antworten, bis du die Domain beim **DNS-Rebind-Schutz** als
-Ausnahme einträgst, meist unter **Heimnetz**, **Netzwerk**, **Netzwerkeinstellungen**.
+entsteht über DNS (DNS-01). Unterwegs erreichst du sie dann über ein eigenes VPN, zum Beispiel mit WireGuard. Eine
+FRITZ!Box blockt solche Antworten, bis du die Domain beim **DNS-Rebind-Schutz** als Ausnahme einträgst, meist unter
+**Heimnetz**, **Netzwerk**, **Netzwerkeinstellungen**.
 
 ### Cloudflare Tunnel
 
@@ -338,7 +339,7 @@ auf das Symbol des Containers und dann auf **Logs**, sonst `docker logs kartei`.
 | Fotos warten lange auf die Erkennung | Katalog oder Kartenerkennung fehlen noch. | Unter **Daten und Preise** nachsehen, was noch lädt oder gescheitert ist, und dort **Jetzt ausführen**. |
 | „Die Anfrage kam von einer fremden Adresse.“ | Der Reverse-Proxy gibt den Hostnamen nicht weiter. | Die Zeile mit `Host` aus dem [Beispiel](#eigene-domain-mit-reverse-proxy) ergänzen. |
 | Fotos lassen sich nicht hochladen, Fehler 413 | Der Reverse-Proxy lässt nur kleine Dateien durch. | `client_max_body_size 25m` setzen. |
-| „Zu viele Fehlversuche.“ | Das Passwort war mehrmals falsch. | Warten, oder [neu vergeben](#7-passwort-vergessen). |
+| „Zu viele Fehlversuche.“ | Das Passwort war mehrmals falsch. Steht die Anmeldung im Internet, können es auch Fremde versucht haben. | Warten, oder [neu vergeben](#7-passwort-vergessen). Ein Gerät, auf dem du schon einmal angemeldet warst, sperren Fremde nicht aus. |
 | „Kartei macht eine Pause“ | Die Datenbank ließ sich nach einem Update nicht öffnen. | [Wenn ein Update misslingt](#wenn-ein-update-misslingt) |
 | Preise sind mehrere Tage alt | Eine Quelle war nicht erreichbar. | Kartei versucht es von selbst wieder. Der Grund steht unter **Daten und Preise**. |
 | Warnung wegen `/mnt/user` | Der Datenordner liegt hinter den gemeinsamen Freigaben. | [Der Datenordner](#der-datenordner) |

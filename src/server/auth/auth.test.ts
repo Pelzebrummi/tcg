@@ -52,6 +52,17 @@ const addBen = async (admin: string) => {
 };
 const works = async (token: string) => (await send('GET', '/api/bootstrap', { headers: as(token) })).statusCode === 200;
 
+/** Sends like a browser that keeps its cookies. */
+const browser = (remoteAddress = '192.168.1.20') => {
+  const jar = new Map<string, string>();
+  return async (url: string, payload?: object) => {
+    const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+    const answer = await send('POST', url, { ...(payload && { payload }), remoteAddress, headers: { cookie } });
+    for (const { name, value } of answer.cookies) value ? jar.set(name, value) : jar.delete(name);
+    return answer;
+  };
+};
+
 describe('setup', () => {
   test('creates the first account as admin and signs it in', async () => {
     expect((await send('GET', '/api/session')).json()).toEqual({ state: 'setup', user: null, version: '1.0.0-test' });
@@ -93,29 +104,51 @@ describe('setup', () => {
   });
 });
 
-describe('the cookie', () => {
-  test('is out of reach for scripts and lasts 400 days', async () => {
-    const [cookie] = (await post('/api/setup', ANNA)).cookies;
-    expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 400 * 24 * 60 * 60 });
-    expect(cookie).not.toHaveProperty('secure');
+describe('the cookies', () => {
+  const https = { 'x-forwarded-proto': 'https' };
+
+  test('are out of reach for scripts and last 400 days', async () => {
+    const { cookies } = await post('/api/setup', ANNA);
+    expect(cookies.map((one) => one.name)).toEqual(['kartei_session', 'kartei_device']);
+    for (const cookie of cookies) {
+      expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/', maxAge: 400 * 24 * 60 * 60 });
+      expect(cookie).not.toHaveProperty('secure');
+    }
   });
 
-  test('is Secure only when the browser came over HTTPS', async () => {
-    const [cookie] = (await post('/api/setup', ANNA, { 'x-forwarded-proto': 'https' })).cookies;
-    expect(cookie).toMatchObject({ secure: true });
-    const [plain] = (await post('/api/login', ANNA, { 'x-forwarded-proto': 'http' })).cookies;
-    expect(plain).not.toHaveProperty('secure');
+  test('over HTTPS are Secure and bound to this host', async () => {
+    const { cookies } = await post('/api/setup', ANNA, https);
+    expect(cookies.map((one) => one.name)).toEqual(['__Host-kartei_session', '__Host-kartei_device']);
+    for (const cookie of cookies) {
+      expect(cookie).toMatchObject({ secure: true, path: '/' });
+      expect(cookie).not.toHaveProperty('domain');
+    }
   });
 
-  test('is stored only as a hash, with a readable device', async () => {
-    const token = tokenOf(await post('/api/setup', ANNA, { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0)' }));
-    expect(Buffer.from(token, 'base64url')).toHaveLength(32);
+  test('of an address with HTTPS and one without do not get in the way of each other', async () => {
+    const sessionOf = (answer: Answer) => `${answer.cookies[0]!.name}=${answer.cookies[0]!.value}`;
+    const safe = sessionOf(await post('/api/setup', ANNA, https));
+    const plain = sessionOf(await post('/api/login', ANNA));
+    const stateOf = async (cookie: string, headers = {}) =>
+      (await send('GET', '/api/session', { headers: { cookie, ...headers } })).json().state;
+    expect([await stateOf(plain), await stateOf(plain, https)]).toEqual(['ready', 'login']);
+    // Over HTTPS a browser sends both.
+    const left = await post('/api/logout', undefined, { cookie: `${plain}; ${safe}`, ...https });
+    expect(left.cookies).toMatchObject([{ name: '__Host-kartei_session', value: '', secure: true, path: '/' }]);
+    expect([await stateOf(plain), await stateOf(safe, https)]).toEqual(['ready', 'login']);
+  });
+
+  test('are stored only as a hash, the session with a readable device', async () => {
+    const { cookies } = await post('/api/setup', ANNA, { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0)' });
+    for (const { value } of cookies) expect(Buffer.from(value, 'base64url')).toHaveLength(32);
+    const [session, device] = cookies.map(({ value }) => createHash('sha256').update(value).digest('hex'));
     expect(ctx.db.prepare('SELECT token_hash, device FROM main.session').all()).toEqual([
-      { token_hash: createHash('sha256').update(token).digest('hex'), device: 'iPhone' },
+      { token_hash: session, device: 'iPhone' },
     ]);
+    expect(ctx.db.prepare('SELECT token_hash FROM main.known_browser').pluck().all()).toEqual([device]);
   });
 
-  test('is renewed at most once a day', async () => {
+  test('of the session is renewed at most once a day', async () => {
     const token = await setup();
     const visit = () => send('GET', '/api/bootstrap', { headers: as(token) });
     time += DAY - 1;
@@ -127,14 +160,15 @@ describe('the cookie', () => {
     expect((await visit()).cookies).toEqual([]);
   });
 
-  test('ends after 400 days without a visit', async () => {
+  test('end after 400 days without a visit', async () => {
     const token = await setup();
     time += 399 * DAY;
     expect(await works(token)).toBe(true);
     time += 401 * DAY;
     expect(await works(token)).toBe(false);
     await login(ANNA);
-    expect(ctx.db.prepare('SELECT count(*) FROM main.session').pluck().get()).toBe(1);
+    for (const table of ['session', 'known_browser'])
+      expect(ctx.db.prepare(`SELECT count(*) FROM main.${table}`).pluck().get()).toBe(1);
   });
 });
 
@@ -163,6 +197,8 @@ describe('protection', () => {
       for (const headers of [{}, as('invalid'), as('')]) {
         const answer = await send(method, url, { headers });
         expect([method, url, answer.statusCode]).toEqual([method, url, 401]);
+        // The app takes a 401 without it for one of a sign-in page in front of Kartei.
+        expect(answer.headers['x-kartei-version']).toBe(ctx.config.version);
         if (method !== 'HEAD') expect(answer.json()).toMatchObject({ code: 'login-required' });
       }
     }
@@ -292,10 +328,57 @@ describe('login', () => {
     expect(await attempt('Carl', '10.0.0.98')).toBe(429);
   });
 
+  test('refuses strangers when too many are waiting, without counting that against the name', async () => {
+    await setup();
+    const attempt = (name: string, password: string, i: number) =>
+      send('POST', '/api/login', { payload: { name, password }, remoteAddress: `203.0.113.${i}` });
+    const names = [...Array.from({ length: 22 }, (_, i) => `Gast ${i}`), ...Array(5).fill('Anna')];
+    const answers = await Promise.all(names.map((name, i) => attempt(name, 'falsch-falsch', i)));
+    expect(answers.map((one) => one.statusCode)).toEqual([...Array(22).fill(401), ...Array(5).fill(429)]);
+    expect(answers.at(-1)!.json().message).toContain('zu viele gleichzeitig');
+    expect((await attempt('Anna', ANNA.password, 200)).statusCode).toBe(200);
+  });
+
   test('replaces the session of the same browser', async () => {
     const first = await setup();
     const second = await login(ANNA, as(first));
     expect([await works(first), await works(second)]).toEqual([false, true]);
+  });
+});
+
+describe('strangers who guess', () => {
+  const next = { name: 'Anna', password: 'neues-passwort' };
+  const wrong = { name: 'Anna', password: 'falsch-falsch' };
+  /** Afterwards the name is locked. */
+  const guess = async () => {
+    for (let i = 0; i < 5; i++) await browser(`203.0.113.${i}`)('/api/login', wrong);
+    expect((await browser()('/api/login', ANNA)).statusCode).toBe(429);
+  };
+
+  test('do not lock out a browser that was signed in to the account before, also a shared one', async () => {
+    const shared = browser();
+    await addBen(tokenOf(await shared('/api/setup', ANNA)));
+    await shared('/api/login', { name: 'Ben', password: 'turtok-009' });
+    await shared('/api/logout');
+    await guess();
+    // It has five attempts of its own.
+    for (let i = 0; i < 4; i++) expect((await shared('/api/login', wrong)).statusCode).toBe(401);
+    expect((await shared('/api/login', ANNA)).statusCode).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await shared('/api/login', wrong)).statusCode).toBe(401);
+    expect((await shared('/api/login', ANNA)).statusCode).toBe(429);
+  });
+
+  test('do not prevent a new password, and then only the browser it was set in is still known', async () => {
+    const own = browser();
+    const other = browser();
+    await own('/api/setup', ANNA);
+    await other('/api/login', ANNA);
+    await guess();
+    const change = { current: ANNA.password, next: next.password };
+    expect((await own('/api/password', change)).statusCode).toBe(204);
+    await own('/api/logout');
+    expect((await own('/api/login', next)).statusCode).toBe(200);
+    expect((await other('/api/login', next)).statusCode).toBe(429);
   });
 });
 
@@ -330,7 +413,8 @@ describe('changing the own password', () => {
     expect((await change(ANNA.password, 'kurz')).json().message).toContain('mindestens 8 Zeichen');
     for (let i = 0; i < 4; i++) await change('falsch-falsch', 'neues-passwort');
     expect((await change(ANNA.password, 'neues-passwort')).statusCode).toBe(429);
-    expect((await post('/api/login', ANNA)).statusCode).toBe(429);
+    // Only this session has to wait.
+    expect((await post('/api/login', ANNA)).statusCode).toBe(200);
   });
 });
 
@@ -345,6 +429,7 @@ describe('accounts', () => {
     expect((await send('DELETE', `/api/users/${ben.id}`, { headers: as(anna) })).statusCode).toBe(204);
     expect(await works(token)).toBe(false);
     expect(await list()).toHaveLength(1);
+    expect(ctx.db.prepare('SELECT count(*) FROM main.known_browser').pluck().get()).toBe(1);
     expect((await send('DELETE', `/api/users/${ben.id}`, { headers: as(anna) })).statusCode).toBe(404);
   });
 

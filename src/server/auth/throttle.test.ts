@@ -63,6 +63,28 @@ test('a success forgets the name, and does not count against the address', () =>
   expect(waiting(() => throttle.begin('carl', '10.0.0.1'))).toContain('Sekunden');
 });
 
+test('an IPv6 connection counts with its whole network, an IPv4 address by itself', () => {
+  const throttle = createThrottle(clock().now);
+  let guests = 0;
+  const attempt = (address: string) => waiting(() => throttle.begin(`guest ${guests++}`, address));
+  for (const address of ['2001:0:0:b::', '2001:0:0:b::1', '2001::b:0:0:0:2', '2001::b:1:2:3:4', '2001:0:0:b:5:6:7:8'])
+    expect(attempt(address)).toBeNull();
+  expect(attempt('2001:0:0:b::9')).toContain('30 Sekunden');
+  expect(attempt('2001:0:0:c::9')).toBeNull();
+  // This is how clients with IPv4 appear on a socket for both.
+  for (let i = 1; i <= 6; i++) expect(attempt(`::ffff:10.0.0.${i}`)).toBeNull();
+  for (let i = 0; i < 4; i++) attempt('10.0.0.1');
+  expect(attempt('::ffff:10.0.0.1')).toContain('30 Sekunden');
+});
+
+test('a flood of invented names does not wash out the failures for a name', () => {
+  const throttle = createThrottle(clock().now);
+  for (let i = 0; i < 4; i++) throttle.begin('anna', `10.0.0.${i}`);
+  for (let i = 0; i < 20_000; i++) throttle.begin(`guest ${i}`, `2001:db8:${i.toString(16)}::1`);
+  throttle.begin('anna', '10.0.0.5');
+  expect(waiting(() => throttle.begin('anna', '10.0.0.6'))).toContain('30 Sekunden');
+});
+
 test('old failures are forgotten', () => {
   const time = clock();
   const throttle = createThrottle(time.now);

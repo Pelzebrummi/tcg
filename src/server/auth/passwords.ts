@@ -1,4 +1,5 @@
 import { randomBytes, randomInt, type ScryptOptions, scrypt, timingSafeEqual } from 'node:crypto';
+import { createLimit } from '../images/limit.ts';
 
 const LOG_N = 15;
 const R = 8;
@@ -6,19 +7,25 @@ const P = 1;
 const KEY_BYTES = 32;
 const SALT_BYTES = 16;
 
+/** Files are read by the same four threads. Two of them stay free, so that the app does not wait for passwords. */
+const limited = createLimit(2);
+
 const derive = (
   password: string,
   salt: Buffer,
   bytes: number,
   { logN, r, p }: { logN: number; r: number; p: number },
 ) =>
-  new Promise<Buffer>((resolve, reject) => {
-    const N = 2 ** logN;
-    // scrypt needs 128 * N * r bytes, and Node's limit of 32 MB is just too low for that.
-    const options: ScryptOptions = { N, r, p, maxmem: 128 * r * (N + p + 2) };
-    // Keyboards send umlauts as one character or as two.
-    scrypt(password.normalize('NFC'), salt, bytes, options, (error, key) => (error ? reject(error) : resolve(key)));
-  });
+  limited(
+    () =>
+      new Promise<Buffer>((resolve, reject) => {
+        const N = 2 ** logN;
+        // scrypt needs 128 * N * r bytes, and Node's limit of 32 MB is just too low for that.
+        const options: ScryptOptions = { N, r, p, maxmem: 128 * r * (N + p + 2) };
+        // Keyboards send umlauts as one character or as two.
+        scrypt(password.normalize('NFC'), salt, bytes, options, (error, key) => (error ? reject(error) : resolve(key)));
+      }),
+  );
 
 const encode = (salt: Buffer, key: Buffer): string =>
   `$scrypt$ln=${LOG_N},r=${R},p=${P}$${salt.toString('base64')}$${key.toString('base64')}`;

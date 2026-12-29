@@ -15,6 +15,25 @@ import { registerScans } from './scan/routes.ts';
 import { registerSettings } from './settings/routes.ts';
 import { registerStatus } from './status/routes.ts';
 
+/**
+ * Names, notes and card texts come from people and from foreign servers. Should one of them ever reach a page as
+ * markup, browsers run nothing in it and load nothing from elsewhere.
+ */
+const CONTENT_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "worker-src 'self'",
+  "connect-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
+  // Photos that are still on their way to the server.
+  "img-src 'self' blob: data:",
+  "manifest-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 /** Files whose names contain a hash of their content never change. Everything else is checked on every use. */
 const cacheHeader = (file: string): string =>
   file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache';
@@ -36,14 +55,22 @@ const registerWeb = async (app: FastifyInstance, webDir: string): Promise<void> 
 };
 
 export const createApp = async (ctx: AppContext): Promise<FastifyInstance> => {
-  // Behind Tailscale or a reverse proxy the original protocol arrives in x-forwarded-proto.
-  const app = Fastify({ trustProxy: true, bodyLimit: 2 * 1024 * 1024, forceCloseConnections: true });
+  const app = Fastify({
+    // Behind Tailscale or a reverse proxy, address and protocol of the browser arrive in x-forwarded headers. They are
+    // believed only when they come from this machine, another container or the home network.
+    trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
+    bodyLimit: 2 * 1024 * 1024,
+    // For receiving a request, not for the answer. The app itself gives up on the upload of a photo after 60 s.
+    requestTimeout: 120_000,
+    forceCloseConnections: true,
+  });
   registerErrors(app);
   await app.register(compress, { threshold: 1024 });
   await app.register(cookie);
 
   app.addHook('onRequest', async (_request, reply) => {
     reply.header('x-kartei-version', ctx.config.version);
+    reply.header('content-security-policy', CONTENT_POLICY);
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'same-origin');
     reply.header('x-frame-options', 'DENY');
@@ -53,8 +80,11 @@ export const createApp = async (ctx: AppContext): Promise<FastifyInstance> => {
     return { ok: true, version: ctx.config.version };
   });
 
-  // The app comes here when a login page in front of the server, for example Cloudflare Access, wants to be seen.
-  app.get('/api/return', { config: { public: true } }, (_request, reply) => reply.redirect('/'));
+  // The app comes here when a login page in front of the server, for example Cloudflare Access, wants to be seen. The
+  // cookie tells it that the page has let the browser through, so that it does not come again if that changed nothing.
+  app.get('/api/return', { config: { public: true } }, (_request, reply) =>
+    reply.setCookie('kartei_returned', '1', { path: '/', maxAge: 60, sameSite: 'lax' }).redirect('/'),
+  );
 
   registerAuth(app, ctx);
   registerSettings(app, ctx);

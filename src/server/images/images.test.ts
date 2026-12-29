@@ -3,9 +3,9 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { GameModule } from '#games/types.ts';
-import { createNet } from '../net.ts';
+import { createNet, type Net } from '../net.ts';
 import { type TestContext, testContext, testServer } from '../testing.ts';
 import { getImage, pruneImages } from './cache.ts';
 import { registerImages } from './routes.ts';
@@ -36,6 +36,7 @@ beforeEach(async () => {
   );
 });
 afterEach(async () => {
+  vi.useRealTimers();
   source.closeAllConnections();
   await new Promise((done) => source.close(done));
   ctx.close();
@@ -167,8 +168,8 @@ test('a damaged file in the cache is fetched again', async () => {
   expect(asked).toHaveLength(2);
 });
 
-test('remembers for a day that the source has no picture', async () => {
-  handle = (_request, response) => response.writeHead(404).end();
+test.each([403, 404])('remembers for an hour that the source has no picture, answer %i', async (status) => {
+  handle = (_request, response) => response.writeHead(status).end();
   for (let i = 0; i < 3; i++) {
     const answer = await get('/api/img/pokemon/240/aa01');
     expect(answer.statusCode).toBe(404);
@@ -176,8 +177,8 @@ test('remembers for a day that the source has no picture', async () => {
   }
   expect(asked).toHaveLength(1);
   const [marker] = readdirSync(path.join(ctx.paths.images, 'pokemon', '240', 'aa'));
-  const yesterday = new Date(Date.now() - 25 * 3_600_000);
-  utimesSync(path.join(ctx.paths.images, 'pokemon', '240', 'aa', marker!), yesterday, yesterday);
+  const earlier = new Date(Date.now() - 61 * 60_000);
+  utimesSync(path.join(ctx.paths.images, 'pokemon', '240', 'aa', marker!), earlier, earlier);
   handle = (_request, response) => response.end(AVIF);
   expect((await get('/api/img/pokemon/240/aa01')).statusCode).toBe(200);
   expect(asked).toHaveLength(2);
@@ -188,6 +189,43 @@ test('asks again soon after a temporary failure', async () => {
   expect((await get('/api/img/pokemon/240/aa01')).statusCode).toBe(502);
   handle = (_request, response) => response.end(AVIF);
   expect((await get('/api/img/pokemon/240/aa01')).statusCode).toBe(200);
+});
+
+test('waits only once for a source that does not answer, so that the browser has connections left', async () => {
+  const { file } = await getImage(ctx, 'pokemon', 240, 'known');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  // Some get no answer at all, some only the beginning.
+  handle = (request, response) => void (request.url!.endsWith('1') && response.write(AVIF.subarray(0, 50)));
+  const refused: unknown[] = [];
+  for (let i = 0; i < 8; i++) getImage(ctx, 'pokemon', 240, `card-${i}`).catch((error) => refused.push(error.status));
+  // Six are asked for, two wait for their turn.
+  await vi.waitFor(() => expect(asked).toHaveLength(7));
+  await vi.advanceTimersByTimeAsync(5000);
+  await vi.waitFor(() => expect(refused).toEqual(Array(8).fill(502)));
+  await expect(getImage(ctx, 'pokemon', 480, 'card-0')).rejects.toMatchObject({ status: 502 });
+  expect(asked).toHaveLength(7);
+  expect((await getImage(ctx, 'pokemon', 240, 'known')).file).toBe(file);
+  expect(stored()).toEqual(['known']);
+
+  await vi.advanceTimersByTimeAsync(60_000);
+  handle = (_request, response) => response.end(AVIF);
+  expect((await getImage(ctx, 'pokemon', 240, 'card-0')).type).toBe('image/avif');
+});
+
+test('a slow line is no reason to give up as long as something arrives', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const slowly = async function* (signal?: AbortSignal) {
+    for (let at = 0; at < AVIF.length; at += 100) {
+      await new Promise((done) => setTimeout(done, 4000));
+      signal?.throwIfAborted();
+      yield AVIF.subarray(at, at + 100);
+    }
+  };
+  const get = vi.fn<Net['get']>(async (_url, options) => new Response(slowly(options?.signal)));
+  const image = getImage({ ...ctx, net: { ...ctx.net, get } }, 'pokemon', 240, 'aa01');
+  await vi.waitFor(() => expect(get).toHaveBeenCalled());
+  await vi.advanceTimersByTimeAsync(12_000);
+  expect((await image).type).toBe('image/avif');
 });
 
 test('says so when the module knows no address', async () => {

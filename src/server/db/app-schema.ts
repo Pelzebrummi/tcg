@@ -120,4 +120,16 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
       ) STRICT, WITHOUT ROWID;
     `);
   },
+  (db) => {
+    db.exec(`
+      -- Browsers in which an account was signed in to. Wrong passwords from elsewhere do not lock them out.
+      CREATE TABLE known_browser (
+        token_hash TEXT NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+        seen_at TEXT NOT NULL,
+        PRIMARY KEY (token_hash, user_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX known_browser_user ON known_browser(user_id);
+    `);
+  },
 ];

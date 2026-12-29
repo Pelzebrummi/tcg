@@ -28,13 +28,15 @@ test('sets a new password while the server is running and ends the sessions', as
   const add = ctx.db.prepare(`INSERT INTO main.session VALUES (?, ?, 'iPhone', '2026-12-29', '2026-12-29')`);
   add.run('a', 1);
   add.run('b', 2);
+  ctx.db.exec(`INSERT INTO main.known_browser VALUES ('c', 1, '2026-12-29'), ('d', 2, '2026-12-29')`);
   const { code, out } = await run(['anna']);
   expect(code).toBe(0);
   const password = /[a-z2-9]{4}(-[a-z2-9]{4}){3}/.exec(out)?.[0] ?? '';
   expect(out.split(password)).toHaveLength(2);
   expect(await verifyPassword(password, stored(1))).toBe(true);
   expect(stored(2)).toBe('unusable');
-  expect(ctx.db.prepare('SELECT user_id FROM main.session').pluck().all()).toEqual([2]);
+  for (const table of ['session', 'known_browser'])
+    expect(ctx.db.prepare(`SELECT user_id FROM main.${table}`).pluck().all()).toEqual([2]);
 });
 
 test('lists the names when the name is missing or unknown, and changes nothing', async () => {

@@ -1,13 +1,14 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { SessionInfo, UserInfo } from '#shared/api.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest, conflict, HttpError, notFound, parse } from '../http.ts';
 import { tidy } from '../scan/tidy.ts';
+import { createBrowsers } from './browsers.ts';
 import { registerGuard, requireAdmin } from './guard.ts';
 import { hashPassword, UNKNOWN_PASSWORD, verifyPassword } from './passwords.ts';
 import { createSessions } from './sessions.ts';
-import { createThrottle } from './throttle.ts';
+import { type Attempt, createThrottle } from './throttle.ts';
 import {
   addUser,
   allUsers,
@@ -16,13 +17,14 @@ import {
   nameKey,
   publicUser,
   replacePassword,
+  type StoredUser,
   userById,
   userByName,
 } from './users.ts';
 
 // Only the shape and a limit. What a person can get wrong is checked below, with a helpful message.
 const typed = z.string().max(1000);
-const credentialsBody = z.object({ name: typed, password: typed });
+const credentialsBody = z.object({ name: z.string().max(100), password: typed });
 const changeBody = z.object({ current: typed, next: typed });
 const resetBody = z.object({ next: typed });
 const idParams = z.object({ id: z.coerce.number().int().positive() });
@@ -42,10 +44,14 @@ const validPassword = (password: string): string => {
 
 const alreadySetUp = () => conflict('Es gibt schon ein Konto. Bitte melde dich an.');
 
+/** Two password checks run at a time, see passwords.ts. With this many in all, further strangers are refused. */
+const MAX_CHECKS = 22;
+
 /** Session, setup, login, accounts. Registers the hook that sets request.user and guards every other route. */
 export const registerAuth = (app: FastifyInstance, ctx: AppContext): void => {
   const { db } = ctx;
   const sessions = createSessions(ctx);
+  const browsers = createBrowsers(ctx);
   const throttle = createThrottle(ctx.now);
   const open = { config: { public: true } };
   const adminOnly = { preHandler: requireAdmin };
@@ -57,11 +63,28 @@ export const registerAuth = (app: FastifyInstance, ctx: AppContext): void => {
     version: ctx.config.version,
   });
 
-  /** The user, if name and password fit. */
-  const authenticate = async (request: FastifyRequest, name: string, password: string) => {
-    const attempt = throttle.begin(nameKey(name), request.ip);
-    const user = userByName(db, name);
-    const fits = await verifyPassword(password, user?.password ?? UNKNOWN_PASSWORD);
+  const signIn = (request: FastifyRequest, reply: FastifyReply, user: UserInfo): SessionInfo => {
+    sessions.start(request, reply, user.id);
+    browsers.remember(request, reply, user.id);
+    return ready(user);
+  };
+
+  /** Password checks that run or wait. */
+  let checks = 0;
+
+  /** Strangers share the attempts for a name. A browser that knows the account has its own, whatever they do. */
+  const beginLogin = (request: FastifyRequest, name: string, user: StoredUser | undefined): Attempt => {
+    const browser = user && browsers.known(request, user.id);
+    if (browser) return throttle.begin(`browser:${browser}`);
+    if (checks >= MAX_CHECKS)
+      throw new HttpError(429, 'busy', 'Gerade melden sich zu viele gleichzeitig an. Versuche es gleich noch einmal.');
+    return throttle.begin(`name:${nameKey(name)}`, request.ip);
+  };
+
+  /** The user, if there is one and the password fits. */
+  const authenticate = async (user: StoredUser | undefined, password: string, attempt: Attempt) => {
+    checks++;
+    const fits = await verifyPassword(password, user?.password ?? UNKNOWN_PASSWORD).finally(() => checks--);
     // The account may have been removed or got a new password in the meantime.
     if (!user || !fits || userById(db, user.id)?.password !== user.password) return null;
     attempt.succeeded();
@@ -89,17 +112,15 @@ export const registerAuth = (app: FastifyInstance, ctx: AppContext): void => {
     const password = await hashPassword(validPassword(body.password));
     // Asked again, because a second request may have been faster. Nothing can come between this and the insert.
     if (hasUsers(db)) throw alreadySetUp();
-    const user = addUser(db, name, password, true, ctx.now());
-    sessions.start(request, reply, user.id);
-    return ready(user);
+    return signIn(request, reply, addUser(db, name, password, true, ctx.now()));
   });
 
   app.post('/api/login', open, async (request, reply) => {
     const { name, password } = parse(credentialsBody, request.body);
-    const user = await authenticate(request, name, password);
+    const account = userByName(db, name);
+    const user = await authenticate(account, password, beginLogin(request, name, account));
     if (!user) throw new HttpError(401, 'login-failed', 'Name oder Passwort stimmt nicht.');
-    sessions.start(request, reply, user.id);
-    return ready(user);
+    return signIn(request, reply, user);
   });
 
   app.post('/api/logout', async (request, reply) => {
@@ -110,9 +131,15 @@ export const registerAuth = (app: FastifyInstance, ctx: AppContext): void => {
   app.post('/api/password', async (request, reply) => {
     const { current, next } = parse(changeBody, request.body);
     validPassword(next);
-    if (!(await authenticate(request, request.user.name, current)))
-      throw new HttpError(400, 'wrong-password', 'Das bisherige Passwort stimmt nicht.');
-    replacePassword(db, request.user.id, await hashPassword(next), sessions.current(request));
+    const session = sessions.current(request);
+    // Counted for this session and not for the name, or strangers could prevent the change.
+    const attempt = throttle.begin(`session:${session}`);
+    // Before the check, so that nothing can happen to the account between check and change.
+    const password = await hashPassword(next);
+    const user = await authenticate(userById(db, request.user.id), current, attempt);
+    if (!user) throw new HttpError(400, 'wrong-password', 'Das bisherige Passwort stimmt nicht.');
+    replacePassword(db, user.id, password, session);
+    browsers.remember(request, reply, user.id);
     return reply.status(204).send();
   });
 

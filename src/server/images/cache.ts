@@ -16,10 +16,23 @@ export interface CachedImage {
 
 type Context = Pick<AppContext, 'games' | 'net' | 'paths'>;
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 /** Card pictures have 20 to 300 KB. Anything far beyond is not one. */
 const MAX_BYTES = 10 * 1024 * 1024;
-const MAX_MS = 30_000;
+/**
+ * A browser has six connections to Kartei, and while pictures keep them busy nothing else loads. So a source may
+ * be silent for a moment only, and one that does not answer is left alone for a while instead of asked again.
+ */
+const SILENCE_MS = 5000;
+const MAX_MS = 15_000;
+const PAUSE_MS = 60_000;
+/**
+ * The pictures at TCGplayer answer with 403 where there is none. Because other sources may use that to turn somebody
+ * away for a while, a picture does not count as missing for longer than an hour.
+ */
+const MISSING = [403, 404, 410];
+const MISSING_FOR = HOUR;
 
 const NO_PICTURE = 'Kein Bild vorhanden.';
 const unavailable = (): HttpError => new HttpError(502, 'image-unavailable', 'Das Bild konnte nicht geladen werden.');
@@ -27,6 +40,8 @@ const unavailable = (): HttpError => new HttpError(502, 'image-unavailable', 'Da
 const limited = createLimit(6);
 /** Pictures being looked up or downloaded right now, by file. */
 const running = new Map<string, Promise<CachedImage>>();
+/** Sources that did not answer, by host, and until when they are left alone. */
+const pausedUntil = new Map<string, number>();
 
 /** Age in milliseconds, null when the file does not exist. */
 const ageOf = async (file: string): Promise<number | null> => {
@@ -52,10 +67,11 @@ const fromDisk = async (file: string): Promise<CachedImage | null> => {
   }
 };
 
-const readBody = async (answer: Response): Promise<Buffer> => {
+const readBody = async (answer: Response, silence: NodeJS.Timeout): Promise<Buffer> => {
   const parts: Uint8Array[] = [];
   let size = 0;
   for await (const part of answer.body ?? []) {
+    silence.refresh();
     size += part.length;
     if (size > MAX_BYTES) throw unavailable();
     parts.push(part);
@@ -64,18 +80,25 @@ const readBody = async (answer: Response): Promise<Buffer> => {
 };
 
 const fetchImage = async (net: Context['net'], url: string, file: string, missing: string): Promise<CachedImage> => {
+  const { host } = new URL(url);
+  if ((pausedUntil.get(host) ?? 0) > Date.now()) throw unavailable();
+  const silent = new AbortController();
+  const silence = setTimeout(() => silent.abort(), SILENCE_MS);
+  const signal = AbortSignal.any([silent.signal, AbortSignal.timeout(MAX_MS)]);
   let bytes: Buffer;
   try {
-    // The signal also ends a download that stalls after it has begun.
-    const signal = AbortSignal.timeout(MAX_MS);
-    bytes = await readBody(await net.get(url, { signal, timeoutMs: 15_000, attempts: 2 }));
+    bytes = await readBody(await net.get(url, { signal, attempts: 1 }), silence);
   } catch (error) {
-    if (error instanceof SourceError && (error.status === 404 || error.status === 410)) {
+    if (error instanceof SourceError && error.status !== null && MISSING.includes(error.status)) {
       await mkdir(path.dirname(missing), { recursive: true });
       await writeFile(missing, '');
       throw notFound(NO_PICTURE);
     }
+    if (signal.aborted || (error instanceof SourceError && error.status === null))
+      pausedUntil.set(host, Date.now() + PAUSE_MS);
     throw unavailable();
+  } finally {
+    clearTimeout(silence);
   }
   const type = imageType(bytes);
   if (!type) throw unavailable();
@@ -96,7 +119,7 @@ const loadImage = async (net: Context['net'], url: string | null, file: string):
   if (known) return known;
   const missing = `${file}.missing`;
   const missingFor = await ageOf(missing);
-  if (!url || (missingFor !== null && missingFor < DAY)) throw notFound(NO_PICTURE);
+  if (!url || (missingFor !== null && missingFor < MISSING_FOR)) throw notFound(NO_PICTURE);
   return limited(() => fetchImage(net, url, file, missing));
 };
 

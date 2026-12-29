@@ -1,6 +1,7 @@
 import { scryptSync } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { describe, expect, test } from 'vitest';
-import { hashPassword, readablePassword, verifyPassword } from './passwords.ts';
+import { hashPassword, readablePassword, UNKNOWN_PASSWORD, verifyPassword } from './passwords.ts';
 
 describe('passwords', () => {
   test('a stored password verifies, another one does not, and equal passwords look different', async () => {
@@ -30,11 +31,20 @@ describe('passwords', () => {
   });
 
   test('the event loop keeps running while hashing', async () => {
-    let turns = 0;
-    const timer = setInterval(() => turns++, 1);
-    await Promise.all([hashPassword('geheim123'), hashPassword('geheim123')]);
-    clearInterval(timer);
-    expect(turns).toBeGreaterThan(3);
+    const order: string[] = [];
+    const hashed = hashPassword('geheim123').then(() => order.push('hashed'));
+    await new Promise((resolve) => setImmediate(resolve));
+    order.push('next turn');
+    await hashed;
+    expect(order).toEqual(['next turn', 'hashed']);
+  });
+
+  test('files are still read at once while many passwords are checked', async () => {
+    let checked = 0;
+    const checks = Array.from({ length: 8 }, () => verifyPassword('geheim123', UNKNOWN_PASSWORD).then(() => checked++));
+    await readFile(import.meta.filename);
+    expect(checked).toBeLessThan(4);
+    await Promise.all(checks);
   });
 
   test('generated passwords are long, different and free of look-alikes', () => {

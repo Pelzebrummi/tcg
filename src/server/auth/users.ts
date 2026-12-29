@@ -40,10 +40,11 @@ export const addUser = (db: Db, name: string, password: string, admin: boolean, 
   return { id: Number(lastInsertRowid), name, admin };
 };
 
-/** Stores a new password and ends the sessions of the user, except the one with the hash `keep`. */
+/** Stores a new password. Browsers with the old one are signed out, except the session with the hash `keep`. */
 export const replacePassword = (db: Db, userId: number, password: string, keep = ''): void => {
   db.transaction(() => {
     db.prepare('UPDATE main.user SET password = ? WHERE id = ?').run(password, userId);
     db.prepare('DELETE FROM main.session WHERE user_id = ? AND token_hash <> ?').run(userId, keep);
+    db.prepare('DELETE FROM main.known_browser WHERE user_id = ?').run(userId);
   })();
 };
