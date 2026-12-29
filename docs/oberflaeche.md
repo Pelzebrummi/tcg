@@ -53,7 +53,7 @@ Bausteine, die mehrere Bereiche brauchen, aber mehr wissen als `ui`:
 | --- | --- | --- |
 | `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Zustand, Stückzahl, Kauf, Lagerort |
 | `features/filter` | `FilterBar`, `FilterSheet`, `useReportFields`, `fieldSections` | Filter für alles, was eine `ReportConfig` hat, und geordnete Feldlisten |
-| `features/catalog` | `useCardSearch`, `SearchBox`, `SearchResults` | Karten im Katalog suchen, als Ansicht oder in einem Blatt |
+| `features/catalog` | `useCardSearch`, `SearchBox`, `SearchResults`; `ManualCardForm` | Karten im Katalog suchen, als Ansicht oder in einem Blatt; Karten, die der Katalog nicht kennt |
 | `features/reports/link` | `reportPath(config)` | Öffnet die Auswertung mit genau diesem Filter |
 
 Styles stehen in CSS-Modulen neben der Komponente. Ein Baustein, der etwas nicht kann, wird erweitert und nicht
@@ -118,6 +118,8 @@ Karten heißen „verschiedene Karten“.
   Kartenbilder, weil ihr AVIF fehlt. Für ganze Abläufe gibt `openApp(adresse, { size, theme, engine })` eine Seite von
   Playwright zurück.
 - `node tools/demo/seed.ts <Datenordner>` füllt einen Ordner mit Katalog mit einer Beispielsammlung.
+  `node tools/demo/server.ts <Datenordner> --port 4300 --web 5300` startet Kartei darauf, ohne etwas herunterzuladen;
+  Aufgaben und Kartenerkennung sind dabei nur gespielt.
 - Tests benutzen `src/web/testing.tsx`: `show(<Ansicht />)`, `fakeServer({ 'GET /api/…': antwort })`,
   `setCollection(zeilen)`, `samplePrint()`, dazu `sampleRow()` aus `src/shared/report/sample.ts`.
 - Zusätzlich zu prüfen: lange Namen, japanische und chinesische Namen, 0, 1 und 5000 Einträge, fehlende Bilder und
