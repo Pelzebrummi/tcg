@@ -19,13 +19,8 @@ const PHOTOS_OF_ENTRIES = `
 
 const photosIn = (dir: string): string[] => readdirSync(dir).filter(isPhoto);
 
-/** Removes what broken uploads have left. A fresh part may belong to an upload that is still running. */
-const dropParts = (dir: string): void => {
-  for (const name of readdirSync(dir).filter(isPart)) {
-    const file = path.join(dir, name);
-    if (Date.now() - statSync(file).mtimeMs > HOUR) dropFile(file);
-  }
-};
+/** At the start of the server, while it runs, or right after an account was deleted. */
+type Occasion = 'start' | 'running' | 'account';
 
 /**
  * Removes what confirmed scans, crashes and deleted accounts leave behind.
@@ -35,24 +30,36 @@ const dropParts = (dir: string): void => {
  *
  * That nobody mentions a photo does not mean that nobody needs it. After a backup was restored, the database does not
  * know the photos taken since, and they may be the only trace of their cards. So they are put aside for a while, and
- * what the database misses is taken back from there. Only what has just lost its account has to go `atOnce`.
+ * what the database misses is taken back from there. Only what has just lost its account goes at once.
  *
  * After a power cut the clock of a server may be years off until the network has told it the time. That must not cost
- * a photo either.
+ * a photo either: at the start none is old enough to go, and one that seems to come from the future waits where it is.
  */
-export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'>, atOnce = false): void => {
+export const tidy = (
+  { db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'>,
+  occasion: Occasion = 'running',
+): void => {
   const { scans, photos, oldPhotos } = paths;
   const time = now();
   const daysAgo = (days: number) => new Date(time.getTime() - days * DAY);
+  /** In milliseconds. Below zero while the clock is behind. */
+  const ageOf = (file: string) => time.getTime() - statSync(file).mtimeMs;
+
+  /** Removes what broken uploads have left. A fresh part may belong to an upload that is still running. */
+  const dropParts = (dir: string) => {
+    for (const name of readdirSync(dir).filter(isPart)) {
+      const file = path.join(dir, name);
+      if (ageOf(file) > HOUR) dropFile(file);
+    }
+  };
 
   const justFound = new Set<string>();
   const putAside = (dir: string, needed: ReadonlySet<unknown>) => {
     for (const name of photosIn(dir)) {
-      if (needed.has(name)) continue;
       const file = path.join(dir, name);
-      // The days count from now, however old the photo is. Only a clock that is behind makes it newer than now.
-      const found = new Date(Math.max(time.getTime(), statSync(file).mtimeMs));
-      utimesSync(file, found, found);
+      if (needed.has(name) || (occasion !== 'account' && ageOf(file) < 0)) continue;
+      // The days count from now, however old the photo is.
+      utimesSync(file, time, time);
       renameSync(file, path.join(oldPhotos, name));
       justFound.add(name);
     }
@@ -84,13 +91,13 @@ export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'
       if (source) copyPhoto(source, path.join(scans, name));
     }
 
-    // When the last job seems to be that long ago as well, the next day's run decides. By then the jobs have worked
-    // again, or the clock is right.
-    const worked = db.prepare('SELECT max(finished_at) FROM main.job').pluck().get() as string | null;
-    const isOff = (worked ?? '') < daysAgo(OLD_DAYS).toISOString();
     for (const name of photosIn(oldPhotos)) {
       const file = path.join(oldPhotos, name);
-      const isOver = atOnce ? justFound.has(name) : !isOff && statSync(file).mtimeMs < daysAgo(OLD_DAYS).getTime();
+      const isOver = {
+        start: false,
+        running: ageOf(file) > OLD_DAYS * DAY,
+        account: justFound.has(name),
+      }[occasion];
       if (isOver) dropFile(file);
     }
   } catch (error) {

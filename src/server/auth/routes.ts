@@ -151,7 +151,7 @@ export const registerAuth = (app: FastifyInstance, ctx: AppContext): void => {
     const user = otherUser(request, 'Das eigene Konto lässt sich nicht löschen.');
     db.prepare('DELETE FROM main.user WHERE id = ?').run(user.id);
     // The rows of an account go by themselves, its photos do not.
-    tidy(ctx, true);
+    tidy(ctx, 'account');
     return reply.status(204).send();
   });
 

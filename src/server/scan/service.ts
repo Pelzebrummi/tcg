@@ -15,7 +15,7 @@ import { tidy } from './tidy.ts';
 import { checkPhoto } from './upload.ts';
 import { createWaiting } from './waiting.ts';
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
 /** Longest side of a photo on the screen, in pixels. As large as the preview the phone makes itself. */
 const ON_SCREEN = 800;
 
@@ -26,7 +26,7 @@ export const createScans = (ctx: AppContext) => {
   const { db, paths } = ctx;
   const waiting = createWaiting();
   const queue = createQueue(ctx, waiting.finished);
-  let daily: NodeJS.Timeout | undefined;
+  let tidying: NodeJS.Timeout | undefined;
 
   const fileOf = (id: string): string => path.join(paths.scans, photoName(id));
 
@@ -148,15 +148,16 @@ export const createScans = (ctx: AppContext) => {
 
     start: (): void => {
       // First, because it may bring back photos that are waiting for the recognition.
-      tidy(ctx);
+      tidy(ctx, 'start');
       queue.wake();
-      daily = setInterval(() => tidy(ctx), DAY).unref();
+      // Twice a day, because some servers are stopped every night for a backup.
+      tidying = setInterval(() => tidy(ctx), 12 * HOUR).unref();
     },
 
     stop: (): void => {
       queue.stop();
       waiting.stop();
-      clearInterval(daily);
+      clearInterval(tidying);
     },
   };
 };

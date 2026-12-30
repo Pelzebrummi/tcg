@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { ChangeResult } from '#shared/api.ts';
 import { createApp } from '../app.ts';
 import { hashToken } from '../auth/sessions.ts';
-import { GUEST, NOW, OWNER, testContext } from '../testing.ts';
+import type { AppContext } from '../context.ts';
+import { GUEST, OWNER, testContext } from '../testing.ts';
 import { CARD, idOf, PHOTO, type ScanTest, scanTest } from './testing.ts';
 import { tidy } from './tidy.ts';
 
@@ -14,6 +15,8 @@ const DAY = 24 * HOUR;
 let server: ScanTest;
 beforeEach(async () => {
   server = await scanTest();
+  // The times of the files are real, so the clock of the server has to be, too.
+  server.ctx.now = () => new Date();
 });
 afterEach(() => server.close());
 
@@ -23,17 +26,9 @@ const write = (dir: string, name: string, hours: number) => {
   writeFileSync(file, 'x');
   utimesSync(file, time, time);
 };
-const after = (days: number) => new Date(NOW.getTime() + days * DAY);
-/** The daily tasks have run at a time. */
-const worked = (time: Date) =>
-  server.ctx.db
-    .prepare(`INSERT OR REPLACE INTO main.job (id, state, finished_at) VALUES ('backup', 'done', ?)`)
-    .run(time.toISOString());
-/** Tidies up so many days after today, on a server that has been running since. */
-const tidyIn = (days: number) => {
-  worked(after(days - 1));
-  tidy({ ...server.ctx, now: () => after(days) });
-};
+/** Tidies up so many days and an hour from now, on a server that has been running since. */
+const tidyIn = (days: number, change: Partial<AppContext> = {}) =>
+  tidy({ ...server.ctx, now: () => new Date(Date.now() + days * DAY + HOUR), ...change });
 /** What lies in the folders of the photos, without the ending. */
 const folders = () => {
   const { scans, photos, oldPhotos } = server.ctx.paths;
@@ -53,33 +48,28 @@ test('a photo nobody mentions goes 30 days after it was found, a part after an h
   write(scans, `${idOf(4)}.jpg.1a2b3c.part`, 0);
   write(photos, `${idOf(5)}.jpg`, 5000);
   write(photos, 'notiz.txt', 5000);
-  tidyIn(0);
-  const kept = { scans: ['1', '4.1a2b3c.part'], photos: ['notiz.txt'] };
-  expect(folders()).toEqual({ ...kept, old: ['2', '5'] });
+  tidy(server.ctx);
+  expect(folders()).toEqual({ scans: ['1', '4.1a2b3c.part'], photos: ['notiz.txt'], old: ['2', '5'] });
   tidyIn(29);
-  expect(folders().old).toEqual(['2', '5']);
+  expect(folders()).toEqual({ scans: ['1'], photos: ['notiz.txt'], old: ['2', '5'] });
   tidyIn(31);
-  expect(folders()).toEqual({ ...kept, old: [] });
+  expect(folders()).toEqual({ scans: ['1'], photos: ['notiz.txt'], old: [] });
 });
 
 test('a wrong clock does not cost a photo that waits for another database', () => {
-  const at = (time: Date) => tidy({ ...server.ctx, now: () => time });
-  write(server.ctx.paths.photos, `${idOf(1)}.jpg`, 0);
+  const startAt = (time: Date) => tidy({ ...server.ctx, now: () => time }, 'start');
+  write(server.ctx.paths.photos, `${idOf(1)}.jpg`, 40 * 24);
   // After a power cut a server may begin in the year 2015 until the network has told it the time.
-  worked(after(0));
-  at(new Date('2015-01-01T00:00:10Z'));
+  startAt(new Date('2015-01-01T00:00:10Z'));
+  expect(folders()).toEqual({ scans: [], photos: ['1'], old: [] });
+  tidyIn(0);
   expect(folders().old).toEqual(['1']);
-  tidyIn(1);
+  // Or far ahead, and more than once.
+  startAt(new Date(Date.now() + 400 * DAY));
+  startAt(new Date(Date.now() + 401 * DAY));
+  tidyIn(29);
   expect(folders().old).toEqual(['1']);
-  // One start with a clock far ahead. The day after shows whether it was right.
-  at(after(400));
-  expect(folders().old).toEqual(['1']);
-  tidyIn(2);
-  expect(folders().old).toEqual(['1']);
-  // The server was off for so long. Then the photo goes a day later.
-  at(after(60));
-  expect(folders().old).toEqual(['1']);
-  tidyIn(61);
+  tidyIn(31);
   expect(folders().old).toEqual([]);
 });
 
@@ -93,13 +83,13 @@ test('another database does not cost a photo: what is missing comes back', async
   const backup = await testContext();
   backup.db
     .prepare(`INSERT INTO main.scan (id, user_id, state, created_at) VALUES (?, ?, 'waiting', ?)`)
-    .run(idOf(1), OWNER.id, NOW.toISOString());
+    .run(idOf(1), OWNER.id, new Date().toISOString());
   tidyIn(8);
   expect(folders()).toEqual({ scans: ['3'], photos: ['1', '2'], old: [] });
 
-  tidy({ ...server.ctx, db: backup.db });
+  tidyIn(8, { db: backup.db });
   expect(folders()).toEqual({ scans: ['1'], photos: [], old: ['1', '2', '3'] });
-  tidy(server.ctx);
+  tidyIn(8);
   expect(folders()).toMatchObject({ scans: ['3'], photos: ['1', '2'] });
   backup.close();
 });
@@ -117,7 +107,7 @@ test('a photo stays as long as an entry has it or undo can bring it back', async
   const removed = (
     await server.app.inject({ method: 'POST', url: '/api/entries/remove', payload })
   ).json<ChangeResult>();
-  tidy(server.ctx);
+  tidyIn(0);
   expect((await undo(undone.changeId)).rows[0]!.photo).toBe(`${idOf(1)}.jpg`);
   expect((await undo(removed.changeId)).rows[0]!.photo).toBe(`${idOf(2)}.jpg`);
   expect([server.files(1).photos, server.files(2).photos]).toEqual([true, true]);
@@ -137,7 +127,7 @@ test('closed scans are forgotten after a week and their files with them, open on
 });
 
 test('the server tidies up when it starts', async () => {
-  write(server.ctx.paths.scans, `${idOf(2)}.jpg`, 0);
+  write(server.ctx.paths.scans, `${idOf(2)}.jpg`, 1);
   await server.app.ready();
   expect(folders()).toEqual({ scans: [], photos: [], old: ['2'] });
 });
