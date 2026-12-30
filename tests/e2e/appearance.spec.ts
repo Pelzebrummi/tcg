@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { CONDITIONS } from '#shared/conditions.ts';
 import { expect, test } from './kartei.ts';
 
@@ -22,6 +23,36 @@ test('what gets the focus by a key is in view, however long the sheet', async ({
   await page.keyboard.press('Tab');
   await expect(sheet.getByRole('radio', { name: 'Nur diese' })).toBeFocused();
   await expect(sheet.getByText('Nur diese')).toBeInViewport({ ratio: 1 });
+});
+
+test('no screen is seen before its styles, also while those of the others are on their way', async ({
+  page,
+  person,
+}) => {
+  await page.context().clearCookies();
+  await page.goto('/');
+  await page.getByLabel('Name').fill(person.name);
+  await page.getByLabel('Passwort').fill(person.password);
+  // Longer than the app waits with the other screens.
+  await page.route('**/*.css', async (route) => {
+    await sleep(1000);
+    await route.continue();
+  });
+  await page.evaluate(`
+    const seen = (window.seenAt = new Set());
+    const look = () => {
+      const title = document.querySelector('[data-screen-title]');
+      if (title) seen.add(Math.round(title.getBoundingClientRect().left));
+      requestAnimationFrame(look);
+    };
+    look();
+  `);
+  const lastScreen = page.waitForResponse(/SourcesScreen/);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await lastScreen;
+  await page.waitForLoadState('networkidle');
+  const title = await page.getByRole('heading', { level: 1, name: 'Übersicht' }).boundingBox();
+  expect(await page.evaluate('[...seenAt]')).toEqual([Math.round(title!.x)]);
 });
 
 test('with reduced motion nothing repeats without end', async ({ open, page }) => {

@@ -13,7 +13,15 @@ const shapes = ['api', 'card', 'game', 'report/config'].map((name) =>
 
 export default defineConfig({
   root: 'src/web',
-  build: { outDir: '../../dist', emptyOutDir: true, target: 'es2023', chunkSizeWarningLimit: 700 },
+  build: {
+    outDir: '../../dist',
+    emptyOutDir: true,
+    target: 'es2023',
+    chunkSizeWarningLimit: 700,
+    // WebKit applies new styles only when no others are on their way. A screen that comes while the others are being
+    // fetched would be drawn without its own.
+    cssCodeSplit: false,
+  },
   server: {
     port: 5173, // The server compares the address the browser used with its own, so the host stays as it is.
     proxy: { '/api': { target: `http://localhost:${process.env.KARTEI_PORT ?? 4280}`, changeOrigin: false } },
