@@ -17,11 +17,10 @@
   top: 8px;
   right: 6px;
 }
-/* The rest has to find room below the picture in a low window, too. */
+/* The rest has to find room below the picture in a low window, and the button beside it in a high one. */
 .picture {
-  width: min(100%, max(120px, (100dvh - 620px) * 63 / 88));
+  width: min(100% - 44px, max(120px, (100dvh - 620px) * 63 / 88));
 }
-/* In landscape format a card reaches as far as the button beside it. */
 .picture:has([data-landscape]) {
   width: min(100% - 44px, max(168px, 100dvh - 620px) * 88 / 63);
 }

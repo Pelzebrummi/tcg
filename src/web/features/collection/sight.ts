@@ -1,12 +1,6 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { type Line, lineOf } from './lines.ts';
-
-/** A card, and how far below the pinned part its line begins. */
-export interface Spot {
-  id: number;
-  below: number;
-}
+import { type Drawn, type Line, lineOf, type Spot, steadyCard } from './lines.ts';
 
 /** What one is looking at. */
 export interface Sight {
@@ -18,6 +12,8 @@ export interface Sight {
 
 export interface SightOptions {
   lines: readonly Line[];
+  /** Another one as soon as someone wants to see other cards or another order. The same while only the data changes. */
+  view: unknown;
   /** The place of the lines. Its scroll-margin tells how much of the window is covered above and below. */
   box: RefObject<HTMLElement | null>;
   virtualizer: Virtualizer<Window, Element>;
@@ -32,9 +28,10 @@ const pixels = (length: string) => Number.parseFloat(length) || 0;
 
 /**
  * Keeps the active card in sight, and the cards one is looking at where they are while everything around them finds
- * another place: when details come or go, when the window gets another width, and when another list takes over.
+ * another place: when details come or go, when the window gets another width, when another list takes over, and when
+ * cards arrive from another device.
  */
-export const useSight = ({ lines, box, virtualizer, active, start, sight }: SightOptions): void => {
+export const useSight = ({ lines, view, box, virtualizer, active, start, sight }: SightOptions): void => {
   const covered = () => pixels(getComputedStyle(box.current!).scrollMarginTop);
 
   const look = (id: number | null, y = scrollY): Spot | null => {
@@ -88,11 +85,20 @@ export const useSight = ({ lines, box, virtualizer, active, start, sight }: Sigh
   }, [start]);
   useLayoutEffect(() => correct());
 
-  const last = useRef({ active, lines });
+  const last = useRef<Drawn & { active: number | null; view: unknown }>(null);
+  /** Before the new lines are measured, which already moves the page. */
+  const wasAt = seenAt();
   useLayoutEffect(() => {
-    const before = last.current;
-    last.current = { active, lines };
-    if (before.active === active) return;
+    const drawn = { active, lines, view, measures: virtualizer.measurementsCache };
+    const before = last.current ?? drawn;
+    last.current = drawn;
+    if (before.active === active) {
+      // While one scrolls nobody notices, and a finger on the glass would pull the page back.
+      if (before.lines === lines || before.view !== view || held.current !== null || virtualizer.isScrolling) return;
+      holdOn(steadyCard(before, drawn, wasAt + covered(), wasAt + innerHeight));
+      correct();
+      return;
+    }
     let y = seenAt();
     const line = virtualizer.measurementsCache[lineOf(lines, active)];
     if (line) {

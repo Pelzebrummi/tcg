@@ -25,6 +25,7 @@ export interface CardsTableProps {
   /** The whole collection. It decides how wide the columns are, so that they stay as they are while one searches. */
   rows: readonly CollectionRow[];
   lines: readonly Line[];
+  view: unknown;
   totals: Totals;
   /** The name, which is always there, and what the person has chosen. */
   name: ReportField;
@@ -51,6 +52,7 @@ export const CardsTable = ({
   ref,
   rows,
   lines,
+  view,
   totals,
   name,
   fields,
@@ -75,7 +77,7 @@ export const CardsTable = ({
   const rowHeight = Math.round((ROW * letterSize) / 15);
   const dividerHeight = isDivided ? Math.round((DIVIDER * letterSize) / 15) : 0;
   const heightOf = ({ kind }: Line) => (kind === 'divider' ? dividerHeight : rowHeight);
-  const { virtualizer, margin } = useListWindow({ lines, box: body, heightOf, active, sight });
+  const { virtualizer, margin } = useListWindow({ lines, view, box: body, heightOf, active, sight });
   const startOf = useCallback((index: number) => virtualizer.measurementsCache[index]?.start ?? 0, [virtualizer]);
 
   const fold = (id: string) => {

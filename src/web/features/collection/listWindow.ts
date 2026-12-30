@@ -18,7 +18,7 @@ export interface ListWindowOptions extends Omit<SightOptions, 'virtualizer' | 's
  * Only the lines near the window are drawn. Going back starts with the ones that were visible, and a list that takes the
  * place of another one with the cards one was looking at.
  */
-export const useListWindow = ({ lines, box, heightOf, measure, active, sight }: ListWindowOptions) => {
+export const useListWindow = ({ lines, view, box, heightOf, measure, active, sight }: ListWindowOptions) => {
   const [start] = useState(() => sight.current?.hold() ?? router.scrollOf(router.place()));
   const [margin, setMargin] = useState(0);
   const virtualizer: Virtualizer<Window, Element> = useWindowVirtualizer({
@@ -48,7 +48,7 @@ export const useListWindow = ({ lines, box, heightOf, measure, active, sight }: 
     initialRect: { width: innerWidth, height: innerHeight },
   });
   useLayoutEffect(() => setMargin(Math.round(box.current!.getBoundingClientRect().top + scrollY)));
-  useSight({ lines, box, virtualizer, active, start, sight });
+  useSight({ lines, view, box, virtualizer, active, start, sight });
 
   return { virtualizer, margin };
 };

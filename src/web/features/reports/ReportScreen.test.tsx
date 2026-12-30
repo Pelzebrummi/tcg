@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
@@ -270,6 +270,22 @@ describe('what can go wrong', () => {
     expect(await screen.findByText('Noch nichts auszuwerten')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Speichern und teilen' })).toBe(null);
   });
+});
+
+test('other cards or another order begin at the first one, another column leaves everything where it is', async () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -1000));
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+  onTestFinished(() => void vi.restoreAllMocks());
+  const settings = config({ columns: ['name', 'value'] });
+  const { user } = await openEvaluation(reportPath(settings), { device: 'desktop' });
+  const table = await screen.findByRole('table', { name: 'Karten' });
+  act(() => router.rename(reportPath({ ...settings, columns: ['name', 'value', 'set'] })));
+  await user.click(await within(table).findByRole('button', { name: 'Set' }));
+  await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+  expect(shownView().config.sort).toEqual([{ field: 'set', dir: 'asc' }]);
+  expect((scroll.mock.contexts[0] as Element).contains(table)).toBe(true);
+  act(() => router.rename(reportPath({ ...shownView().config, search: 'a' })));
+  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
 });
 
 test('searching changes the report after a short pause, without a new step', async () => {

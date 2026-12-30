@@ -14,6 +14,7 @@ const heights = new Map<string, number>();
 
 export interface CardsListProps {
   lines: readonly Line[];
+  view: unknown;
   folded: ReadonlySet<string>;
   onFold: (id: string) => void;
   /** Height of a line that has not been on screen yet. */
@@ -36,13 +37,14 @@ const edgesOf = (lines: readonly Line[]) => {
  * Cards behind their dividers. Every group is a box of its full height, so the browser itself keeps its divider in
  * sight while the cards pass by.
  */
-export const CardsList = ({ lines, folded, onFold, usualHeight, active, sight, children }: CardsListProps) => {
+export const CardsList = ({ lines, view, folded, onFold, usualHeight, active, sight, children }: CardsListProps) => {
   const box = useRef<HTMLDivElement>(null);
   const edges = useMemo(() => edgesOf(lines), [lines]);
   const keyOf = (line: Line) => `${innerWidth} ${usualHeight} ${line.key}`;
   const heightOf = (line: Line) => heights.get(keyOf(line)) ?? (line.kind === 'divider' ? DIVIDER : usualHeight);
   const { virtualizer, margin } = useListWindow({
     lines,
+    view,
     box,
     heightOf,
     measure: (element, line) => {

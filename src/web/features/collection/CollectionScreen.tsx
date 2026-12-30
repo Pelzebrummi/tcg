@@ -1,6 +1,6 @@
 import { BooksIcon } from '@phosphor-icons/react/Books';
 import { PlusIcon } from '@phosphor-icons/react/Plus';
-import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { useCollection } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
@@ -8,6 +8,7 @@ import { useKept, useWide } from '../../app/screen.ts';
 import { Button, IconButton } from '../../ui/Button.tsx';
 import { cx } from '../../ui/cx.ts';
 import { Screen } from '../../ui/Screen.tsx';
+import { useStartOver } from '../../ui/startOver.ts';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
 import { usePictureGrid } from '../../ui/usePictureGrid.ts';
 import { type EditRequest, EditSheet } from '../entry/EditSheet.tsx';
@@ -62,14 +63,7 @@ export default function CollectionScreen() {
   const table = useRef<HTMLTableElement>(null);
   const sight = useRef<Sight>(null);
 
-  // Another order or other cards begin at the top again.
-  const last = useRef(shown);
-  useLayoutEffect(() => {
-    if (last.current === shown || !place) return;
-    last.current = shown;
-    const covered = Number.parseFloat(getComputedStyle(place).scrollMarginTop);
-    if (place.getBoundingClientRect().top < covered) place.scrollIntoView();
-  }, [shown, place]);
+  useStartOver(place, shown);
 
   const actions = useCardActions(choosing.toggle, remove);
   /** The card of the last click, until the next one begins. */

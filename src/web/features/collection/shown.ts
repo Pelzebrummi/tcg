@@ -11,6 +11,7 @@ const OPEN: ReadonlySet<string> = new Set();
 
 /** The cards on screen: found by the search, let through by the filters, divided, in order, and not folded away. */
 export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }: Arrangement, perLine: number) => {
+  const { field, dir } = sort;
   const fields = useReportFields();
   const [search, setSearch] = useKept('search', '');
   const [filters, setFilters] = useKept<Filter[]>('filters', []);
@@ -19,8 +20,15 @@ export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }:
   const [foldedHits, setFoldedHits] = useKept('folded-hits', OPEN);
 
   const config = useMemo(
-    (): ReportConfig => ({ search, filters, groupBy: groupBy ? [groupBy] : [], sort: [sort], columns: [] }),
-    [search, filters, groupBy, sort],
+    (): ReportConfig => ({
+      search,
+      filters,
+      groupBy: groupBy ? [groupBy] : [],
+      sort: [{ field, dir }],
+      columns: [],
+    }),
+    // Not `sort` itself: after a change in another window it is another object that says the same.
+    [search, filters, groupBy, field, dir],
   );
   // Typing comes first, the cards follow a moment later.
   const shown = useDeferredValue(config);
@@ -31,6 +39,7 @@ export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }:
   const foldedNow = isSearching ? foldedHits : folded;
   const setFoldedNow = isSearching ? setFoldedHits : setFolded;
   const lines = useMemo(() => linesOf(groups, foldedNow, perLine), [groups, foldedNow, perLine]);
+  const view = useMemo(() => ({ shown, foldedNow, perLine }), [shown, foldedNow, perLine]);
 
   return {
     config,
@@ -39,6 +48,8 @@ export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }:
     totals: report.totals,
     found: report.rows,
     lines,
+    /** Stays the same while only the data changes. */
+    view,
     folded: foldedNow,
     isAllFolded: groups.every(({ id }) => foldedNow.has(id)),
     fold: useCallback((id: string) => setFoldedNow((now) => now.symmetricDifference(new Set([id]))), [setFoldedNow]),

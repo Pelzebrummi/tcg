@@ -38,6 +38,45 @@ export const linesOf = (groups: readonly CardGroup[], folded: ReadonlySet<string
     return lines;
   });
 
+/** Lines the way they are drawn. */
+export interface Drawn {
+  lines: readonly Line[];
+  /** Where each of them begins and ends on the page. */
+  measures: readonly { start: number; end: number }[];
+}
+
+/** A card, and how far below the pinned part its line begins. */
+export interface Spot {
+  id: number;
+  below: number;
+}
+
+/**
+ * The card to hold when others have come or gone: of all between two edges of the page the one that has moved the
+ * least. None at the start of the list, where one wants to see what has come.
+ */
+export const steadyCard = (before: Drawn, after: Drawn, top: number, bottom: number): Spot | null => {
+  const startOf = new Map(
+    after.lines.flatMap((line, index) =>
+      line.kind === 'cards' ? line.rows.map(({ id }) => [id, after.measures[index]!.start] as const) : [],
+    ),
+  );
+  const cards = before.lines.flatMap((line, index) =>
+    line.kind === 'cards' ? [{ rows: line.rows, ...before.measures[index]! }] : [],
+  );
+  const first = cards.findIndex(({ start, end }) => (start + end) / 2 > top);
+  if (first <= 0) return null;
+  const inSight = cards.slice(first).filter(({ start }) => start < bottom);
+  const stayed = inSight.flatMap(({ rows, start }) =>
+    rows.flatMap(({ id }) => {
+      const now = startOf.get(id);
+      return now === undefined ? [] : [{ id, below: start - top, moved: Math.abs(now - start) }];
+    }),
+  );
+  const [steady] = stayed.sort((a, b) => a.moved - b.moved);
+  return steady ? { id: steady.id, below: steady.below } : null;
+};
+
 /** Index of the line a card stands on, -1 while it is folded away. */
 export const lineOf = (lines: readonly Line[], id: number | null): number =>
   lines.findIndex((line) => line.kind === 'cards' && line.rows.some((row) => row.id === id));
@@ -63,9 +102,13 @@ export const cardFrom = (
   return target[within(column, target.length)]!.id;
 };
 
+/** The cards on screen in their order. */
+export const cardsIn = (lines: readonly Line[]): number[] =>
+  cardLines(lines).flatMap((cards) => cards.map(({ id }) => id));
+
 /** All cards from one to the other in the order on screen. */
 export const cardsBetween = (lines: readonly Line[], from: number, to: number): number[] => {
-  const ids = cardLines(lines).flatMap((cards) => cards.map(({ id }) => id));
+  const ids = cardsIn(lines);
   const end = ids.indexOf(to);
   const start = ids.indexOf(from);
   if (start < 0 || end < 0) return [to];
@@ -74,7 +117,7 @@ export const cardsBetween = (lines: readonly Line[], from: number, to: number): 
 
 /** The card that takes the place of a deleted one: the next that stays, or the one before. */
 export const cardInstead = (lines: readonly Line[], from: number, gone: ReadonlySet<number>): number | null => {
-  const ids = cardLines(lines).flatMap((cards) => cards.map(({ id }) => id));
+  const ids = cardsIn(lines);
   const at = ids.indexOf(from);
   const stays = (id: number) => !gone.has(id);
   return ids.slice(at + 1).find(stays) ?? ids.slice(0, at).findLast(stays) ?? null;

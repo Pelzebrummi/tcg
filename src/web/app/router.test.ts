@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { cardPath, createMemory, createRouter, matchPath, type Router, type RouterWindow } from './router.ts';
 
 /** A browser history that works immediately, with a scroll position. */
-const fakeWindow = (path = '/') => {
+const fakeWindow = (path = '/', isIphone = true) => {
   const entries: { path: string; state: unknown; restoration: ScrollRestoration }[] = [
     { path, state: null, restoration: 'auto' },
   ];
@@ -71,6 +71,7 @@ const fakeWindow = (path = '/') => {
       rest();
     },
     hasSpareRoom: () => hasSpareRoom,
+    CSS: { supports: () => isIphone },
   };
   return win;
 };
@@ -78,8 +79,8 @@ const fakeWindow = (path = '/') => {
 let win: ReturnType<typeof fakeWindow>;
 let router: Router;
 let motions: string[];
-const start = (path = '/') => {
-  win = fakeWindow(path);
+const start = (path = '/', isIphone = true) => {
+  win = fakeWindow(path, isIphone);
   motions = [];
   router = createRouter(win, (motion, render, scroll) => {
     motions.push(motion);
@@ -88,6 +89,8 @@ const start = (path = '/') => {
   });
 };
 beforeEach(() => start());
+
+const whoScrolls = () => win.entries.map(({ restoration }) => restoration);
 
 /** The browser takes a picture of the old screen before it lets the app draw the new one. */
 const startSlowly = (path: string) => {
@@ -152,7 +155,6 @@ describe('screens', () => {
 
   test('are visible under the finger that drags the next one away, and yet the browser scrolls none of them', () => {
     // WebKit shows its picture of a screen when it is to scroll there itself, and does so after the event.
-    const whoScrolls = () => win.entries.map(({ restoration }) => restoration);
     router.push('/sammlung/7');
     router.openSheet('edit');
     expect(whoScrolls()).toEqual(['auto', 'auto', 'manual']);
@@ -160,6 +162,30 @@ describe('screens', () => {
     expect(whoScrolls().slice(0, 2)).toEqual(['auto', 'manual']);
     win.swipeBack();
     expect(whoScrolls()[0]).toBe('manual');
+  });
+
+  test('are never scrolled by other browsers, which decide that before the event', () => {
+    start('/', false);
+    router.push('/sammlung/7');
+    router.openSheet('edit');
+    expect(whoScrolls()).toEqual(['manual', 'manual', 'manual']);
+  });
+
+  test('come back to where one has scrolled in a mode, but not to where they lay below a sheet', () => {
+    router.tab('/sammlung');
+    router.openMode('auswahl');
+    win.scrollY = 3000;
+    router.push('/sammlung/7');
+    router.back('/sammlung');
+    expect(router.place()).toMatchObject({ path: '/sammlung', sheets: [] });
+    expect(win.scrollY).toBe(3000);
+
+    router.openMode('auswahl');
+    router.openSheet('edit');
+    win.scrollY = 0;
+    router.push('/sammlung/7');
+    router.back('/sammlung');
+    expect(win.scrollY).toBe(3000);
   });
 
   test('know which one was opened from them last', () => {

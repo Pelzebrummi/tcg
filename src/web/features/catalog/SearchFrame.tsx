@@ -1,11 +1,11 @@
 import type { ReactNode, RefObject } from 'react';
 import { useWide } from '../../app/screen.ts';
 import { Screen, type ScreenProps } from '../../ui/Screen.tsx';
+import { startOver } from '../../ui/startOver.ts';
 import { useResultKeys } from './keys.ts';
 import { SearchBox } from './SearchBox.tsx';
 import css from './SearchFrame.module.css';
 import { SearchResults, type SearchResultsProps } from './SearchResults.tsx';
-import { startOver } from './startOver.ts';
 
 export interface SearchFrameProps extends SearchResultsProps, Pick<ScreenProps, 'title' | 'back'> {
   field: RefObject<HTMLInputElement | null>;

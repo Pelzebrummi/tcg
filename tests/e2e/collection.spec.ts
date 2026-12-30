@@ -167,3 +167,73 @@ for (const view of ['list', 'pictures']) {
     }
   });
 }
+
+for (const view of ['list', 'pictures']) {
+  test(`cards from another device leave the ones in sight where they are (${view})`, async ({ open, page, person }) => {
+    await addMany(person);
+    await arrange(page, { view });
+    await open('/sammlung');
+    const card = await cardInTheMiddle(page);
+    // Until the page has come to rest.
+    await page.waitForTimeout(400);
+    const before = await card.boundingBox();
+    // Worth more than all others, so they come to stand above them: one or more whole lines, whatever the width.
+    for (let at = 1; at <= 12; at++) await person.add({ ...ZYGARDE, location: `Fach ${at}` });
+    // Coming back to the app loads the collection again, unless it was loaded a moment ago.
+    await expect(async () => {
+      await page.evaluate(`dispatchEvent(new Event('focus'))`);
+      await expect(page.getByText('72 Karten', { exact: true }).first()).toBeAttached({ timeout: 700 });
+    }).toPass();
+    await expect.poll(async () => Math.round((await card.boundingBox())!.y - before!.y)).toBe(0);
+    expect(await page.evaluate('scrollY')).toBeGreaterThan(1000);
+  });
+}
+
+test('ending the choice of cards leaves the page where one has scrolled to', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Cards are ticked with a key only on the desktop');
+  await addMany(person);
+  await open('/sammlung');
+  const { x, y, width, height } = (await (await cardInTheMiddle(page)).boundingBox())!;
+  await page.keyboard.down('Control');
+  // Beside the name, which is a link and would open in another tab.
+  await page.mouse.click(x + width + 40, y + height / 2);
+  await page.keyboard.up('Control');
+  const bar = page.getByRole('button', { name: 'Auswahl beenden' });
+  await expect(bar).toBeVisible();
+  await page.evaluate('scrollTo(0, 1500)');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+  // The browser would have gone back to where the choice began.
+  await page.waitForTimeout(300);
+  expect(await page.evaluate('scrollY')).toBe(1500);
+});
+
+test('another order begins at its first card, also after its sheet is closed', async ({ open, page, person }) => {
+  await addMany(person);
+  await open('/sammlung');
+  await cardInTheMiddle(page);
+  await page.getByRole('button', { name: /^Nach / }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Sortieren nach').selectOption({ label: 'Name' });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate('scrollY')).toBeLessThan(250);
+});
+
+test('the details beside the table can be closed in a high window', async ({ open, page, person, isMobile }) => {
+  test.skip(isMobile, 'Only the desktop shows details beside the table');
+  await person.add(SILVARRO);
+  await page.setViewportSize({ width: 1440, height: 1300 });
+  await open('/sammlung');
+  await page.getByRole('row', { name: /Silvarro ex/ }).click();
+  const details = page.getByRole('complementary', { name: 'Einzelheiten' });
+  await details.getByRole('button', { name: 'Schließen' }).click({ timeout: 3000 });
+  await expect(details).toBeHidden();
+});

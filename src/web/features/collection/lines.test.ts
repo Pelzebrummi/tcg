@@ -4,7 +4,7 @@ import { defaultConfig } from '#shared/report/defaults.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { runReport } from '#shared/report/run.ts';
 import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
-import { cardFrom, cardInstead, cardsBetween, groupsOf, type Line, linesOf } from './lines.ts';
+import { cardFrom, cardInstead, cardsBetween, groupsOf, type Line, linesOf, steadyCard } from './lines.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
 const report = (rows = sampleRows(300), changes: Partial<ReportConfig> = {}) =>
@@ -53,6 +53,41 @@ describe('lines on screen', () => {
     expect(lines.every(({ kind }) => kind === 'cards')).toBe(true);
     expect(groupsOf(report([]))).toEqual([]);
     expect(groupsOf(report([], { groupBy: [] }))).toEqual([]);
+  });
+});
+
+describe('when only the data changes', () => {
+  const row = (id: number) => ({ ...sampleRow(), id });
+  /** Cards below each other, each 40 px high, as they are drawn. */
+  const drawn = (ids: readonly number[]) => ({
+    lines: linesOf(groupsOf(report(ids.map(row), { groupBy: [], sort: [] })), OPEN, 1),
+    measures: ids.map((_, index) => ({ start: 200 + index * 40, end: 240 + index * 40 })),
+  });
+  const ids = Array.from({ length: 50 }, (_, index) => index + 1);
+  const others = (gone: number) => ids.filter((id) => id !== gone);
+  /** With the cards 21 to 35 in sight. */
+  const steady = (after: readonly number[], top = 1000, bottom = 1600) =>
+    steadyCard(drawn(ids), drawn(after), top, bottom);
+
+  test('the first card in sight stays where it is when others come or go above it', () => {
+    expect(steady([101, 102, 103, ...ids])).toEqual({ id: 21, below: 0 });
+    expect(steady(ids.slice(2))).toEqual({ id: 21, below: 0 });
+    expect(steady([45, ...others(45)])).toEqual({ id: 21, below: 0 });
+  });
+
+  test('a card in sight that goes away or gets another place is not followed', () => {
+    expect(steady(others(21))).toEqual({ id: 22, below: 40 });
+    expect(steady([21, ...others(21)])).toEqual({ id: 22, below: 40 });
+    expect(steady([...others(25), 25])).toEqual({ id: 21, below: 0 });
+  });
+
+  test('at the start of the list one sees what has come', () => {
+    expect(steady([101, 102, ...ids], 200, 800)).toBeNull();
+    expect(steady([101, 102, ...ids], 0, 600)).toBeNull();
+  });
+
+  test('without any of the cards in sight there is nothing to hold', () => {
+    expect(steady(ids.slice(0, 5))).toBeNull();
   });
 });
 

@@ -5,6 +5,10 @@
   margin: -14px -8px -12px 0;
   font-family: var(--font-read);
 }
+/* Whoever sorts by a head further down finds it in the same place at the start of the table. */
+.cards {
+  scroll-margin-top: var(--covered);
+}
 .note {
   padding: 10px 16px 13px;
   border-top: 1px solid var(--ruling);

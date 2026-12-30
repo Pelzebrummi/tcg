@@ -7,12 +7,12 @@ import { Chip } from '../../ui/Chip.tsx';
 import { cx } from '../../ui/cx.ts';
 import { SearchField, Select } from '../../ui/fields.tsx';
 import { Screen } from '../../ui/Screen.tsx';
+import { startOver } from '../../ui/startOver.ts';
 import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
 import { NoCards } from './NoCards.tsx';
 import { SeriesList } from './SeriesList.tsx';
 import css from './SetsScreen.module.css';
 import { searchSets, setsQuery, useSetLang } from './sets.ts';
-import { startOver } from './startOver.ts';
 
 /** All sets of a game in one language, and how far the own collection has got with them. */
 export default function SetsScreen() {

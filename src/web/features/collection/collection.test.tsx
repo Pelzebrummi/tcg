@@ -210,6 +210,22 @@ describe('several cards', () => {
     expect(chosenIds()).toEqual([ids[2], ids[3], ids[4]]);
   });
 
+  test('stay chosen when nobody sees them any more, wherever the next range goes', () => {
+    open(few, { arrangement: { groupBy: 'game' } });
+    const ids = tableIds();
+    fireEvent.click(box(ids[0]!));
+    fireEvent.click(box(ids[2]!), { shiftKey: true });
+    const [divider] = within(screen.getByRole('grid')).getAllByRole('button', { expanded: true });
+    fireEvent.click(divider!);
+    const rest = tableIds();
+    expect(rest).not.toContain(ids[2]);
+    fireEvent.click(box(rest[1]!), { shiftKey: true });
+    fireEvent.click(box(rest[3]!), { shiftKey: true });
+    expect(chosenIds()).toEqual(rest.slice(1, 4));
+    fireEvent.click(divider!);
+    expect(chosenIds()).toEqual([...ids.slice(0, 3), ...rest.slice(1, 4)]);
+  });
+
   test('are a range among the pictures as well', () => {
     open(few, { width: WITH_DETAILS, arrangement: { view: 'pictures' } });
     const pictures = screen.getAllByRole('link');
@@ -810,6 +826,21 @@ test('a table that was scrolled sideways is like that again after coming back', 
   act(() => router.push('/sammlung/1'));
   await goBack();
   expect(parts().map(({ scrollLeft }) => scrollLeft)).toEqual(parts().map(() => 300));
+});
+
+test('another order begins at its first card, but nobody loses the place because of a column in another window', () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -1000));
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+  onTestFinished(() => void vi.restoreAllMocks());
+  const arrangement: Partial<Arrangement> = { sort: { field: 'name', dir: 'asc' }, columns: ['set', 'price'] };
+  open(few, { arrangement });
+  expect(screen.queryByRole('columnheader', { name: /Zustand/ })).toBeNull();
+  localStorage.setItem('kartei-collection', JSON.stringify({ ...arrangement, columns: ['set', 'price', 'condition'] }));
+  act(() => void dispatchEvent(new StorageEvent('storage', { key: 'kartei-collection' })));
+  screen.getByRole('columnheader', { name: /Zustand/ });
+  expect(scroll).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: 'Preis' }));
+  expect(scroll).toHaveBeenCalledOnce();
 });
 
 test('while cards are being chosen, a click never leads away from them', () => {

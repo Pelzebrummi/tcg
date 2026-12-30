@@ -38,7 +38,7 @@ export interface CardsProps {
 /** The cards in the way the person has chosen: pictures, a list on the phone or a table on the desktop. */
 export const Cards = ({
   rows,
-  cards: { lines, folded, fold, totals, shown },
+  cards: { lines, view: asked, folded, fold, totals, shown },
   arrangement: { view, sort, columns },
   onArrange,
   grid: { perLine, width },
@@ -105,6 +105,7 @@ export const Cards = ({
         ref={table}
         rows={rows}
         lines={lines}
+        view={asked}
         totals={totals}
         name={fields.find(({ id }) => id === 'name')!}
         fields={tableFields}
@@ -127,6 +128,7 @@ export const Cards = ({
     <CardsList
       key={isPictures ? perLine : 'list'}
       lines={lines}
+      view={asked}
       folded={folded}
       onFold={fold}
       usualHeight={isPictures ? Math.round((width * 88) / 63) + (figure ? 56 : 39) : 82.25}

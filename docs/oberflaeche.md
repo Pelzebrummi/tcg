@@ -76,6 +76,8 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   `edit.open(daten)`. Die Daten müssen klein und serialisierbar sein, am besten nur eine Id. Ein zweites `open` auf
   demselben Blatt führt darin eine Seite tiefer, mit Zurück-Knopf; `title` darf deshalb eine Funktion der Daten sein.
   `edit.exchange(daten)` zeigt darin etwas anderes, zum Beispiel das nächste Foto, ohne neuen Schritt im Verlauf.
+- `router.openMode('name')` lässt die Ansicht vorübergehend etwas anderes tun, zum Beispiel mehrere Karten auswählen. Auch
+  das ist ein Schritt im Verlauf, und Zurück beendet ihn. Anders als unter einem Blatt scrollt die Seite dabei weiter.
 - `router.finish(path, from)` zeigt `path` anstelle einer Ansicht, die ihre Aufgabe erledigt hat, und der Ansicht `from`
   darunter. Zurück führt danach zu keiner von beiden mehr.
 - `router.rename(path)` ändert die Adresse der offenen Ansicht, ohne sie neu aufzubauen, für Einstellungen, die in der
@@ -87,7 +89,8 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet. Tabellen, die sich seitwärts schieben
   lassen, nehmen `useSideways`.
 - Die Karten der Sammlung, auf die man schaut, bleiben mit `useSight`, wo sie sind, auch wenn daneben Einzelheiten
-  erscheinen oder das Fenster eine andere Breite bekommt.
+  erscheinen, das Fenster eine andere Breite bekommt oder ein anderes Gerät Karten hinzufügt.
+- Wer andere Karten oder eine andere Reihenfolge verlangt, beginnt wieder am Anfang der Liste. Dafür sorgt `useStartOver`.
 - Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
   und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
   unten verdeckt.

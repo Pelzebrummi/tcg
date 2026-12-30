@@ -1,7 +1,7 @@
 import { ChartBarHorizontalIcon } from '@phosphor-icons/react/ChartBarHorizontal';
 import { ColumnsIcon } from '@phosphor-icons/react/Columns';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass';
-import { useDeferredValue, useEffect, useMemo } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import type { FieldId, ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
@@ -15,6 +15,7 @@ import { useWide } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Screen } from '../../ui/Screen.tsx';
+import { useStartOver } from '../../ui/startOver.ts';
 import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
 import { type FilterRequest, FilterSheet } from '../filter/FilterSheet.tsx';
 import { useReportFields } from '../filter/filters.ts';
@@ -90,6 +91,10 @@ export const ReportScreen = ({ view }: { view: View }) => {
     [result, shown, fields],
   );
 
+  const [cards, setCards] = useState<HTMLDivElement | null>(null);
+  // Another column changes neither the cards nor their order.
+  useStartOver(cards, JSON.stringify({ ...shown, columns: [] }));
+
   const change = (next: ReportConfig) => router.rename(viewPath(withConfig(view, next)));
   const open = (next: View) => router.push(viewPath(next));
   const goUp = (depth: number) =>
@@ -159,7 +164,9 @@ export const ReportScreen = ({ view }: { view: View }) => {
                   </span>
                 }
               >
-                {wide ? <GroupTable {...table} onOpen={openPart} /> : <GroupList result={result} onOpen={openPart} />}
+                <div ref={setCards} className={css.cards}>
+                  {wide ? <GroupTable {...table} onOpen={openPart} /> : <GroupList result={result} onOpen={openPart} />}
+                </div>
                 {isMultiple && (
                   <p className={css.note}>
                     Karten mit mehreren Werten zählen in jeder ihrer Gruppen, oben aber nur einmal.
@@ -168,7 +175,9 @@ export const ReportScreen = ({ view }: { view: View }) => {
               </Paper>
             ) : (
               <Paper title="Karten" aside={<span className={css.tools}>{columns}</span>}>
-                {wide ? <CardTable {...table} /> : <CardList result={result} />}
+                <div ref={setCards} className={css.cards}>
+                  {wide ? <CardTable {...table} /> : <CardList result={result} />}
+                </div>
               </Paper>
             )}
             <p className={css.source}>

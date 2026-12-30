@@ -5,7 +5,7 @@ import { useKept } from '../../app/screen.ts';
 import { createStore, useStore } from '../../app/store.ts';
 import { comingBack, useReturned } from '../../app/unsaved.ts';
 import { holdUpdates } from '../../app/update.ts';
-import { cardsBetween, type Line } from './lines.ts';
+import { cardsBetween, cardsIn, type Line } from './lines.ts';
 
 /** Name of the step in the history. */
 export const SELECTION = 'auswahl';
@@ -30,7 +30,7 @@ const createChoosing = (first: ReadonlySet<number>) => {
   const start = () => {
     if (router.place().sheets.some(({ name }) => name === SELECTION)) return;
     choose(NOTHING);
-    router.openSheet(SELECTION);
+    router.openMode(SELECTION);
   };
   return {
     chosen,
@@ -44,11 +44,19 @@ const createChoosing = (first: ReadonlySet<number>) => {
       anchor = id;
       choose(chosen.get().symmetricDifference(new Set([id])));
     },
-    /** Also chooses everything between the card touched last and this one, instead of the range that ended elsewhere. */
+    /**
+     * Also chooses everything between the card touched last and this one, instead of the range that ended elsewhere.
+     * What nobody sees, because it is folded away or no hit of the search, stays as it is.
+     */
     extendTo: (id: number, lines: readonly Line[]) => {
       start();
-      anchor ??= id;
-      before ??= chosen.get();
+      const seen = new Set(cardsIn(lines));
+      if (anchor === null || !seen.has(anchor)) {
+        anchor = id;
+        before = null;
+      }
+      const now = chosen.get();
+      before = (before ?? now).union(now.difference(seen));
       chosen.set(before.union(new Set(cardsBetween(lines, anchor, id))));
     },
     set: (ids: Iterable<number>) => {
@@ -60,7 +68,7 @@ const createChoosing = (first: ReadonlySet<number>) => {
       const place = router.place();
       if (place.key !== key || place.sheets.length > 0) return;
       choose(ids);
-      router.openSheet(SELECTION);
+      router.openMode(SELECTION);
     },
     /** Also closes a sheet that lies above the selection. Done as soon as the history has left it. */
     end: async () => {
