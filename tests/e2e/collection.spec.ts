@@ -221,6 +221,8 @@ test('another order begins at its first card, also after its sheet is closed', a
   await page.getByRole('button', { name: /^Nach / }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Sortieren nach').selectOption({ label: 'Name' });
+  // The list follows a moment later. Only then would the browser go back to the old place with the sheet.
+  await expect.poll(() => page.evaluate('scrollY')).toBeLessThan(250);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await page.waitForTimeout(300);

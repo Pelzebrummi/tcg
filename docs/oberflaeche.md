@@ -225,8 +225,8 @@ Karten heißen „verschiedene Karten“.
   Kartenbilder, weil ihr AVIF fehlt. Für ganze Abläufe gibt `openApp(adresse, { size, theme, engine })` eine Seite von
   Playwright zurück.
 - `node tools/demo/seed.ts <Datenordner>` füllt einen Ordner mit Katalog mit einer Beispielsammlung.
-  `node tools/demo/server.ts <Datenordner> --port 4300 --web 5300` startet Kartei darauf, ohne etwas herunterzuladen;
-  Aufgaben und Kartenerkennung sind dabei nur gespielt.
+  `node tools/demo/server.ts <Datenordner> --port 4300 --web 5300` startet Kartei darauf. Herunter lädt das nur
+  Kartenbilder, Aufgaben und Kartenerkennung sind dabei nur gespielt.
 - Tests benutzen `src/web/testing.tsx`: `show(<Ansicht />)`, `fakeServer({ 'GET /api/…': antwort })`,
   `setCollection(zeilen)`, `samplePrint()`, dazu `sampleRow()` aus `src/shared/report/sample.ts`.
 - Auf dem Telefon auch mit 28, 34, 45 und 53 Pixeln Grundgröße prüfen und quer mit 193 Pixeln Höhe, so viel lässt die

@@ -62,7 +62,7 @@ export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
   };
 };
 
-/** Belongs next to every total value, like the cards it does not contain. */
+/** Says beside the large total of the overview and of a report how much of it is estimated. */
 export const estimateText = ({ estimated, value }: Totals): string | null => {
   if (estimated === 0) return null;
   return estimated === value ? 'Alle Preise sind geschätzt' : `${formatMoney(estimated)} davon sind geschätzt`;
