@@ -286,6 +286,8 @@ export const onepiece: GameModule = {
 - `region` ist der Bereich mit der Kartennummer: von 0 bis 1 über Breite und Höhe der Karte, etwas Rand darf dabei sein.
   `turn` dreht schrägen Text gerade. Die Werte im Beispiel sind geschätzt und nicht mit Fotos geprüft.
 - `fitNumber` sagt, wie gut der gelesene Text zur Nummer passt: 1 genau, 0 gar nicht.
+- `imageUrl` nennt die Adresse eines Kartenbilds. Sie muss mit `https:`, `http:` oder `data:` beginnen, denn Dateien auf
+  dem Server liest Kartei so nicht.
 
 ## 5. Die eine Zeile
 
@@ -317,6 +319,7 @@ Karten  Varianten  mit Produkt  mit Preis  Set
 ```
 
 Danach folgen die teuersten Karten. Vergleiche einige davon mit Cardmarket, denn dort schadet ein Fehler am meisten.
+Hat das Spiel keine Preise von Cardmarket, stehen in beiden Listen die Produkte und Preise von TCGplayer.
 
 - **Einzelne Hinweise sind normal.** Hier führt Cardmarket von Otama zwei Produkte und TCGplayer nur eines.
 - **Betrifft ein Hinweis Namen,** gehört meist ein Zusatz zum Namen, wie bei „Mr.1 (Daz.Bonez)“. Dafür ist

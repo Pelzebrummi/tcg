@@ -83,7 +83,8 @@ const readBody = async (answer: Response, silence: NodeJS.Timeout): Promise<Buff
 };
 
 const fetchImage = async (net: Context['net'], url: string, file: string, missing: string): Promise<CachedImage> => {
-  const { host } = new URL(url);
+  // Only an address the server cannot fetch at all has no host.
+  const host = new URL(url).host || url.slice(0, 80);
   if (isPaused(host)) throw unavailable();
   const silent = new AbortController();
   const silence = setTimeout(() => silent.abort(), SILENCE_MS);

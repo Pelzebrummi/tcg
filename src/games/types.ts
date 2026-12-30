@@ -11,7 +11,10 @@ export interface GameModule {
   catalog: CatalogSource;
   prices: PriceConfig;
   scan: ScanConfig;
-  /** Where the server fetches a picture. `ref` is what the importer stored as `image`. Null when unavailable. */
+  /**
+   * Where the server fetches a picture: an address with http:, https: or data:. `ref` is what the importer stored as
+   * `image`. Null when unavailable.
+   */
   imageUrl(ref: string, width: ImageWidth): string | null;
   /** Links shown on the card, for example to the product page. */
   cardLinks(print: {

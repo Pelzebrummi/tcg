@@ -41,13 +41,18 @@ const work: Work = {
 
 try {
   print((await runCatalog(work)).message);
-  print((await runPrices(work, [])).message);
+  // Without Cardmarket the prices of TCGplayer are all there is, so all of them are loaded and shown.
+  const [shop, source, column] = module.prices.cardmarket
+    ? ['Cardmarket', 'cardmarket', 'v.cm']
+    : ['TCGplayer', 'tcgplayer', 'v.tcg'];
+  const products = db.prepare('SELECT DISTINCT tcg_product FROM variant WHERE tcg_product IS NOT NULL').pluck().all();
+  print((await runPrices(work, module.prices.cardmarket ? [] : (products as number[]))).message);
 
   const VALUED = `FROM print p JOIN card_set s ON s.id = p.set_id JOIN variant v ON v.print_id = p.id
-    LEFT JOIN price c ON c.source = 'cardmarket' AND c.product = v.cm_product AND c.sub = v.cm_sub`;
+    LEFT JOIN price c ON c.source = '${source}' AND c.product = ${column}_product AND c.sub = ${column}_sub`;
   const sets = db
     .prepare(
-      `SELECT s.name, s.prints, count(*) AS variants, count(v.cm_product) AS linked, count(c.value) AS valued
+      `SELECT s.name, s.prints, count(*) AS variants, count(${column}_product) AS linked, count(c.value) AS valued
        ${VALUED} GROUP BY s.id ORDER BY s.prints DESC, s.name LIMIT 40`,
     )
     .all() as { name: string; prints: number; variants: number; linked: number; valued: number }[];
@@ -66,7 +71,7 @@ try {
 
   const dearest = db
     .prepare(
-      `SELECT c.value, v.cm_product AS product, p.name, p.number, v.label, s.name AS set_name
+      `SELECT c.value, ${column}_product AS product, p.name, p.number, v.label, s.name AS set_name
        ${VALUED} WHERE c.value IS NOT NULL ORDER BY c.value DESC LIMIT 20`,
     )
     .all() as {
@@ -77,7 +82,7 @@ try {
     label: string;
     set_name: string;
   }[];
-  print('\nDie teuersten Karten zum Vergleichen, mit der Produktnummer bei Cardmarket:');
+  print(`\nDie teuersten Karten zum Vergleichen, mit der Produktnummer bei ${shop}:`);
   for (const { value, product, name, number, label, set_name } of dearest) {
     print(`${formatMoney(value).padStart(12)}  ${product}  ${name}, ${number ?? 'ohne Nummer'}, ${label}, ${set_name}`);
   }

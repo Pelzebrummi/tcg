@@ -217,6 +217,13 @@ test('waits only once for a source that does not answer, so that the browser has
   expect((await getImage(ctx, 'pokemon', 240, 'card-0')).type).toBe('image/avif');
 });
 
+test('an address without a host is named, so that whoever adds a game sees the mistake', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  ctx.games = ctx.games.map((game): GameModule => ({ ...game, imageUrl: (ref) => `file:///app/pictures/${ref}.webp` }));
+  await expect(getImage(ctx, 'pokemon', 240, 'aa01')).rejects.toMatchObject({ status: 502 });
+  expect(warned.mock.calls).toEqual([[expect.stringMatching(/file:\/\/\/app\/pictures\/aa01\.webp antwortet nicht/)]]);
+});
+
 test('a slow line is no reason to give up as long as something arrives', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   const slowly = async function* (signal?: AbortSignal) {
