@@ -15,6 +15,12 @@ import {
 import type { Db } from '../db/open.ts';
 import type { EntryRow } from './entries.ts';
 
+/** How something has been without a break, and the first day (as a number) of that. */
+export interface Basis {
+  key: string;
+  since: number;
+}
+
 /** Content of entry.facts. */
 export interface StoredFacts extends CardFacts {
   /** Label of the variant. */
@@ -23,8 +29,10 @@ export interface StoredFacts extends CardFacts {
   edition: string | null;
   /** Last known catalogue price of this variant, before any deduction. */
   market: PriceInfo | null;
-  /** What the figures in entry_day are based on, and the first day (as a number) they are based on it. */
-  basis: { key: string; since: number } | null;
+  /** What the figures in entry_day are based on. */
+  basis: Basis | null;
+  /** The part of it that is up to the owner. */
+  piece: Basis | null;
 }
 
 /** Published product a price came from. */
@@ -49,7 +57,10 @@ export interface ValuedEntry {
   percent: number;
   /** Changes whenever values before and after are not comparable. */
   basisKey: string;
-  storedBasis: StoredFacts['basis'];
+  storedBasis: Basis | null;
+  /** Changes only when the owner does something: another card or variant, a deduction, a price of their own. */
+  pieceKey: string;
+  storedPiece: Basis | null;
   /** Null when the price does not come from the current catalogue. */
   product: Product | null;
 }
@@ -95,7 +106,7 @@ const productOf = (live: LiveRow, price: PriceInfo): Product | null => {
 };
 
 /** Names what a value is based on. Without a product it is the last known one, which still has the basis it had then. */
-const basisOf = (piece: string, product: Product | null, stored: StoredFacts['basis']): string => {
+const basisOf = (piece: string, product: Product | null, stored: Basis | null): string => {
   if (product) return `${piece}|${product.source}|${product.product}|${product.sub}`;
   return stored?.key.startsWith(`${piece}|`) ? stored.key : piece;
 };
@@ -109,7 +120,8 @@ export const valueEntries = (
 ): ValuedEntry[] => {
   const liveRows = readLive(db, entries);
   return entries.map((entry) => {
-    const { variant, finish, edition, market: stored, basis, ...storedCard } = JSON.parse(entry.facts) as StoredFacts;
+    const facts = JSON.parse(entry.facts) as StoredFacts;
+    const { variant, finish, edition, market: stored, basis, piece: storedPiece, ...storedCard } = facts;
     const live = liveRows.get(entry.id);
     const known = live !== undefined && live.variant_label !== null;
     const current = live && known ? priceOf(live, today) : NO_PRICE;
@@ -143,6 +155,8 @@ export const valueEntries = (
       percent,
       basisKey: entry.own_price !== null ? 'own' : basisOf(piece, product, basis ?? null),
       storedBasis: basis ?? null,
+      pieceKey: entry.own_price !== null ? 'own' : piece,
+      storedPiece: storedPiece ?? null,
       product,
     };
   });

@@ -142,12 +142,14 @@ export interface HistoryPoint {
   withoutPrice: number;
 }
 
-/** GET /api/history/change?from= What has changed the value of the collection since a day, both together all of it. */
+/** GET /api/history/change?from= What has changed the value of the collection since a day, together all of it. */
 export interface ValueChange {
-  /** What the pieces that are there on both days have gained or lost. */
+  /** What the pieces that are there on both days have gained or lost by their prices. */
   byPrices: Cents;
   /** What the added pieces are worth, less what the removed ones were. */
   byPieces: Cents;
+  /** What the owner has changed about the others: another card or variant, a deduction, a price of their own. */
+  byEdits: Cents;
 }
 
 // ---- Catalogue -----------------------------------------------------------------------------------------------------

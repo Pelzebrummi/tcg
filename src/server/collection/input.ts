@@ -99,6 +99,9 @@ const ids = z.array(z.int().min(1)).min(1).max(MAX_IDS);
 export const idsInput = z.object({ ids });
 export const bulkPatchInput = z.strictObject({ ids, patch: z.strictObject(shared).partial() });
 
+/** Header idempotency-key, which tells a change that is sent again from another one. */
+export const repeatInput = z.string().min(1).max(100).nullable();
+
 /** An id in the address. */
 export const idInput = z.object({ id: z.coerce.number().int().min(1) });
 

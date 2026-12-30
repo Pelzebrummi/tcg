@@ -76,8 +76,33 @@ test('add, edit, change many, remove, undo and history work over HTTP', async ()
     points: [{ day: TODAY, value: 1800, quantity: 4, withoutPrice: 0 }],
   });
   const change = await app.inject('/api/history/change?from=2026-12-01');
-  expect(change.json<ValueChange>()).toEqual({ byPrices: 0, byPieces: 1800 });
+  expect(change.json<ValueChange>()).toEqual({ byPrices: 0, byPieces: 1800, byEdits: 0 });
   expect((await collection()).json<Collection>()).toMatchObject({ rows: [{ id, quantity: 4 }] });
+});
+
+test('a change whose answer got lost is only answered again', async () => {
+  const { rows } = await add({ quantity: 3 });
+  const { id, updatedAt } = rows[0]!;
+  const count = ctx.db.prepare('SELECT count(*) FROM main.change').pluck();
+  const { changeId } = await add({ location: 'Box' });
+  let changes = count.get() as number;
+  for (const [method, url, payload] of [
+    ['PATCH', `/api/entries/${id}`, { seen: updatedAt, quantity: 4 }],
+    ['PATCH', '/api/entries', { ids: [id], patch: { note: 'gut' } }],
+    ['POST', '/api/entries/remove', { ids: [id] }],
+    ['POST', `/api/changes/${changeId}/undo`, undefined],
+  ] as const) {
+    const send = (key: string, server = app) =>
+      server.inject({ method, url, ...(payload && { payload }), headers: { 'idempotency-key': key } });
+    const first = await send('einmal' + url);
+    expect([url, first.statusCode, count.get()]).toEqual([url, 200, ++changes]);
+    const again = await send('einmal' + url);
+    expect([url, again.statusCode, count.get()]).toEqual([url, 200, changes]);
+    expect(again.json()).toEqual(first.json());
+    expect((await send('einmal' + url, guest)).statusCode).toBe(404);
+  }
+  const long = { method: 'POST', url: '/api/entries/remove', payload: { ids: [id] } } as const;
+  expect((await app.inject({ ...long, headers: { 'idempotency-key': 'x'.repeat(101) } })).statusCode).toBe(400);
 });
 
 test('explains bad input in German', async () => {

@@ -4,7 +4,10 @@ import type { Db } from '../db/open.ts';
 import { followMovedSets } from '../reports/service.ts';
 import { getSettings } from '../settings/service.ts';
 import { followMoves, livingEntries, writeTransaction } from './entries.ts';
-import { type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
+import { type Basis, type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
+
+const continued = (stored: Basis | null, key: string, today: number): Basis =>
+  stored?.key === key ? stored : { key, since: today };
 
 /** Stores quantity and value of these entries of a user for the day, together with the current card facts. */
 export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[], day: Day): void => {
@@ -23,7 +26,8 @@ export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[]
       finish: v.finish,
       edition: v.edition,
       market: v.market,
-      basis: v.storedBasis?.key === v.basisKey ? v.storedBasis : { key: v.basisKey, since: number },
+      basis: continued(v.storedBasis, v.basisKey, number),
+      piece: continued(v.storedPiece, v.pieceKey, number),
     };
     const text = JSON.stringify(facts);
     if (text !== v.entry.facts) putFacts.run(text, v.entry.id);

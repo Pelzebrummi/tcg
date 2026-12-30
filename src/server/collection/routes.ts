@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { BulkPatch, Collection, EntryPatch, HistoryPoint, NewEntry, ValueChange } from '#shared/api.ts';
 import { dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import { notFound } from '../http.ts';
 import { undoChange } from './changes.ts';
 import { valueChange, valueHistory } from './history.ts';
-import { changeInput, historyInput, idInput, read } from './input.ts';
+import { changeInput, historyInput, idInput, read, repeatInput } from './input.ts';
 import { addEntry, listCollection, patchEntries, patchEntry, removeEntries } from './service.ts';
 
 /**
@@ -39,6 +39,9 @@ const readPhoto = async (ctx: AppContext, userId: number, name: string): Promise
   }
 };
 
+/** The same for a request the app sends again because the answer got lost. It is carried out only once. */
+const keyOf = ({ headers }: FastifyRequest): string | null => read(repeatInput, headers['idempotency-key'] ?? null);
+
 /** /api/collection, /api/entries, /api/changes, /api/history, /api/photos */
 export const registerCollection = (app: FastifyInstance, ctx: AppContext): void => {
   const version = versionReader(ctx);
@@ -54,15 +57,17 @@ export const registerCollection = (app: FastifyInstance, ctx: AppContext): void 
   });
 
   app.post('/api/entries', async (request) => addEntry(ctx, request.user.id, request.body as NewEntry));
-  app.patch('/api/entries', async (request) => patchEntries(ctx, request.user.id, request.body as BulkPatch));
+  app.patch('/api/entries', async (request) =>
+    patchEntries(ctx, request.user.id, request.body as BulkPatch, keyOf(request)),
+  );
   app.patch('/api/entries/:id', async (request) =>
-    patchEntry(ctx, request.user.id, read(idInput, request.params).id, request.body as EntryPatch),
+    patchEntry(ctx, request.user.id, read(idInput, request.params).id, request.body as EntryPatch, keyOf(request)),
   );
   app.post('/api/entries/remove', async (request) =>
-    removeEntries(ctx, request.user.id, request.body as { ids: number[] }),
+    removeEntries(ctx, request.user.id, request.body as { ids: number[] }, keyOf(request)),
   );
   app.post('/api/changes/:id/undo', async (request) =>
-    undoChange(ctx, request.user.id, read(idInput, request.params).id),
+    undoChange(ctx, request.user.id, read(idInput, request.params).id, keyOf(request)),
   );
   app.post(
     '/api/history',

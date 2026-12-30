@@ -112,9 +112,15 @@ const othersOfCard = (db: Db, { id, user_id, print_key }: EntryRow): number[] =>
     .pluck()
     .all(print_key, user_id, id) as number[];
 
-export const patchEntry = (ctx: AppContext, userId: number, id: number, input: EntryPatch): ChangeResult => {
+export const patchEntry = (
+  ctx: AppContext,
+  userId: number,
+  id: number,
+  input: EntryPatch,
+  requestId: string | null = null,
+): ChangeResult => {
   const { seen, count, ...change } = read(entryPatchInput, input);
-  const result = runChange(ctx, userId, 'edit', (edit, today) => {
+  const work = (edit: Edit, today: Day) => {
     const entry = edit.get([id])[0]!;
     if (entry.updated_at !== seen)
       throw conflict('Der Eintrag wurde inzwischen geändert. Bitte sieh ihn dir noch einmal an.');
@@ -132,25 +138,38 @@ export const patchEntry = (ctx: AppContext, userId: number, id: number, input: E
       edit.update(entry, { quantity: entry.quantity - count });
       place(edit, { ...entry, ...next, quantity: count });
     }
-  });
+  };
+  const result = runChange(ctx, userId, 'edit', work, requestId);
   loadMissing(ctx, result.rows);
   return result;
 };
 
 /** The same change for many entries. */
-export const patchEntries = (ctx: AppContext, userId: number, input: BulkPatch): ChangeResult => {
+export const patchEntries = (
+  ctx: AppContext,
+  userId: number,
+  input: BulkPatch,
+  requestId: string | null = null,
+): ChangeResult => {
   const { ids, patch } = read(bulkPatchInput, input);
-  return runChange(ctx, userId, 'bulk', (edit, today) => {
+  const work = (edit: Edit, today: Day) => {
     // All are changed before any are merged. Otherwise a merged sum could be overwritten by the next one's change.
     const changed = edit.get(ids).map((entry) => edit.update(entry, patched(entry, patch, today)).id);
     // From the newest to the oldest, so that the oldest line remains.
     for (const id of changed.reverse()) mergeEqual(edit, edit.get([id])[0]!);
-  });
+  };
+  return runChange(ctx, userId, 'bulk', work, requestId);
 };
 
-export const removeEntries = (ctx: AppContext, userId: number, input: { ids: number[] }): ChangeResult => {
+export const removeEntries = (
+  ctx: AppContext,
+  userId: number,
+  input: { ids: number[] },
+  requestId: string | null = null,
+): ChangeResult => {
   const { ids } = read(idsInput, input);
-  return runChange(ctx, userId, 'remove', (edit) => {
+  const work = (edit: Edit) => {
     for (const entry of edit.get(ids)) edit.remove(entry);
-  });
+  };
+  return runChange(ctx, userId, 'remove', work, requestId);
 };

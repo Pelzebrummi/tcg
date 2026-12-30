@@ -2,10 +2,12 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import type { HistoryPoint, HistoryQuery, ValueChange } from '#shared/api.ts';
 import { type Day, dayFromNumber, dayNumber, dayOf } from '#shared/days.ts';
 import type { Cents } from '#shared/money.ts';
+import { reduce } from '#shared/valuation.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { getSettings } from '../settings/service.ts';
 import { livingEntries } from './entries.ts';
+import { publishedValues } from './rows.ts';
 import { type ValuedEntry, valueEntries } from './value.ts';
 
 /** Sums of one day. Days are numbers here, see dayNumber. */
@@ -97,8 +99,8 @@ export const valueHistory = async (
 };
 
 /**
- * Tells apart what has changed the value of the collection since a day: prices, or pieces that came and went. As in all
- * totals, an unknown price counts nothing.
+ * Tells apart what has changed the value of the collection since a day: prices, pieces that came and went, or what the
+ * owner has corrected about the others. As in all totals, an unknown price counts nothing.
  */
 export const valueChange = async (ctx: AppContext, userId: number, from: Day): Promise<ValueChange> => {
   const today = dayOf(ctx.now());
@@ -112,13 +114,30 @@ export const valueChange = async (ctx: AppContext, userId: number, from: Day): P
     )
     .all(start?.day, userId) as { id: number; quantity: number; value: Cents | null }[];
   const before = new Map(rows.map((row) => [row.id, row]));
-  const change: ValueChange = { byPrices: 0, byPieces: 0 - (start?.value ?? 0) };
-  for (const { entry, price } of valuedNow(ctx, userId, null, today)) {
+  const valued = valuedNow(ctx, userId, null, today);
+  const edited = start
+    ? valued.filter((v) => v.storedPiece?.key !== v.pieceKey || v.storedPiece.since > start.day)
+    : [];
+  const published = publishedValues(ctx.db, edited, start?.day ?? 0);
+  /** What an edited piece would have been worth then, had it been as it is now. */
+  const likeNow = new Map(
+    edited.map(({ entry, price, percent }) => {
+      const market = published.get(entry.id);
+      // A price that nobody knew then has become known. Otherwise it cannot be told what the price has done since.
+      const unknown = before.get(entry.id)?.value === null ? 0 : (price.value ?? 0);
+      return [entry.id, market === undefined ? unknown : reduce(market, percent)];
+    }),
+  );
+  const change: ValueChange = { byPrices: 0, byPieces: 0 - (start?.value ?? 0), byEdits: 0 };
+  for (const { entry, price } of valued) {
     const value = price.value ?? 0;
     const then = before.get(entry.id);
-    const gain = then ? Math.min(then.quantity, entry.quantity) * (value - (then.value ?? 0)) : 0;
-    change.byPrices += gain;
-    change.byPieces += entry.quantity * value - gain;
+    const kept = then ? Math.min(then.quantity, entry.quantity) : 0;
+    const was = then?.value ?? 0;
+    const like = likeNow.get(entry.id) ?? was;
+    change.byPrices += kept * (value - like);
+    change.byEdits += kept * (like - was);
+    change.byPieces += entry.quantity * value - kept * (value - was);
   }
   return change;
 };

@@ -36,7 +36,7 @@ const storedValues = (db: Db, valued: readonly ValuedEntry[], target: number): M
 };
 
 /** Published value on that day, by entry. price_day has one row per change, so the newest one until then counts. */
-const publishedValues = (db: Db, valued: readonly ValuedEntry[], target: number): Map<number, Cents> => {
+export const publishedValues = (db: Db, valued: readonly ValuedEntry[], target: number): Map<number, Cents> => {
   const wanted = valued.flatMap(({ entry, product: p }) => (p ? [[entry.id, p.source, p.product, p.sub]] : []));
   if (wanted.length === 0) return new Map();
   const rows = db

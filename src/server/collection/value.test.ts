@@ -331,12 +331,61 @@ describe('history', () => {
     removeEntries(ctx, OWNER.id, { ids: [sold.id] });
 
     const change = await valueChange(ctx, OWNER.id, '2026-12-30');
-    expect(change).toEqual({ byPrices: 2 * 50 + 5 + 300, byPieces: 10 * 500 + 10 - 2 * 5 - 25000 });
+    expect(change).toEqual({ byPrices: 2 * 50 + 5 + 300, byPieces: 10 * 500 + 10 - 2 * 5 - 25000, byEdits: 0 });
     const points = await history();
     expect(change.byPrices + change.byPieces).toBe(points.at(-1)!.value - points[1]!.value);
     // Between two recorded days the first one lasts. Before all of them there was nothing.
     expect(await valueChange(ctx, OWNER.id, '2027-01-05')).toEqual(change);
-    expect(await valueChange(ctx, OWNER.id, '2026-12-01')).toEqual({ byPrices: 0, byPieces: points.at(-1)!.value });
+    const all = { byPrices: 0, byPieces: points.at(-1)!.value, byEdits: 0 };
+    expect(await valueChange(ctx, OWNER.id, '2026-12-01')).toEqual(all);
+  });
+
+  test('what the owner corrects is not taken for prices', async () => {
+    published(1012, TODAY, 450);
+    published(1120, TODAY, 25000);
+    const wrong = add({ quantity: 2 });
+    const played = add({ printKey: ZYGARDE, condition: 'EX' });
+    const graded = add({ printKey: ZYGARDE, grader: 'PSA', grade: '9' });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500, 1120: 24000 });
+    published(1012, '2027-01-10', 500);
+    published(1120, '2027-01-10', 24000);
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    expect(await change()).toEqual({ byPrices: 2 * 50 - 2 * 1000, byPieces: 0, byEdits: 0 });
+
+    // It was the other card all along, so its price counts and the difference between the two does not.
+    patch(wrong.id, { printKey: ZYGARDE });
+    let byEdits = 2 * (25000 - 450);
+    expect(await change()).toEqual({ byPrices: -4 * 1000, byPieces: 0, byEdits });
+    factors(true, { EX: 50 });
+    // As the settings do.
+    snapshotDay(ctx, today);
+    byEdits -= 25000 / 2;
+    expect(await change()).toEqual({ byPrices: -3 * 1000 - 500, byPieces: 0, byEdits });
+    // Whoever sets a price of his own leaves the market.
+    patch(graded.id, { ownPrice: 40000 });
+    byEdits += 40000 - 25000;
+    expect(await change()).toEqual({ byPrices: -2 * 1000 - 500, byPieces: 0, byEdits });
+
+    // From the day after all that, a new price is a new price, also an own one.
+    night('2027-01-11');
+    expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({ byPrices: 0, byPieces: 0, byEdits: 0 });
+    night('2027-01-12', { 1120: 26000 });
+    patch(graded.id, { ownPrice: 41000 });
+    const byPrices = 2 * 2000 + 1000 + 1000;
+    expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+    patch(played.id, { location: 'Ordner' });
+    expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+  });
+
+  test('a price that comes from another source is still a price', async () => {
+    forget("UPDATE variant SET tcg_product = 555, tcg_sub = 'Holofoil' WHERE cm_product = 1012");
+    setPrice(ctx.paths, 'cardmarket', 1012, '', null);
+    setPrice(ctx.paths, 'tcgplayer', 555, 'Holofoil', 2000);
+    add();
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 1200 });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: -800, byPieces: 0, byEdits: 0 });
   });
 
   test('many entries are read in parts, so other requests get their turn', async () => {

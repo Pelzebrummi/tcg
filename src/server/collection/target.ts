@@ -24,6 +24,7 @@ const factsText = (card: CardFacts, variant: { label: string; finish: string | n
     edition: variant.edition,
     market: null,
     basis: null,
+    piece: null,
   } satisfies StoredFacts);
 
 const findPrint = (ctx: AppContext, userId: number, key: string): PrintSummary | undefined =>
@@ -125,11 +126,11 @@ export const correctedTarget = (
   if (!print_key.startsWith(MANUAL)) throw badRequest('Nur eine von Hand eingetragene Karte lässt sich so ändern.');
   const target = manualTarget(ctx, manual, { lang: wantedLang ?? lang }, settings);
   // It is worth what it was, so the values recorded so far stay comparable.
-  const { basis } = JSON.parse(facts) as StoredFacts;
+  const { basis, piece } = JSON.parse(facts) as StoredFacts;
   return {
     ...target,
     print_key,
-    facts: JSON.stringify({ ...(JSON.parse(target.facts) as StoredFacts), basis } satisfies StoredFacts),
+    facts: JSON.stringify({ ...(JSON.parse(target.facts) as StoredFacts), basis, piece } satisfies StoredFacts),
   };
 };
 

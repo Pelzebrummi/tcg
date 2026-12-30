@@ -132,7 +132,7 @@ export const runChange = (
 
 /** Entry facts that make the values recorded so far count as not comparable. */
 const withoutBasis = (facts: string): string =>
-  JSON.stringify({ ...(JSON.parse(facts) as StoredFacts), basis: null } satisfies StoredFacts);
+  JSON.stringify({ ...(JSON.parse(facts) as StoredFacts), basis: null, piece: null } satisfies StoredFacts);
 
 /**
  * A card added from a photo has the request id scan-<id of the photo>, see scan/service.ts. When it is taken back, the
@@ -146,8 +146,13 @@ const reopenScan = (db: Db, userId: number, change: ChangeRow): void => {
 };
 
 /** Puts all entries of a change back into the state before it. Is itself a change that can be undone. */
-export const undoChange = (ctx: AppContext, userId: number, changeId: number): ChangeResult =>
-  runChange(ctx, userId, 'undo', (edit, today) => {
+export const undoChange = (
+  ctx: AppContext,
+  userId: number,
+  changeId: number,
+  requestId: string | null = null,
+): ChangeResult => {
+  const undo = (edit: Edit, today: Day) => {
     const change = ctx.db.prepare('SELECT * FROM main.change WHERE id = ? AND user_id = ?').get(changeId, userId) as
       | ChangeRow
       | undefined;
@@ -177,4 +182,6 @@ export const undoChange = (ctx: AppContext, userId: number, changeId: number): C
     }
     ctx.db.prepare('UPDATE main.change SET undone_at = ? WHERE id = ?').run(ctx.now().toISOString(), changeId);
     reopenScan(ctx.db, userId, change);
-  });
+  };
+  return runChange(ctx, userId, 'undo', undo, requestId);
+};
