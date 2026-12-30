@@ -20,12 +20,25 @@ export interface SelectionBarProps {
   onEnd: () => void;
 }
 
+/** Sets --selection, by which messages and the last cards keep clear of the bar. Its words break differently everywhere. */
+const measure = (bar: HTMLElement) => {
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty('--selection', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+  });
+  observer.observe(bar);
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty('--selection');
+  };
+};
+
 /** What to do with the chosen cards, within reach of the thumb. */
 export const SelectionBar = ({ rows, isAll, onAll, onEdit, onRemove, onEnd }: SelectionBarProps) => {
   const wide = useWide();
   const { pieces, value } = totalsOf(rows);
   return (
-    <section className={css.bar} aria-label="Auswahl">
+    <section ref={measure} className={css.bar} aria-label="Auswahl">
       <div className={css.chosen}>
         <p className={css.text} aria-live="polite">
           {rows.length === 0 ? (

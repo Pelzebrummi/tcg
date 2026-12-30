@@ -39,6 +39,8 @@
   display: flex;
   flex: 1 1 auto;
   gap: 10px;
+  /* On the narrowest phones both buttons have to fit side by side. */
+  font-size: min(1em, 5.9vw);
 }
 .actions > button {
   flex: 1 1 auto;
@@ -51,12 +53,15 @@
 }
 
 @media (max-width: 1023px) {
-  /* By so much it is higher than the tab bar. Messages keep clear of it. */
+  /* By so much it is higher than the tab bar. */
   :root:has(.bar) {
-    --action-bar: clamp(58px, 58px + (1rem - 23px) * 9, 103px);
+    --action-bar: calc(var(--selection, 108px) - var(--bottom-inset));
   }
 }
 @media (min-width: 1024px) {
+  :root:has(.bar) {
+    --action-bar: calc(var(--selection, 52px) + 4px);
+  }
   .bar {
     position: sticky;
     inset: auto auto 20px;

@@ -3,6 +3,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 14px;
+  /* On the narrowest phones the word on the button would not fit beside the number of pieces. */
+  font-size: min(1em, (100vw - 170px) / 8.1);
 }
 /* Beside the picture there is little room. With large letters the button goes below the number. */
 @media (min-width: 1024px) {

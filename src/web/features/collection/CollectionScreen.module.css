@@ -22,11 +22,6 @@
 @media (max-width: 1023px) {
   /* The bar with the actions is higher than the tab bar. The last cards keep clear of it. */
   .choosing {
-    padding-bottom: 58px;
-  }
-  @container style(--large-text: 1px) {
-    .choosing {
-      padding-bottom: 103px;
-    }
+    padding-bottom: var(--action-bar);
   }
 }

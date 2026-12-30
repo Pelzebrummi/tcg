@@ -341,6 +341,21 @@ test('a form for several cards that was closed too early comes back with the sam
   expect(screen.getByRole('dialog').textContent).toContain(`${title} bearbeiten`);
 });
 
+test('a form that was closed too early can still be brought back while one chooses other cards', async () => {
+  fakeServer();
+  open(few);
+  fireEvent.click(box(tableIds()[1]!));
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Lagerort' }));
+  fireEvent.change(screen.getByLabelText('Neuer Lagerort'), { target: { value: 'Ordner 9' } });
+  act(() => router.closeSheet(2));
+  await screen.findByRole('button', { name: 'Zurückholen' });
+  fireEvent.click(box(tableIds()[0]!));
+  expect(bar()).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Zurückholen' }));
+  expect((await screen.findByLabelText<HTMLInputElement>('Neuer Lagerort')).value).toBe('Ordner 9');
+});
+
 test('several cards can be put back where an attempt without an answer had put them long ago', async () => {
   const CHANGE = 'PATCH /api/entries';
   const server = fakeServer({ [CHANGE]: new Response('Bad gateway', { status: 502 }) });
@@ -610,7 +625,7 @@ describe('by keyboard', () => {
       button.focus();
       press('Delete');
     }
-    expect(server.calls).toEqual([]);
+    expect(server.sent('POST /api/entries/remove')).toEqual([]);
     within(details()!).getByRole('button', { name: 'Ganze Seite' }).focus();
     press('Delete');
     await waitFor(() => expect(server.sent('POST /api/entries/remove')).toHaveLength(1));

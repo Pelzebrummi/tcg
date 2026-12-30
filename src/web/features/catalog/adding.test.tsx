@@ -78,6 +78,20 @@ test('a hit is a link to its card, so that several can be compared in tabs of th
   expect(hit.getAttribute('href')).toBe(cardPath(first.key));
 });
 
+test('a card that exists in several languages opens in the one that was searched for', async () => {
+  const user = userEvent.setup();
+  const several = samplePrint({ ...second, langs: ['de', 'en'] });
+  fakeServer({ [SEARCH]: { prints: [first, several], next: null } });
+  show(<SearchScreen />);
+  await user.selectOptions(screen.getByLabelText('Spiel'), 'Pokémon');
+  await user.selectOptions(screen.getByLabelText('Sprache'), 'Englisch');
+  await user.type(field(), 'glut');
+  const pathOf = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href');
+  await screen.findByRole('link', { name: /Glutschweif/ });
+  expect(pathOf(/Glutschweif/)).toBe(cardPath(several.key, 'en'));
+  expect(pathOf(/Flammpfote/)).toBe(cardPath(first.key));
+});
+
 test('before typing there are other ways and what led to a card last time', async () => {
   const user = userEvent.setup();
   fakeServer({ [SEARCH]: { prints: [first], next: null } });

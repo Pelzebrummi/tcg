@@ -5,7 +5,6 @@ import { useKept } from '../../app/screen.ts';
 import { createStore, useStore } from '../../app/store.ts';
 import { comingBack, useReturned } from '../../app/unsaved.ts';
 import { holdUpdates } from '../../app/update.ts';
-import { dismissToast } from '../../ui/Toaster.tsx';
 import { cardsBetween, type Line } from './lines.ts';
 
 /** Name of the step in the history. */
@@ -30,8 +29,6 @@ const createChoosing = (first: ReadonlySet<number>) => {
   };
   const start = () => {
     if (router.place().sheets.some(({ name }) => name === SELECTION)) return;
-    // A message would lie on the bar with the actions.
-    dismissToast();
     choose(NOTHING);
     router.openSheet(SELECTION);
   };

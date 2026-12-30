@@ -52,7 +52,7 @@ export default function SearchScreen() {
       field={field}
       start={<SearchStart recent={recent} onSearch={(next) => search.change({ q: next })} />}
       onPick={remember}
-      pathOf={({ key }) => cardPath(key)}
+      pathOf={({ key, langs }) => cardPath(key, langs.length > 1 && langs.includes(lang) ? lang : undefined)}
       onAdd={openForm}
       otherwise={
         <Button
