@@ -1,10 +1,14 @@
 .box {
+  --divider: 0px;
   position: relative;
+}
+.divided {
+  --divider: 48px;
 }
 /* What filters, divider and the actions for chosen cards cover. Neither the arrow keys nor Tab lead behind it. */
 .box,
 .box :is(a, input) {
-  scroll-margin: calc(var(--covered) + 48px) 0 84px;
+  scroll-margin: calc(var(--covered) + var(--divider)) 0 84px;
 }
 .group {
   --gap: 14px;
@@ -26,6 +30,9 @@
 }
 /* With large letters it is so high that it would leave hardly any room for the cards. */
 @container style(--large-text: 1px) {
+  .divided {
+    --divider: 0px;
+  }
   .divider {
     position: static;
   }

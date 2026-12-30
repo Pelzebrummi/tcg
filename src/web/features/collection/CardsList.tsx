@@ -70,7 +70,11 @@ export const CardsList = ({ lines, view, folded, onFold, usualHeight, active, si
   };
 
   return (
-    <div ref={box} className={css.box} style={{ height: virtualizer.getTotalSize() }}>
+    <div
+      ref={box}
+      className={cx(css.box, lines[0]?.kind === 'divider' && css.divided)}
+      style={{ height: virtualizer.getTotalSize() }}
+    >
       {[...Map.groupBy(items, ({ index }) => lines[index]!.group)].map(([group, inside]) => {
         const { first, last } = edges.get(group)!;
         const isDivided = group.label !== null;

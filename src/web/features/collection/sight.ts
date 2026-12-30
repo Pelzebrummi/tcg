@@ -70,13 +70,17 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     const upper = y + covered();
     const lower = y + innerHeight - pixels(getComputedStyle(box.current!).getPropertyValue('--totals'));
     const first = virtualizer.getVirtualItemForOffset(upper)?.index ?? 0;
-    const isBelow = (index: number, edge: number) => {
-      const line = virtualizer.measurementsCache[index]!;
-      return (line.start + line.end) / 2 > edge;
-    };
+    const startAt = (index: number) => virtualizer.measurementsCache[index]!.start;
+    const middleOf = (index: number) => (startAt(index) + virtualizer.measurementsCache[index]!.end) / 2;
+    const firstBelow = (placeAt: (index: number) => number) =>
+      lines.findIndex(({ kind }, index) => index >= first && kind === 'cards' && placeAt(index) > upper - 1);
     let at = lineOf(lines, id);
-    const isSeen = at >= 0 && isBelow(at, upper) && !isBelow(at, lower);
-    if (!isSeen) at = lines.findIndex(({ kind }, index) => index >= first && kind === 'cards' && isBelow(index, upper));
+    const isSeen = at >= 0 && middleOf(at) > upper && middleOf(at) <= lower;
+    if (!isSeen) {
+      at = firstBelow(startAt);
+      // In a low window there may be none that is not partly covered.
+      if (at < 0 || middleOf(at) > lower) at = firstBelow(middleOf);
+    }
     if (at < 0) at = lines.findLastIndex(({ kind }) => kind === 'cards');
     const line = lines[at];
     if (line?.kind !== 'cards') return null;

@@ -296,6 +296,28 @@ test('the arrow keys keep their card in sight, also if others arrive in the same
   await expect(page.locator(`[id="${active}"]`)).toBeInViewport();
 });
 
+for (const [view, top] of [
+  ['list', 60],
+  ['pictures', 120],
+] as const) {
+  test(`new cards are seen as long as the first one is, as ${view}`, async ({ open, page, person, isMobile }) => {
+    test.skip(view === 'list' && !isMobile, 'The desktop shows a table instead');
+    await addMany(person);
+    await arrange(page, { view, sort: { field: 'value', dir: 'desc' }, groupBy: null });
+    await open('/sammlung');
+    await expect(page.getByText('60 Karten', { exact: true }).first()).toBeAttached();
+    // The large title has gone, but more than half of the first card is still below the filters.
+    await scrollTo(page, top);
+    for (let at = 1; at <= 12; at++) await person.add({ ...ZYGARDE, location: `Fach ${at}` });
+    await expect(async () => {
+      await page.evaluate(`dispatchEvent(new Event('focus'))`);
+      await expect(page.getByText('72 Karten', { exact: true }).first()).toBeAttached({ timeout: 700 });
+    }).toPass();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate('scrollY')).toBe(top);
+  });
+}
+
 test('back from a card one sees the same ones as before, also if others have arrived', async ({
   open,
   page,
@@ -321,6 +343,20 @@ test('back from a card one sees the same ones as before, also if others have arr
   expect(Math.abs((await card.boundingBox())!.y - y)).toBeLessThan(1);
 });
 
+/** Moves the page a little, so that a line begins there, and tells which one. */
+const beginLineAt = async (page: Page, top: number) => {
+  const index = await page.evaluate<string>(`[...document.querySelectorAll('main li[data-index]')]
+    .find((line) => line.getBoundingClientRect().top > 220).dataset.index`);
+  const line = page.locator(`main li[data-index="${index}"]`);
+  // Lines that are measured in the same moment take the page back.
+  await expect(async () => {
+    const { y } = (await line.boundingBox())!;
+    if (Math.abs(y - top) >= 1) await page.evaluate(`scrollBy(0, ${y - top})`);
+    await page.waitForTimeout(300);
+    expect(Math.abs((await line.boundingBox())!.y - top)).toBeLessThan(1);
+  }).toPass();
+  return index;
+};
 /** With a finger. While it is on the glass and shortly after, a list on an iPhone moves the page in another way. */
 const tap = async (page: Page, target: Locator) => {
   const { x, y, width, height } = (await target.boundingBox())!;
@@ -346,14 +382,8 @@ test('choosing cards begins and ends without moving the first one in sight', asy
   await arrange(page, { groupBy: null });
   await open('/sammlung');
   await cardInTheMiddle(page);
-  // While one chooses, the cards are no links.
-  const first = await page.evaluate<string>(`(() => {
-    const lines = [...document.querySelectorAll('main li[data-index]')];
-    const line = lines.find((line) => line.getBoundingClientRect().top > 220);
-    scrollBy(0, line.getBoundingClientRect().top - 210);
-    return line.dataset.index;
-  })()`);
-  await page.waitForTimeout(300);
+  // The filters cover half of the one above it. While one chooses, the cards are no links.
+  const first = await beginLineAt(page, 210);
   const place = async () => (await page.locator(`main li[data-index="${first}"]`).boundingBox())!;
   const before = await place();
   await beginChoosing(page);
@@ -378,8 +408,9 @@ test('chosen cards are deleted without moving the others', async ({ open, page, 
   await beginChoosing(page);
   await expect(page.getByRole('button', { name: 'Fertig' })).toBeVisible();
   await page.waitForTimeout(300);
+  await beginLineAt(page, 160);
   const [gone, stays, alsoGone] = await page.evaluate<string[]>(`[...document.querySelectorAll('main li[data-index]')]
-    .filter((line) => line.getBoundingClientRect().top > 200)
+    .filter((line) => line.getBoundingClientRect().top > 155)
     .map((line) => line.textContent.match(/passt (\\d+)/)[1])`);
   const name = (number: string) => page.getByText(`${LONG_NAME} ${number}`, { exact: true });
   const before = (await name(stays!).boundingBox())!.y;
