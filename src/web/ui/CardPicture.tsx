@@ -23,10 +23,11 @@ export interface CardPictureProps {
 
 /** The front of a card in its real proportions, 63 by 88 millimetres. */
 export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictureProps) => {
-  const [isShown, onError] = useImage(image);
+  const [isShown, onError, hasFailed] = useImage(image);
   return (
     <span className={css.card} style={{ width }}>
-      {image !== null && isShown ? (
+      {(!isShown || hasFailed) && <span className={css.blank}>{width >= 90 && <span>{name}</span>}</span>}
+      {image !== null && isShown && (
         <img
           src={pictureUrl(game, image, width > 240 ? 480 : 240)}
           srcSet={`${pictureUrl(game, image, 240)} 240w, ${pictureUrl(game, image, 480)} 480w, ${pictureUrl(game, image, 960)} 960w`}
@@ -37,8 +38,6 @@ export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictu
           draggable={false}
           onError={onError}
         />
-      ) : (
-        <span className={css.blank}>{width >= 90 && <span>{name}</span>}</span>
       )}
       {isShown && foil && <Foil game={game} mask={foil.mask} />}
     </span>
