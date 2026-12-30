@@ -1,14 +1,15 @@
+/* What filters, divider and the actions for chosen cards cover. Neither the arrow keys nor Tab lead behind it. */
 .box {
   --divider: 0px;
   position: relative;
+  scroll-margin: calc(var(--covered) + var(--divider)) 0 84px;
 }
 .divided {
   --divider: 48px;
 }
-/* What filters, divider and the actions for chosen cards cover. Neither the arrow keys nor Tab lead behind it. */
-.box,
+/* Always with some room for the ring around what has the focus. */
 .box :is(a, input) {
-  scroll-margin: calc(var(--covered) + var(--divider)) 0 84px;
+  scroll-margin: calc(var(--covered) + 48px) 0 84px;
 }
 .group {
   --gap: 14px;

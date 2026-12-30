@@ -25,6 +25,22 @@ interface Setting {
 /** As in the app: gone while another screen lies above it, and there again after going back. */
 const Place = () => usePlace().path === '/sammlung' && <CollectionScreen />;
 
+const pictures = async (count: number) => {
+  for (let picture = 0; picture < count; picture++) await new Promise(requestAnimationFrame);
+};
+/** Nothing takes any room here, so everything begins at the top of the page. */
+const scrollTo = async (y: number) => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, -scrollY));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    window.scrollTo(0, 0);
+  });
+  // Until then the list keeps the last card in its place.
+  await pictures(4);
+  window.scrollTo(0, y);
+  fireEvent.scroll(window);
+};
+
 /** The screen as it is when one opens it anew, on the desktop if nothing else is said. */
 const open = (rows: CollectionRow[], { width = 1100, arrangement = {} }: Setting = {}) => {
   happyDOM.setViewport({ width, height: 800 });
@@ -669,19 +685,6 @@ describe('by keyboard', () => {
     expect(server.sent('POST /api/entries/remove')).toEqual([]);
   });
 
-  /** Nothing takes any room here, so everything begins at the top of the page. */
-  const scrollTo = async (y: number) => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, -scrollY));
-    onTestFinished(() => {
-      vi.restoreAllMocks();
-      window.scrollTo(0, 0);
-    });
-    // Until then the list keeps the last card in its place.
-    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
-    window.scrollTo(0, y);
-    fireEvent.scroll(window);
-  };
-
   test('one begins with the first card in sight after scrolling, and does not delete the one that has left it', async () => {
     const server = deleting();
     open(few);
@@ -896,6 +899,39 @@ test('another order begins at its first card, but nobody loses the place because
   expect(scrollY).toBe(1000);
   fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: 'Preis' }));
   expect(scrollY).toBe(0);
+});
+
+describe('right after cards have arrived, while the list still holds those one is looking at', () => {
+  const arrive = async () => {
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
+    const cards = sampleRows(60, 3);
+    const [first] = idsOf(report(cards, { groupBy: [] }));
+    open(
+      cards.filter(({ id }) => id !== first),
+      { arrangement: { groupBy: null } },
+    );
+    await scrollTo(900);
+    // While one scrolls, no card is held.
+    await new Promise((done) => setTimeout(done, 200));
+    act(() => setCollection(cards));
+    // The page follows the cards, and nobody tells the list of it here.
+    await waitFor(() => expect(scrollY).toBeGreaterThan(900));
+  };
+
+  test('another order begins at its first card', async () => {
+    await arrive();
+    fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: 'Preis' }));
+    await act(() => pictures(8));
+    expect(scrollY).toBe(0);
+  });
+
+  test('whoever scrolls gets on', async () => {
+    await arrive();
+    fireEvent.wheel(window);
+    window.scrollTo(0, 300);
+    await act(() => pictures(8));
+    expect(scrollY).toBe(300);
+  });
 });
 
 test('while cards are being chosen, a click never leads away from them', () => {

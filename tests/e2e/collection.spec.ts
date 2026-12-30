@@ -357,6 +357,22 @@ const beginLineAt = async (page: Page, top: number) => {
   }).toPass();
   return index;
 };
+
+test('the pictures one looks at stay in sight when the phone is turned', async ({ open, page, person, isMobile }) => {
+  test.skip(!isMobile, 'Nobody turns a desktop');
+  await addMany(person);
+  await arrange(page, { view: 'pictures', groupBy: null });
+  await page.setViewportSize({ width: 874, height: 402 });
+  await open('/sammlung');
+  await cardInTheMiddle(page);
+  // The filters cover only its upper edge, and hardly anything is to be seen of the next line.
+  const line = page.locator(`main li[data-index="${await beginLineAt(page, 150)}"]`);
+  const card = page.locator(`main a[href="${await line.getByRole('link').first().getAttribute('href')}"]`);
+  await page.setViewportSize({ width: 402, height: 812 });
+  await page.waitForTimeout(500);
+  expect(Math.abs((await card.boundingBox())!.y - 162)).toBeLessThan(2);
+});
+
 /** With a finger. While it is on the glass and shortly after, a list on an iPhone moves the page in another way. */
 const tap = async (page: Page, target: Locator) => {
   const { x, y, width, height } = (await target.boundingBox())!;
@@ -371,55 +387,70 @@ const beginChoosing = async (page: Page) => {
   await tap(page, entry);
 };
 
-test('choosing cards begins and ends without moving the first one in sight', async ({
-  open,
-  page,
-  person,
-  isMobile,
-}) => {
-  test.skip(!isMobile, 'Only on the phone the ticks take room from the words');
-  await addHighOnes(person, 30);
-  await arrange(page, { groupBy: null });
-  await open('/sammlung');
-  await cardInTheMiddle(page);
-  // The filters cover half of the one above it. While one chooses, the cards are no links.
-  const first = await beginLineAt(page, 210);
-  const place = async () => (await page.locator(`main li[data-index="${first}"]`).boundingBox())!;
-  const before = await place();
-  await beginChoosing(page);
-  const done = page.getByRole('button', { name: 'Fertig' });
-  await expect(done).toBeVisible();
-  await page.waitForTimeout(300);
-  const during = await place();
-  expect(during.height).toBeGreaterThan(before.height + 10);
-  expect(Math.abs(during.y - before.y)).toBeLessThan(2);
-  await tap(page, done);
-  await expect(done).toBeHidden();
-  await page.waitForTimeout(300);
-  expect(Math.abs((await place()).y - before.y)).toBeLessThan(2);
-});
+/** Safari does the same while the phone has a lot to do: it tells late that lines have got another height or the page another place. */
+const tellLate = (page: Page) =>
+  page.addInitScript(`{
+    const late = (tell) => function (...news) { setTimeout(() => tell.apply(this, news), 150); };
+    const { ResizeObserver } = window;
+    window.ResizeObserver = class extends ResizeObserver { constructor(tell) { super(late(tell)); } };
+    const { addEventListener } = window;
+    window.addEventListener = (type, tell, options) =>
+      addEventListener.call(window, type, type === 'scroll' ? late(tell) : tell, options);
+  }`);
 
-test('chosen cards are deleted without moving the others', async ({ open, page, person, isMobile }) => {
-  test.skip(!isMobile, 'Only on the phone the ticks take room from the words');
-  await addHighOnes(person, 30);
-  await arrange(page, { groupBy: null });
-  await open('/sammlung');
-  await cardInTheMiddle(page);
-  await beginChoosing(page);
-  await expect(page.getByRole('button', { name: 'Fertig' })).toBeVisible();
-  await page.waitForTimeout(300);
-  await beginLineAt(page, 160);
-  const [gone, stays, alsoGone] = await page.evaluate<string[]>(`[...document.querySelectorAll('main li[data-index]')]
+for (const speed of ['', ' in a slow browser']) {
+  test(`choosing cards begins and ends without moving the first one in sight${speed}`, async ({
+    open,
+    page,
+    person,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'Only on the phone the ticks take room from the words');
+    if (speed) await tellLate(page);
+    await addHighOnes(person, 30);
+    await arrange(page, { groupBy: null });
+    await open('/sammlung');
+    await cardInTheMiddle(page);
+    // The filters cover half of the one above it. While one chooses, the cards are no links.
+    const first = await beginLineAt(page, 210);
+    const place = async () => (await page.locator(`main li[data-index="${first}"]`).boundingBox())!;
+    const before = await place();
+    await beginChoosing(page);
+    const done = page.getByRole('button', { name: 'Fertig' });
+    await expect(done).toBeVisible();
+    await page.waitForTimeout(300);
+    const during = await place();
+    expect(during.height).toBeGreaterThan(before.height + 10);
+    expect(Math.abs(during.y - before.y)).toBeLessThan(2);
+    await tap(page, done);
+    await expect(done).toBeHidden();
+    await page.waitForTimeout(300);
+    expect(Math.abs((await place()).y - before.y)).toBeLessThan(2);
+  });
+
+  test(`chosen cards are deleted without moving the others${speed}`, async ({ open, page, person, isMobile }) => {
+    test.skip(!isMobile, 'Only on the phone the ticks take room from the words');
+    if (speed) await tellLate(page);
+    await addHighOnes(person, 30);
+    await arrange(page, { groupBy: null });
+    await open('/sammlung');
+    await cardInTheMiddle(page);
+    await beginChoosing(page);
+    await expect(page.getByRole('button', { name: 'Fertig' })).toBeVisible();
+    await page.waitForTimeout(300);
+    await beginLineAt(page, 160);
+    const [gone, stays, alsoGone] = await page.evaluate<string[]>(`[...document.querySelectorAll('main li[data-index]')]
     .filter((line) => line.getBoundingClientRect().top > 155)
     .map((line) => line.textContent.match(/passt (\\d+)/)[1])`);
-  const name = (number: string) => page.getByText(`${LONG_NAME} ${number}`, { exact: true });
-  const before = (await name(stays!).boundingBox())!.y;
-  for (const number of [gone!, alsoGone!]) await tap(page, name(number));
-  await tap(page, page.getByRole('button', { name: 'Löschen' }));
-  await expect(page.getByText('28 Karten', { exact: true }).first()).toBeAttached();
-  await page.waitForTimeout(400);
-  expect(Math.abs((await name(stays!).boundingBox())!.y - before)).toBeLessThan(2);
-});
+    const name = (number: string) => page.getByText(`${LONG_NAME} ${number}`, { exact: true });
+    const before = (await name(stays!).boundingBox())!.y;
+    for (const number of [gone!, alsoGone!]) await tap(page, name(number));
+    await tap(page, page.getByRole('button', { name: 'Löschen' }));
+    await expect(page.getByText('28 Karten', { exact: true }).first()).toBeAttached();
+    await page.waitForTimeout(400);
+    expect(Math.abs((await name(stays!).boundingBox())!.y - before)).toBeLessThan(2);
+  });
+}
 
 test('another order begins at its first card, also in pictures after coming back from a card', async ({
   open,

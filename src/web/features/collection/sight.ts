@@ -38,8 +38,9 @@ export interface SightOptions {
 
 const pixels = (length: string) => Number.parseFloat(length) || 0;
 
-/** How long something is kept where it is. */
+/** How long something is kept where it is once the list knows its place, and how long at most. */
 const PICTURES = 4;
+const MOST_PICTURES = 60;
 
 /** What lists showed when one went on to another screen, by history entry. */
 const left = new Map<string, readonly DrawnLine[]>();
@@ -66,9 +67,9 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
    */
   const back = items.length > 0 ? drawn[0]!.start - items[0]!.start : 0;
 
-  const look = (id: number | null, y = scrollY): Spot<number> | null => {
+  const look = (id: number | null, y = scrollY, height = innerHeight): Spot<number> | null => {
     const upper = y + covered();
-    const lower = y + innerHeight - pixels(getComputedStyle(box.current!).getPropertyValue('--totals'));
+    const lower = y + height - pixels(getComputedStyle(box.current!).getPropertyValue('--totals'));
     const first = virtualizer.getVirtualItemForOffset(upper)?.index ?? 0;
     const startAt = (index: number) => virtualizer.measurementsCache[index]!.start;
     const middleOf = (index: number) => (startAt(index) + virtualizer.measurementsCache[index]!.end) / 2;
@@ -92,9 +93,9 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
 
   /** What has to stay where it is. */
   const held = useRef<Spot | number | null>(start);
-  const hold = () => {
+  const hold = (height?: number) => {
     const y = placeOf(virtualizer);
-    return held.current ?? ((y > 0 && look(null, y)) || y);
+    return held.current ?? ((y > 0 && look(null, y, height)) || y);
   };
 
   const correct = useEffectEvent(() => {
@@ -106,21 +107,34 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     const by = Math.round(top - covered() - spot.below);
     if (by !== 0) movePage(scrollY + back + by);
   });
+  /** Whether the list knows where the page is. Until then it does not make up for lines of another height than expected. */
+  const isHeard = useEffectEvent(() => Math.abs(scrollY + back - virtualizer.scrollOffset!) <= 1);
+  /** Tells the list how high its lines are now. The browser does so as well, but Safari often some pictures later. */
+  const measure = () => {
+    for (const element of virtualizer.elementsCache.values()) {
+      if (!element.isConnected) continue;
+      const height = virtualizer.options.measureElement(element, undefined, virtualizer);
+      virtualizer.resizeItem(virtualizer.indexFromElement(element), height);
+    }
+  };
   const frame = useRef(0);
-  /** Keeps it there for a few pictures. Safari does not always tell with the first one that lines have got another height. */
+  /** Keeps it there until the list knows its place, and a few pictures more. */
   const holdOn = useEffectEvent((spot: Spot | number | null) => {
     held.current = spot;
+    measure();
     let shown = 0;
+    let still = 0;
     const next = () => {
       correct();
       shown++;
-      if (shown < PICTURES) frame.current = requestAnimationFrame(next);
+      still = isHeard() ? still + 1 : 0;
+      if (still < PICTURES && shown < MOST_PICTURES) frame.current = requestAnimationFrame(next);
       else held.current = null;
     };
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(next);
   });
-  const stay = () => holdOn(hold());
+  const stay = (height?: number) => holdOn(hold(height));
   useImperativeHandle(sight, () => ({ look, hold, stay }));
 
   const [key] = useState(() => router.place().key);
@@ -151,7 +165,12 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     const wasSeen = isAmong(linesBetween(was.drawn, wasAt + covered(), wasAt + innerHeight), was.active);
     const isDeleted = was.active !== null && lineOf(lines, was.active) < 0;
     if (was.active === active || isDeleted) {
-      if (was.view !== view || held.current !== null) return;
+      if (was.view !== view) {
+        // Someone who asks for something else is led to its beginning.
+        held.current = null;
+        return;
+      }
+      if (held.current !== null) return;
       // While one scrolls nobody notices, and a finger on the glass would pull the page back. The arrow keys do need it.
       if (virtualizer.isScrolling && !wasSeen) return;
       holdOn(steady(was.drawn, wasAt));
@@ -173,16 +192,24 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     if (was.lines === lines || isDeleted) holdOn(look(active ?? was.active, y));
   });
 
-  const width = useRef(innerWidth);
+  const size = useRef({ width: innerWidth, height: innerHeight });
   const onResize = useEffectEvent(() => {
+    const was = size.current;
+    size.current = { width: innerWidth, height: innerHeight };
     // The bars of the browser come and go while one scrolls. They only change the height.
-    if (width.current === innerWidth) return;
-    width.current = innerWidth;
-    stay();
+    if (was.width === innerWidth) return;
+    // Something one has seen, and has room in the other window.
+    stay(Math.min(was.height, innerHeight));
   });
   useEffect(() => {
-    const listen = () => onResize();
-    addEventListener('resize', listen);
-    return () => removeEventListener('resize', listen);
+    const over = new AbortController();
+    const { signal } = over;
+    addEventListener('resize', () => onResize(), { signal });
+    // Whoever scrolls goes on to other cards.
+    const letGo = () => {
+      held.current = null;
+    };
+    for (const type of ['touchmove', 'wheel']) addEventListener(type, letGo, { signal, passive: true });
+    return () => over.abort();
   }, []);
 };
