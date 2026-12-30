@@ -274,18 +274,20 @@ describe('what can go wrong', () => {
 
 test('other cards or another order begin at the first one, another column leaves everything where it is', async () => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -1000));
-  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
   onTestFinished(() => void vi.restoreAllMocks());
   const settings = config({ columns: ['name', 'value'] });
   const { user } = await openEvaluation(reportPath(settings), { device: 'desktop' });
   const table = await screen.findByRole('table', { name: 'Karten' });
+  window.scrollTo(0, 1000);
   act(() => router.rename(reportPath({ ...settings, columns: ['name', 'value', 'set'] })));
-  await user.click(await within(table).findByRole('button', { name: 'Set' }));
-  await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+  const head = await within(table).findByRole('button', { name: 'Set' });
+  expect(scrollY).toBe(1000);
+  await user.click(head);
+  await waitFor(() => expect(scrollY).toBe(0));
   expect(shownView().config.sort).toEqual([{ field: 'set', dir: 'asc' }]);
-  expect((scroll.mock.contexts[0] as Element).contains(table)).toBe(true);
+  window.scrollTo(0, 1000);
   act(() => router.rename(reportPath({ ...shownView().config, search: 'a' })));
-  await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(scrollY).toBe(0));
 });
 
 test('searching changes the report after a short pause, without a new step', async () => {

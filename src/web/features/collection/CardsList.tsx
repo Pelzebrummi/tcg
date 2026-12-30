@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { cx } from '../../ui/cx.ts';
+import { startOver } from '../../ui/startOver.ts';
 import css from './CardsList.module.css';
 import { Divider } from './Divider.tsx';
 import type { CardGroup, Line } from './lines.ts';
@@ -58,10 +59,8 @@ export const CardsList = ({ lines, view, folded, onFold, usualHeight, active, si
   });
 
   const fold = (id: string, button: HTMLElement) => {
-    const section = button.closest('section')!;
-    const isHeld = section.firstElementChild!.getBoundingClientRect().top > section.getBoundingClientRect().top + 1;
     // A divider that is held at the top of the window stays there when the cards behind it disappear.
-    if (isHeld) section.scrollIntoView();
+    startOver(button.closest('section'));
     onFold(id);
   };
 

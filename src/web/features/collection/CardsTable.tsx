@@ -3,6 +3,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import { cardsText } from '#shared/counts.ts';
 import type { ReportField, Totals } from '#shared/report/field.ts';
 import { cx } from '../../ui/cx.ts';
+import { movePage } from '../../ui/longList.ts';
 import { useSideways } from '../reports/sideways.ts';
 import type { Sort } from './arrange.ts';
 import css from './CardsTable.module.css';
@@ -83,7 +84,7 @@ export const CardsTable = ({
   const fold = (id: string) => {
     const above = startOf(lines.findIndex(({ key }) => key === id)) - scrollY - head!.getBoundingClientRect().bottom;
     // A divider that is held below the head stays there when the cards behind it disappear.
-    if (above < 0) window.scrollBy(0, above);
+    if (above < 0) movePage(scrollY + above);
     onFold(id);
   };
 

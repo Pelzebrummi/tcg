@@ -1,4 +1,3 @@
-import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useLayoutEffect, useState } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
@@ -6,6 +5,7 @@ import { cardPath, router } from '../../app/router.ts';
 import { CardPicture } from '../../ui/CardPicture.tsx';
 import { cx } from '../../ui/cx.ts';
 import { Link } from '../../ui/Link.tsx';
+import { useLongList } from '../../ui/longList.ts';
 import { usePictureGrid } from '../../ui/usePictureGrid.ts';
 import css from './CardGrid.module.css';
 
@@ -42,7 +42,7 @@ export const CardGrid = ({ prints, pieces }: CardGridProps) => {
   const { perLine, width } = usePictureGrid(box);
   const height = Math.round((width * 88) / 63) + CAPTION;
   const [top, setTop] = useState(0);
-  const lines = useWindowVirtualizer({
+  const lines = useLongList({
     count: Math.ceil(prints.length / perLine),
     estimateSize: () => height,
     overscan: 4,

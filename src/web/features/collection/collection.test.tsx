@@ -830,17 +830,17 @@ test('a table that was scrolled sideways is like that again after coming back', 
 
 test('another order begins at its first card, but nobody loses the place because of a column in another window', () => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -1000));
-  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
   onTestFinished(() => void vi.restoreAllMocks());
   const arrangement: Partial<Arrangement> = { sort: { field: 'name', dir: 'asc' }, columns: ['set', 'price'] };
   open(few, { arrangement });
+  window.scrollTo(0, 1000);
   expect(screen.queryByRole('columnheader', { name: /Zustand/ })).toBeNull();
   localStorage.setItem('kartei-collection', JSON.stringify({ ...arrangement, columns: ['set', 'price', 'condition'] }));
   act(() => void dispatchEvent(new StorageEvent('storage', { key: 'kartei-collection' })));
   screen.getByRole('columnheader', { name: /Zustand/ });
-  expect(scroll).not.toHaveBeenCalled();
+  expect(scrollY).toBe(1000);
   fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: 'Preis' }));
-  expect(scroll).toHaveBeenCalledOnce();
+  expect(scrollY).toBe(0);
 });
 
 test('while cards are being chosen, a click never leads away from them', () => {

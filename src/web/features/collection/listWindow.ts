@@ -1,6 +1,7 @@
-import { useWindowVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
+import type { Virtualizer } from '@tanstack/react-virtual';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { router } from '../../app/router.ts';
+import { useLongList } from '../../ui/longList.ts';
 import { type Line, lineOf } from './lines.ts';
 import { type SightOptions, useSight } from './sight.ts';
 
@@ -21,7 +22,7 @@ export interface ListWindowOptions extends Omit<SightOptions, 'virtualizer' | 's
 export const useListWindow = ({ lines, view, box, heightOf, measure, active, sight }: ListWindowOptions) => {
   const [start] = useState(() => sight.current?.hold() ?? router.scrollOf(router.place()));
   const [margin, setMargin] = useState(0);
-  const virtualizer: Virtualizer<Window, Element> = useWindowVirtualizer({
+  const virtualizer: Virtualizer<Window, Element> = useLongList({
     count: lines.length,
     getItemKey: useCallback((index: number) => lines[index]!.key, [lines]),
     estimateSize: (index) => heightOf(lines[index]!),

@@ -85,12 +85,14 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Am Telefon merkt sich jeder Reiter, wo man in ihm war (`router.switchTab(path)`). Ein Tipp auf den offenen führt an
   seinen Anfang. `router.tab(path)` beginnt einen Bereich von vorn, wie die Seitenleiste am Desktop.
 - Ansichten stehen in `src/web/app/routes.tsx` und bekommen die Teile der Adresse als Props.
-- Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useWindowVirtualizer` mit
+- Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useLongList` mit
   `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet. Tabellen, die sich seitwärts schieben
   lassen, nehmen `useSideways`.
 - Die Karten der Sammlung, auf die man schaut, bleiben mit `useSight`, wo sie sind, auch wenn daneben Einzelheiten
   erscheinen, das Fenster eine andere Breite bekommt oder ein anderes Gerät Karten hinzufügt.
 - Wer andere Karten oder eine andere Reihenfolge verlangt, beginnt wieder am Anfang der Liste. Dafür sorgt `useStartOver`.
+- Ändert sich eine lange Liste im selben Moment, verschiebt nur `movePage` die Seite. Von jedem anderen Sprung erfährt
+  die Liste erst mit dem nächsten Bild, und bis dahin holt sie die Seite an die alte Stelle zurück.
 - Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
   und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
   unten verdeckt.
@@ -225,8 +227,8 @@ Karten heißen „verschiedene Karten“.
   Kartenbilder, weil ihr AVIF fehlt. Für ganze Abläufe gibt `openApp(adresse, { size, theme, engine })` eine Seite von
   Playwright zurück.
 - `node tools/demo/seed.ts <Datenordner>` füllt einen Ordner mit Katalog mit einer Beispielsammlung.
-  `node tools/demo/server.ts <Datenordner> --port 4300 --web 5300` startet Kartei darauf. Herunter lädt das nur
-  Kartenbilder, Aufgaben und Kartenerkennung sind dabei nur gespielt.
+  `node tools/demo/server.ts <Datenordner> --port 4300 --web 5300` startet Kartei darauf. Aus dem Internet kommen dabei
+  nur Kartenbilder; Aufgaben und Kartenerkennung sind gespielt.
 - Tests benutzen `src/web/testing.tsx`: `show(<Ansicht />)`, `fakeServer({ 'GET /api/…': antwort })`,
   `setCollection(zeilen)`, `samplePrint()`, dazu `sampleRow()` aus `src/shared/report/sample.ts`.
 - Auf dem Telefon auch mit 28, 34, 45 und 53 Pixeln Grundgröße prüfen und quer mit 193 Pixeln Höhe, so viel lässt die

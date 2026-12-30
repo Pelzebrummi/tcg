@@ -8,7 +8,7 @@ import { useKept, useWide } from '../../app/screen.ts';
 import { Button, IconButton } from '../../ui/Button.tsx';
 import { cx } from '../../ui/cx.ts';
 import { Screen } from '../../ui/Screen.tsx';
-import { useStartOver } from '../../ui/startOver.ts';
+import { startOver, useStartOver } from '../../ui/startOver.ts';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
 import { usePictureGrid } from '../../ui/usePictureGrid.ts';
 import { type EditRequest, EditSheet } from '../entry/EditSheet.tsx';
@@ -246,7 +246,7 @@ export default function CollectionScreen() {
         isFolded={cards.isAllFolded}
         onFoldAll={(fold) => {
           cards.foldAll(fold);
-          if (fold) place?.scrollIntoView();
+          if (fold) startOver(place);
           arrangeSheet.close();
         }}
       />

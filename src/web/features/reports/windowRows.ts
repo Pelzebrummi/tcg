@@ -1,6 +1,7 @@
-import { useWindowVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
+import type { VirtualItem } from '@tanstack/react-virtual';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { router, usePlace } from '../../app/router.ts';
+import { useLongList } from '../../ui/longList.ts';
 
 /** Heights of rows that were on screen, by history entry. With them going back ends at the same row. */
 const measured = new Map<string, VirtualItem[]>();
@@ -34,7 +35,7 @@ export const useWindowRows = <E extends HTMLElement>({
   const [id] = useState(() => `${place.key}/${name}`);
   const box = useRef<E>(null);
   const [top, setTop] = useState(0);
-  const rows = useWindowVirtualizer({
+  const rows = useLongList({
     count,
     getItemKey: keyOf,
     estimateSize: () => size,

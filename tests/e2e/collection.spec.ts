@@ -3,6 +3,7 @@ import { expect, type Person, test } from './kartei.ts';
 
 const SILVARRO = { printKey: 'pokemon/german/perfect-order/012', variantKey: 'holo' };
 const ZYGARDE = { printKey: 'pokemon/german/perfect-order/120', variantKey: 'holo' };
+const JOHNNY = { printKey: 'cyberpunk/MS01-WNC/beta/011', variantKey: 'foil' };
 
 const quantity = async (page: Page, id: number) => {
   const { rows } = await (await page.request.get('/api/collection')).json();
@@ -227,6 +228,43 @@ test('another order begins at its first card, also after its sheet is closed', a
   await expect(sheet).toBeHidden();
   await page.waitForTimeout(300);
   expect(await page.evaluate('scrollY')).toBeLessThan(250);
+});
+
+test('what a search finds begins at its first card, however far one has scrolled', async ({ open, page, person }) => {
+  await addMany(person);
+  // On a phone they take more lines than the list expects of a card it has not drawn yet.
+  const name = 'Selten gewordene Karte mit einem Namen, der in keine einzelne Zeile passt';
+  for (let at = 1; at <= 15; at++) {
+    const manual = { game: 'pokemon', name: `${name} ${at}`, setName: 'Von Hand', number: `${at}`, rarity: null };
+    await person.add({ manual, condition: 'NM', lang: 'de' });
+  }
+  await open('/sammlung');
+  await expect(page.locator('main a[href^="/sammlung/"]').first()).toBeVisible();
+  // Further than the hits reach.
+  await page.evaluate('scrollTo(0, 3000)');
+  await page.waitForTimeout(300);
+  await page.getByRole('searchbox').fill('selten');
+  await expect(page.getByText('15 Karten', { exact: true }).first()).toBeAttached();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate('scrollY')).toBeLessThan(250);
+  await expect(page.getByText(`${name} 1`, { exact: true }).first()).toBeInViewport();
+});
+
+test('a group that is folded by its held divider leaves the divider where it is', async ({ open, page, person }) => {
+  await addMany(person);
+  // Worth more, so their group is the first one.
+  for (let at = 1; at <= 40; at++) await person.add({ ...JOHNNY, location: `Fach ${at}` });
+  await arrange(page, { view: 'pictures', groupBy: 'set' });
+  await open('/sammlung');
+  await cardInTheMiddle(page);
+  await page.waitForTimeout(300);
+  const divider = page.locator('main').getByRole('button', { name: /^Welcome to Night City/ });
+  const before = await divider.boundingBox();
+  expect(before!.y).toBeLessThan(220);
+  await divider.click();
+  await expect(divider).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(300);
+  expect(Math.abs((await divider.boundingBox())!.y - before!.y)).toBeLessThanOrEqual(1);
 });
 
 test('the details beside the table can be closed in a high window', async ({ open, page, person, isMobile }) => {

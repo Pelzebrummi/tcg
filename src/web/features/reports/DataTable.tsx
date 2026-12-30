@@ -4,6 +4,7 @@ import { type CSSProperties, type MouseEvent, type ReactNode, useRef } from 'rea
 import type { ReportConfig } from '#shared/report/config.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import { cx } from '../../ui/cx.ts';
+import { movePage } from '../../ui/longList.ts';
 import css from './DataTable.module.css';
 import { useSideways } from './sideways.ts';
 import { useWindowRows } from './windowRows.ts';
@@ -104,7 +105,7 @@ export const DataTable = <T,>({ label, columns, rows, keyOf, sort, onSort, onOpe
     onSort(field, add);
     // Someone who is far down wants to see what comes first now.
     const above = box.current!.getBoundingClientRect().top - head.current!.getBoundingClientRect().bottom;
-    if (above < 0) window.scrollBy(0, above);
+    if (above < 0) movePage(scrollY + above);
   };
   const open = (event: MouseEvent, row: T) => {
     const isLink = (event.target as Element).closest('a, button') !== null;

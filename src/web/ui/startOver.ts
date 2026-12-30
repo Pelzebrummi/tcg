@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { movePage } from './longList.ts';
 
 /**
  * Leads back to the start of a list, for someone who has scrolled down and now looks for something else. The
@@ -7,7 +8,8 @@ import { useLayoutEffect, useRef } from 'react';
 export const startOver = (list: HTMLElement | null): void => {
   if (!list) return;
   const covered = Number.parseFloat(getComputedStyle(list).scrollMarginTop) || 0;
-  if (list.getBoundingClientRect().top < covered) list.scrollIntoView();
+  const { top } = list.getBoundingClientRect();
+  if (top < covered) movePage(scrollY + top - covered);
 };
 
 /** The same as soon as a list shows other cards or another order. `shown` stands for both. */

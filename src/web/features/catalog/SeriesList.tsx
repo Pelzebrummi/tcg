@@ -1,4 +1,3 @@
-import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { SetInfo } from '#shared/api.ts';
 import { cardsText } from '#shared/counts.ts';
@@ -7,6 +6,7 @@ import { setName } from '#shared/names.ts';
 import { router, setPath } from '../../app/router.ts';
 import { useWide } from '../../app/screen.ts';
 import { List, Row } from '../../ui/List.tsx';
+import { useLongList } from '../../ui/longList.ts';
 import { Paper } from '../../ui/Paper.tsx';
 import { Progress } from '../../ui/Progress.tsx';
 import css from './SeriesList.module.css';
@@ -42,7 +42,7 @@ export const SeriesList = ({ series }: { series: readonly Series[] }) => {
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const rowHeight = useWide() ? 53 : 62;
-  const cards = useWindowVirtualizer({
+  const cards = useLongList({
     count: series.length,
     getItemKey: (index) => keyOf(series[index]!),
     estimateSize: (index) => heights.get(keyOf(series[index]!)) ?? 48 + rowHeight * series[index]!.sets.length,
