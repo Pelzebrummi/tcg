@@ -17,7 +17,7 @@ const print = samplePrint({
   variants: [normal!, { ...reverse!, image: 'bild-reverse' }],
   published: [
     {
-      ...{ variantKey: 'normal', source: 'cardmarket', currency: 'EUR', day: SAMPLE_DAY },
+      ...{ variantKey: 'normal', source: 'cardmarket', currency: 'EUR' },
       ...{ trend: 460, avg7: 450, avg30: 431, avg: 422, low: 150 },
     },
   ],
@@ -89,7 +89,7 @@ describe('prices', () => {
 
   test('figures from the USA stay in dollars', async () => {
     const american = {
-      ...{ variantKey: 'normal', source: 'tcgplayer' as const, currency: 'USD' as const, day: SAMPLE_DAY },
+      ...{ variantKey: 'normal', source: 'tcgplayer' as const, currency: 'USD' as const },
       ...{ trend: 161, avg7: null, avg30: null, avg: null, low: 70 },
     };
     server({ ...print, published: [...print.published, american] });

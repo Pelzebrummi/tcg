@@ -35,6 +35,17 @@
   white-space: pre-line;
 }
 
+@container style(--large-text: 1px) {
+  .fact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .fact dt {
+    max-width: none;
+  }
+}
+
 /* On a wide card the value would be far away from its name. */
 @media (min-width: 1024px) {
   .fact:not(.stacked) {

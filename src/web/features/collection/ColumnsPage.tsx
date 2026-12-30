@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button.tsx';
 import { Choice, Choices } from '../../ui/Choice.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { SheetFooter } from '../../ui/Sheet.tsx';
+import { Steady } from '../../ui/Steady.tsx';
 import { fieldSections, useReportFields } from '../filter/filters.ts';
 import { OrderedFields } from '../reports/OrderedFields.tsx';
 import css from './ArrangeSheet.module.css';
@@ -28,21 +29,23 @@ export const ColumnsPage = ({ rows, columns, onChange }: ColumnsPageProps) => {
           <OrderedFields fields={chosen} least={0} onChange={onChange} />
         </Paper>
       )}
-      {fieldSections(fields, 'column', rows, gameNames, columns).map(({ title, fields: offered }) => (
-        <Choices key={title} label={title}>
-          {offered.map(
-            ({ id, label }) =>
-              id !== 'name' && (
-                <Choice
-                  key={id}
-                  title={label}
-                  checked={columns.includes(id)}
-                  onChange={(isOn) => onChange(isOn ? [...columns, id] : columns.filter((other) => other !== id))}
-                />
-              ),
-          )}
-        </Choices>
-      ))}
+      <Steady className={css.page}>
+        {fieldSections(fields, 'column', rows, gameNames, columns).map(({ title, fields: offered }) => (
+          <Choices key={title} label={title}>
+            {offered.map(
+              ({ id, label }) =>
+                id !== 'name' && (
+                  <Choice
+                    key={id}
+                    title={label}
+                    checked={columns.includes(id)}
+                    onChange={(isOn) => onChange(isOn ? [...columns, id] : columns.filter((other) => other !== id))}
+                  />
+                ),
+            )}
+          </Choices>
+        ))}
+      </Steady>
       <SheetFooter>
         <Button wide onClick={() => onChange(USUAL_COLUMNS)}>
           Übliche Spalten

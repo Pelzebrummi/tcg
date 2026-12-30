@@ -19,7 +19,7 @@ export interface TickableProps {
 /** Makes everything inside one large check box, while several cards are being chosen. */
 export const Tickable = ({ isChosen, onToggle, children }: TickableProps) => (
   <label className={css.tickable}>
-    <input type="checkbox" className="visually-hidden" checked={isChosen} onChange={onToggle} />
+    <input type="checkbox" className={css.input} checked={isChosen} onChange={onToggle} />
     {children}
   </label>
 );

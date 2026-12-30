@@ -7,6 +7,7 @@ import { dayOf } from '#shared/days.ts';
 import { useAction } from '../../app/action.ts';
 import { changeMany, toastWithUndo } from '../../app/changes.ts';
 import { useSettings } from '../../app/queries.ts';
+import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
 import {
   DateField,
@@ -20,10 +21,11 @@ import {
   TextArea,
   TextField,
 } from '../../ui/fields.tsx';
-import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
+import { Sheet, type SheetControl, SheetFooter, useCloseSheet } from '../../ui/Sheet.tsx';
 import { usePlaces } from '../entry/EntryForm.tsx';
 import css from './BulkSheet.module.css';
 import { inParts } from './bulk.ts';
+import type { Bulk } from './selection.ts';
 
 type Values = Required<BulkPatch['patch']>;
 
@@ -39,6 +41,10 @@ const PARTS = {
   quantity: ['quantity'],
 } as const satisfies Record<string, readonly (keyof Values)[]>;
 type Part = keyof typeof PARTS;
+interface Entered extends Bulk {
+  on: ReadonlySet<Part>;
+  values: Values;
+}
 
 /** The value that all chosen entries have in common. */
 const common = <K extends keyof Values>(rows: readonly CollectionRow[], field: K): Values[K] | null => {
@@ -67,19 +73,26 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
   const { defaultCondition } = useSettings();
   const places = usePlaces();
   const [isSaving, run] = useAction();
-  const [on, setOn] = useState<ReadonlySet<Part>>(new Set());
+  const close = useCloseSheet();
+  const again = useReturned<Entered>('bulk');
+  const [on, setOn] = useState<ReadonlySet<Part>>(again?.on ?? new Set());
   const [wrong, setWrong] = useState<ReadonlySet<Part>>(new Set());
-  const [values, setValues] = useState<Values>(() => ({
-    condition: common(rows, 'condition') ?? defaultCondition,
-    location: common(rows, 'location'),
-    note: common(rows, 'note'),
-    grader: common(rows, 'grader'),
-    grade: common(rows, 'grade'),
-    paid: common(rows, 'paid'),
-    paidOn: common(rows, 'paidOn'),
-    ownPrice: common(rows, 'ownPrice'),
-    quantity: common(rows, 'quantity') ?? 1,
-  }));
+  const [values, setValues] = useState<Values>(
+    () =>
+      again?.values ?? {
+        condition: common(rows, 'condition') ?? defaultCondition,
+        location: common(rows, 'location'),
+        note: common(rows, 'note'),
+        grader: common(rows, 'grader'),
+        grade: common(rows, 'grade'),
+        paid: common(rows, 'paid'),
+        paidOn: common(rows, 'paidOn'),
+        ownPrice: common(rows, 'ownPrice'),
+        quantity: common(rows, 'quantity') ?? 1,
+      },
+  );
+  const entered: Entered | null = on.size > 0 && !isSaving ? { ids: rows.map(({ id }) => id), on, values } : null;
+  const settle = useUnsaved('bulk', entered, 'Änderungen nicht gespeichert');
   const change = (changes: Partial<Values>) => setValues((now) => ({ ...now, ...changes }));
   const report = (part: Part) => (isValid: boolean) =>
     setWrong((now) => (isValid ? now.difference(new Set([part])) : now.union(new Set([part]))));
@@ -98,7 +111,8 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
       rows.map(({ id }) => id),
       (ids) => changeMany({ ids, patch }),
     );
-    onSaved();
+    settle();
+    close(onSaved);
     toastWithUndo(`${cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0))} geändert`, ...results);
   };
 
@@ -132,13 +146,13 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
             <TextArea value={values.note ?? ''} onChange={(note) => change({ note: note || null })} maxLength={2000} />
           </Field>
         </Switched>
-        <Switched label="Bewertung" {...part('grading')}>
-          <Field label="Bewertet von">
+        <Switched label="Grading" {...part('grading')}>
+          <Field label="Gegradet von">
             <Select
               value={values.grader ?? ''}
               onChange={(grader) => change(grader ? { grader } : { grader: null, grade: null })}
               options={[
-                { value: '', label: 'nicht bewertet' },
+                { value: '', label: 'nicht gegradet' },
                 ...[...new Set([...GRADERS, ...(values.grader ? [values.grader] : [])])].map((name) => ({
                   value: name,
                   label: name,
@@ -171,8 +185,9 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
         <Switched label="Eigener Preis" {...part('ownPrice')}>
           <Field label="Preis für ein Stück" note="Zählt statt des Marktpreises.">
             <MoneyField
+              withoutZero
               value={values.ownPrice}
-              onChange={(ownPrice) => change({ ownPrice: ownPrice || null })}
+              onChange={(ownPrice) => change({ ownPrice })}
               onValid={report('ownPrice')}
             />
           </Field>
@@ -203,6 +218,7 @@ export interface BulkSheetProps {
   sheet: SheetControl<undefined>;
   /** The chosen entries. */
   rows: readonly CollectionRow[];
+  /** Called when everything is saved and the form is still open. */
   onSaved: () => void;
 }
 

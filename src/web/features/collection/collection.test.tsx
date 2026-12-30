@@ -213,9 +213,28 @@ describe('several cards', () => {
   });
 });
 
+test('a form for several cards that was closed too early comes back with the same cards', async () => {
+  fakeServer();
+  open(few);
+  fireEvent.click(within(row(tableIds()[1]!)).getByRole('checkbox'));
+  fireEvent.click(within(row(tableIds()[2]!)).getByRole('checkbox'));
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Lagerort' }));
+  fireEvent.change(screen.getByLabelText('Neuer Lagerort'), { target: { value: 'Ordner 9' } });
+  const title = screen.getByRole('dialog').textContent.split(' bearbeiten')[0];
+  // The selection ends as well.
+  act(() => router.closeSheet(2));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  fireEvent.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+  expect((await screen.findByLabelText<HTMLInputElement>('Neuer Lagerort')).value).toBe('Ordner 9');
+  expect(screen.getByRole('dialog').textContent).toContain(`${title} bearbeiten`);
+  expect(title).toMatch(/^\d+ Karten$/);
+});
+
 describe('without the detour over its page', () => {
   const card = sampleRow({ quantity: 2 });
-  const swipe = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  /** Presses an action of the first card. */
+  const swipe = (name: string) => fireEvent.click(screen.getAllByText(name)[0]!);
 
   test('a card gets one more piece, and loses it again when that cannot be saved', async () => {
     let refuse = () => {};
@@ -241,7 +260,7 @@ describe('without the detour over its page', () => {
       'POST /api/changes/7/undo': { changeId: 8, rows: [card], removed: [] },
     });
     open([other, card], { width: PHONE });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Löschen' })[0]!);
+    swipe('Löschen');
     // Without waiting for the server.
     expect(screen.queryByText('Flammpfote')).toBe(null);
     expect(screen.getByText('Bleibt')).toBeTruthy();
@@ -289,18 +308,45 @@ describe('by keyboard', () => {
     expect(router.place().path).toBe(`/sammlung/${ids[0]}`);
   });
 
-  test('deleting goes on with the next card', async () => {
-    const server = fakeServer({
-      'POST /api/entries/remove': ({ body }: Call) => ({ changeId: 7, rows: [], removed: body.ids }),
-    });
+  const deleting = () =>
+    fakeServer({ 'POST /api/entries/remove': ({ body }: Call) => ({ changeId: 7, rows: [], removed: body.ids }) });
+
+  test('deleting goes on with the next card, but never deletes that one because the key is held', async () => {
+    const server = deleting();
     open(few);
     const ids = tableIds();
     press('ArrowDown');
     press('Delete');
+    press('Delete', { repeat: true });
+    // Somebody who corrects a search text does not mean the cards.
+    press('Backspace');
     expect(tableIds()).toEqual(ids.slice(1));
     expect(activeId()).toBe(ids[1]);
     expect(await screen.findByRole('button', { name: 'Rückgängig' })).toBeTruthy();
-    expect(server.sent('POST /api/entries/remove')[0]!.body).toEqual({ ids: [ids[0]] });
+    expect(server.sent('POST /api/entries/remove').map(({ body }) => body)).toEqual([{ ids: [ids[0]] }]);
+  });
+
+  test('chosen cards nobody sees are not deleted', async () => {
+    const server = deleting();
+    open(few);
+    press('ArrowDown');
+    press(' ');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'gibt es nicht' } });
+    await waitFor(() => expect(tableIds()).toEqual([]));
+    press('Delete');
+    expect(server.sent('POST /api/entries/remove')).toEqual([]);
+  });
+
+  test('a deleted card needs no number any more that was just tapped', async () => {
+    const user = userEvent.setup();
+    const server = deleting();
+    open(few, { width: 1440 });
+    fireEvent.click(row(tableIds()[0]!));
+    await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
+    press('Delete');
+    expect(await screen.findByRole('button', { name: 'Rückgängig' })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(server.calls.filter(({ method }) => method === 'PATCH')).toEqual([]);
   });
 });
 
@@ -309,6 +355,15 @@ test('a click opens the page of a card, and its details beside the table when th
   const [first] = tableIds();
   fireEvent.click(row(first!));
   expect(router.place().path).toBe(`/sammlung/${first}`);
+});
+
+test('while cards are being chosen, a click never leads away from them', () => {
+  open(few);
+  const [first, second] = tableIds();
+  fireEvent.click(within(row(first!)).getByRole('checkbox'));
+  fireEvent.click(row(second!));
+  expect(router.place().path).toBe('/sammlung');
+  expect(chosenIds()).toEqual([first, second]);
 });
 
 test('with room beside the table a click shows the details there', () => {

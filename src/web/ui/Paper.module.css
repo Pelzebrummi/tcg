@@ -26,6 +26,15 @@
 .padded {
   padding: 14px 16px 16px;
 }
+@container style(--large-text: 1px) {
+  .head {
+    flex-wrap: wrap;
+  }
+  .aside {
+    flex-shrink: 1;
+    margin-left: auto;
+  }
+}
 
 /* ---- Tabs ------------------------------------------------------------------------------------------------------- */
 
@@ -48,7 +57,8 @@
   border-radius: var(--radius-tab) var(--radius-tab) 0 0;
   background: color-mix(in oklab, var(--card) 42%, var(--page));
   color: var(--ink-2);
-  font: 600 1.06rem / 1 var(--font-label);
+  /* No larger than the width of a tab and its height allow, whatever text size is set in iOS. */
+  font: 600 min(1.06rem, 6.8vw, 30px) / 1 var(--font-label);
   white-space: nowrap;
 }
 .tab[aria-pressed="true"] {
@@ -58,8 +68,14 @@
 .tab:active {
   color: var(--pen);
 }
+/* A finger may land a little too low, where the card is still empty. A tap on the active tab does nothing anyway. */
+.tab[aria-pressed="false"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -6px;
+}
 
-/* The active tab grows out of the card with a rounded foot on both sides. */
+/* The active tab grows out of the card with a rounded foot on both sides, which stand on its neighbours. */
 .tab[aria-pressed="true"]::before,
 .tab[aria-pressed="true"]::after {
   content: "";
@@ -68,6 +84,7 @@
   z-index: 1;
   width: 8px;
   height: 8px;
+  pointer-events: none;
 }
 .tab[aria-pressed="true"]::before {
   right: 100%;

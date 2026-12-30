@@ -10,6 +10,16 @@
   outline: 3px solid var(--pen);
   outline-offset: -3px;
 }
+/* The real input fills its card unseen. So the browser scrolls to the card when it gets the focus by a key. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
 .tick {
   color: var(--pen);
 }

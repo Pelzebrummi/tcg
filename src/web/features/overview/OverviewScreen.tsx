@@ -4,6 +4,7 @@ import { router } from '../../app/router.ts';
 import { IconButton } from '../../ui/Button.tsx';
 import { Screen } from '../../ui/Screen.tsx';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
+import { Danger } from '../settings/Danger.tsx';
 import { Distribution } from './Distribution.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
 import { Movers } from './Movers.tsx';
@@ -24,6 +25,7 @@ export default function OverviewScreen() {
         />
       }
     >
+      <Danger />
       {!isLoaded ? (
         error ? (
           <ErrorState error={error} onRetry={reload} />

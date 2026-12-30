@@ -67,8 +67,10 @@ export const useCardKeys = (options: CardKeysOptions): void => {
     else if (key === 'Escape') {
       if (options.isChoosing) act(choosing.end);
       else if (active !== null) act(() => onActivate(null));
-    } else if (key === 'Delete' || key === 'Backspace') act(options.onRemove);
-    else if (active === null) return;
+    } else if (key === 'Delete') {
+      // Held for too long, it would delete one card after the other.
+      if (!event.repeat) act(options.onRemove);
+    } else if (active === null) return;
     else if (key === ' ') act(() => choosing.toggle(active));
     else if (key === 'Enter') act(() => options.onOpen(active));
   });

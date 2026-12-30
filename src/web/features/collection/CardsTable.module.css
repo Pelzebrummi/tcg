@@ -179,9 +179,12 @@
 
 /* ---- Rows -------------------------------------------------------------------------------------------------------- */
 
-/* The margin is what head, divider, totals and the actions for chosen cards cover. */
 .body {
   align-content: start;
+}
+/* What head, divider, totals and the actions for chosen cards cover. Neither the arrow keys nor Tab lead behind it. */
+.body,
+.group button {
   scroll-margin: calc(var(--covered) + 86px) 0 84px;
 }
 .card {

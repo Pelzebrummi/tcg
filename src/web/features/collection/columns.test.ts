@@ -21,6 +21,15 @@ test('a few very long texts do not make a column wide, but every number fits int
   expect(idsOf('note', rows.slice(15))).toContain(19);
 });
 
+test('a figure with a decimal place is wider than a round one that is higher', () => {
+  const worth = [2000, 1244, 400, 875].map((value, id) => {
+    const card = sampleRow({ id, paid: 1000 });
+    return { ...card, price: { ...card.price, value } };
+  });
+  expect(worth.map((card) => field('gainPercent').raw(card))).toEqual(['100', '24,4', '-60', '-12,5']);
+  expect(idsOf('gainPercent', worth)).toEqual([1, 3]);
+});
+
 test('cards without a text say nothing about the width of a column', () => {
   const [first, ...others] = rows;
   expect(idsOf('note', [first!, ...others.map((row) => ({ ...row, note: null }))])).toEqual([first!.id]);

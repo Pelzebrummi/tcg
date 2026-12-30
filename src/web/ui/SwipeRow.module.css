@@ -44,6 +44,14 @@
   filter: brightness(0.85);
 }
 
+@container style(--large-text: 1px) {
+  .actions button {
+    width: auto;
+    min-width: 78px;
+    padding-inline: 10px;
+  }
+}
+
 /* With a mouse the same actions are buttons of the table. */
 @media (hover: hover) and (pointer: fine) {
   .row {

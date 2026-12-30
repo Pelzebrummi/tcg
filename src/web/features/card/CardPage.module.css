@@ -22,7 +22,7 @@
    * for itself. The size of the page must not depend on it, else the page would move behind the sheet.
    */
   :root:has(.actions) {
-    --action-bar: 72px;
+    --action-bar: clamp(72px, 72px + (1rem - 23px) * 6, 100px);
     scroll-padding-block: 60px calc(var(--bottom-inset) + 80px);
   }
   .page {
@@ -38,6 +38,20 @@
     padding-inline: var(--gutter);
     background: var(--page);
     box-shadow: 0 -1px 0 var(--edge);
+    font-size: var(--size-bar);
+    /* It follows the keyboard. */
+    transition: translate 200ms var(--ease);
+  }
+  /* The words of the button may take two lines. */
+  @container style(--large-text: 1px) {
+    .page {
+      padding-bottom: 100px;
+    }
+    .actions {
+      height: auto;
+      min-height: 72px;
+      padding-block: 10px;
+    }
   }
 }
 

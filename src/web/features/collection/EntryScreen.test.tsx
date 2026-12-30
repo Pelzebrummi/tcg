@@ -1,10 +1,10 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { CollectionRow } from '#shared/card.ts';
 import { sampleRow } from '#shared/report/sample.ts';
 import { router, usePlace } from '../../app/router.ts';
-import { fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
+import { type Call, fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
 import EntryScreen from './EntryScreen.tsx';
 
 const PATCH = 'PATCH /api/entries/1';
@@ -45,6 +45,25 @@ describe('the number of pieces', () => {
     expect(quantity()).toBe('4');
   });
 
+  test('counts every tap, however late the answers to the taps before arrive', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { sent, on } = server([row]);
+    on(PATCH, async ({ body }: Call) => {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return saved([{ ...row, quantity: body.quantity, updatedAt: `t${body.quantity}` }]);
+    });
+    show(<Page />);
+    for (let tap = 1; tap <= 8; tap++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Eins mehr' }));
+      await act(() => vi.advanceTimersByTimeAsync(1200));
+      expect(quantity()).toBe(String(1 + tap));
+    }
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(quantity()).toBe('9');
+    expect(sent(PATCH).at(-1)!.body).toEqual({ quantity: 9, seen: 't8' });
+  });
+
   test('goes back when the server refuses', async () => {
     const user = userEvent.setup();
     server([row]).on(PATCH, refusal(500, 'internal', 'Auf dem Server ist ein Fehler aufgetreten.'));
@@ -64,6 +83,32 @@ describe('the number of pieces', () => {
     act(() => router.tab('/sammlung'));
     await screen.findByText('Liste');
     await waitFor(() => expect(sent(PATCH).map(({ body }) => body.quantity)).toEqual([2]), { timeout: 300 });
+  });
+
+  test('is also saved when it was typed and the page is left without a word', async () => {
+    const user = userEvent.setup();
+    const { sent, on } = server([row]);
+    on(PATCH, saved([{ ...row, quantity: 7 }]));
+    show(<Page />);
+    const field = screen.getByRole('textbox', { name: 'Stückzahl' });
+    await user.clear(field);
+    await user.type(field, '7');
+    act(() => router.tab('/sammlung'));
+    await screen.findByText('Liste');
+    await waitFor(() => expect(sent(PATCH).map(({ body }) => body.quantity)).toEqual([7]));
+  });
+
+  test('never passes for one of what another device has saved while it was chosen', async () => {
+    const user = userEvent.setup();
+    const { sent, on } = server([row]);
+    on(PATCH, refusal(409, 'conflict', 'Der Eintrag wurde inzwischen geändert.'));
+    show(<Page />);
+    await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
+    act(() => setCollection([{ ...row, quantity: 9, updatedAt: '2026-12-29T18:00:00.000Z' }]));
+    await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
+    act(() => router.tab('/sammlung'));
+    await waitFor(() => expect(sent(PATCH)).toHaveLength(1));
+    expect(sent(PATCH)[0]!.body).toEqual({ quantity: 3, seen: row.updatedAt });
   });
 
   test('there and back again needs no request', async () => {

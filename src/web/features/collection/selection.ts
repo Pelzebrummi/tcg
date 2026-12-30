@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router, useSheet } from '../../app/router.ts';
 import { createStore, useStore } from '../../app/store.ts';
+import { useReturned } from '../../app/unsaved.ts';
 import { holdUpdates } from '../../app/update.ts';
 import { dismissToast } from '../../ui/Toaster.tsx';
 import { cardsBetween, type Line } from './lines.ts';
@@ -9,8 +10,13 @@ import { cardsBetween, type Line } from './lines.ts';
 export const SELECTION = 'auswahl';
 const NOTHING: ReadonlySet<number> = new Set();
 
-const createChoosing = () => {
-  const chosen = createStore(NOTHING);
+/** What a form for the chosen cards brings along when it is opened again. */
+export interface Bulk {
+  ids: readonly number[];
+}
+
+const createChoosing = (first: ReadonlySet<number>) => {
+  const chosen = createStore(first);
   /** The card touched last. A range begins there. */
   let anchor: number | null = null;
   const start = () => {
@@ -53,7 +59,8 @@ export type Choosing = ReturnType<typeof createChoosing>;
 /** Several cards for one action. Choosing is a step in the history like a sheet, so the back gesture ends it. */
 export const useSelection = () => {
   const { isOpen } = useSheet(SELECTION);
-  const [choosing] = useState(createChoosing);
+  const again = useReturned<Bulk>('bulk');
+  const [choosing] = useState(() => createChoosing(again ? new Set(again.ids) : NOTHING));
   const ids = useStore(choosing.chosen);
   useEffect(() => (isOpen ? holdUpdates() : undefined), [isOpen]);
   return { isChoosing: isOpen, chosen: isOpen ? ids : NOTHING, choosing };

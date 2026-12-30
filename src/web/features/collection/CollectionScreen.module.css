@@ -24,4 +24,9 @@
   .choosing {
     padding-bottom: 58px;
   }
+  @container style(--large-text: 1px) {
+    .choosing {
+      padding-bottom: 103px;
+    }
+  }
 }

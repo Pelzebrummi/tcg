@@ -84,14 +84,16 @@ export default function CollectionScreen() {
         }
         choosing.aim(row.id);
         if (hasRoomBeside) setActive(row.id);
+        else if (isChoosing) tick(row);
         else openPage(row);
       },
     };
-  }, [choosing, lines, hasRoomBeside, setActive]);
+  }, [choosing, isChoosing, lines, hasRoomBeside, setActive]);
   const chooseAll = (isAll: boolean) => choosing.set(isAll ? found.map(({ id }) => id) : []);
   const removeChosen = () => {
     const gone = isChoosing ? chosenRows : activeRow ? [activeRow] : [];
-    if (gone.length === 0) return;
+    // Without any hits, nobody sees that cards are still chosen.
+    if (gone.length === 0 || lines.length === 0) return;
     if (active !== null) setActive(cardInstead(lines, active, new Set(gone.map(({ id }) => id))));
     actions.remove(gone);
     choosing.end();

@@ -42,13 +42,14 @@ const longest = (rows: readonly CollectionRow[], field: ReportField): Collection
   return found ? [found.row] : [];
 };
 
-/** The highest figure of every kind: with a plus, a minus or a mark, and what stands in place of 0 or of none. */
-const highest = (rows: readonly CollectionRow[], field: NumberField): CollectionRow[] => {
+/** The widest figure of every kind: with a plus, a minus or a mark, and what stands in place of 0 or of none. */
+const widest = (rows: readonly CollectionRow[], field: NumberField): CollectionRow[] => {
   const found = new Map<string, { row: CollectionRow; size: number }>();
   for (const row of rows) {
     const value = field.read(row);
     const kind = value === null ? '' : `${Math.sign(value)} ${doubtOf(row)}`;
-    const size = Math.abs(value ?? 0);
+    // All amounts have two decimal places, so the highest is the widest. Otherwise 24,4 is wider than 100.
+    const size = field.kind === 'money' ? Math.abs(value ?? 0) : widthOf(field.show(row));
     if (size >= (found.get(kind)?.size ?? 0)) found.set(kind, { row, size });
   }
   return [...new Set([...found.values()].map(({ row }) => row))];
@@ -68,5 +69,5 @@ export const columnOf = (field: ReportField, rows: readonly CollectionRow[]): Ta
   // The total of a percentage lies between its entries.
   const isSum = field.total !== null && field.id !== 'gainPercent';
   const sum = isSum ? rows.reduce((all, row) => all + Math.abs(field.read(row) ?? 0), 0) : null;
-  return { field, widest: highest(rows, field), sum };
+  return { field, widest: widest(rows, field), sum };
 };

@@ -88,6 +88,44 @@
   content: none;
 }
 
+/* With large letters the tab has the whole line for the name, and the sums stand on the sheet below it. */
+@container style(--large-text: 1px) {
+  .divider button {
+    display: grid;
+    justify-items: start;
+    gap: 0;
+    height: auto;
+    padding-bottom: 2px;
+  }
+  .divider button::before {
+    content: none;
+  }
+  .tab {
+    max-width: calc(100% - 16px);
+    height: auto;
+    padding-block: 6px 0;
+  }
+  .label {
+    white-space: normal;
+  }
+  .sums {
+    display: flex;
+    flex-wrap: wrap;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    justify-self: stretch;
+    gap: 0 12px;
+    margin: 0;
+    padding: 4px 16px 6px;
+    border-radius: 0 var(--radius-tab) 0 0;
+    background: var(--card);
+  }
+  .folded .sums {
+    border-radius: 0 var(--radius-tab) var(--radius-tab) var(--radius-tab);
+    box-shadow: 0 1.5px 0 var(--edge);
+  }
+}
+
 .divider button:active .tab {
   color: var(--pen);
 }

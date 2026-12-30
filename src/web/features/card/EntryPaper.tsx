@@ -1,8 +1,9 @@
 import type { CollectionRow } from '#shared/card.ts';
 import { type Cents, formatMoney } from '#shared/money.ts';
+import { shareOf } from '#shared/valuation.ts';
 import { useSettings } from '../../app/queries.ts';
 import { Paper } from '../../ui/Paper.tsx';
-import { Change, PriceNote } from '../../ui/Price.tsx';
+import { Change, deductionNote, PriceNote } from '../../ui/Price.tsx';
 import css from './EntryPaper.module.css';
 import { Facts } from './Facts.tsx';
 import { copyFacts } from './facts.ts';
@@ -19,10 +20,9 @@ export interface EntryPaperProps {
 /** An entry as an index card: what it is worth above the red rule, what is noted about it below. */
 export const EntryPaper = ({ row, quantity, market }: EntryPaperProps) => {
   const { factors } = useSettings();
-  const { price, condition, grader, paid } = row;
+  const { price, paid } = row;
   const each = price.value;
-  const isOwn = price.origin === 'own';
-  const deduction = factors.on && !isOwn && grader === null ? 100 - factors.percent[condition] : 0;
+  const deduction = deductionNote(shareOf(row, factors));
   return (
     <Paper>
       <h2 className="visually-hidden">Wert</h2>
@@ -37,7 +37,7 @@ export const EntryPaper = ({ row, quantity, market }: EntryPaperProps) => {
           <>
             {quantity > 1 && <span>{`${quantity} × ${formatMoney(each)}`}</span>}
             <PriceNote price={{ ...price, flags: [] }} />
-            {deduction > 0 && <span>{`mit ${deduction} % Abschlag für den Zustand`}</span>}
+            {deduction && <span>{deduction}</span>}
             {paid !== null && (
               <span className={css.gain}>
                 <Change cents={(each - paid) * quantity} percent={paid > 0 ? (each - paid) / paid : null} />
@@ -49,7 +49,7 @@ export const EntryPaper = ({ row, quantity, market }: EntryPaperProps) => {
       </ValueHead>
       <Facts
         facts={[
-          { label: 'Marktpreis', value: isOwn && market !== null && formatMoney(market) },
+          { label: 'Marktpreis', value: price.origin === 'own' && market !== null && formatMoney(market) },
           ...copyFacts(row, quantity),
         ]}
       />

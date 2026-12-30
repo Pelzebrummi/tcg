@@ -1,5 +1,6 @@
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react/ArrowsLeftRight';
 import { IdentificationCardIcon } from '@phosphor-icons/react/IdentificationCard';
+import { PencilSimpleIcon } from '@phosphor-icons/react/PencilSimple';
 import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { TrashIcon } from '@phosphor-icons/react/Trash';
 import { useQuery } from '@tanstack/react-query';
@@ -26,6 +27,7 @@ import { EntryPaper } from '../card/EntryPaper.tsx';
 import { HeroPicture } from '../card/HeroPicture.tsx';
 import { HistoryPaper } from '../card/HistoryPaper.tsx';
 import { useQuantity } from '../card/useQuantity.ts';
+import { ManualCardSheet } from '../catalog/ManualCardSheet.tsx';
 import { AddSheet } from '../entry/AddSheet.tsx';
 import type { AddRequest } from '../entry/draft.ts';
 import { type EditRequest, EditSheet } from '../entry/EditSheet.tsx';
@@ -53,15 +55,15 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
   const back = useBack();
   const { data: print } = useQuery({ ...printQuery(printKey), enabled: !isManual });
   const variant = print?.variants.find(({ key }) => key === variantKey);
-  const { quantity, change, save, drop } = useQuantity(row);
+  const { quantity, change, save } = useQuantity(row);
   const [view, setView] = useKept<(typeof VIEWS)[number]['value']>('picture', 'catalog');
   const { data: history, isError } = useQuery(historyQuery([id]));
   // A day without a price is a gap and not worth 0 €.
   const points = useMemo(() => history?.filter((point) => point.withoutPrice < point.quantity), [history]);
   const [isRemoving, run] = useAction();
+  const correct = useSheet('correct');
 
   const remove = async () => {
-    drop();
     onLeave(row);
     try {
       const result = await removeEntries([id]);
@@ -109,7 +111,17 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
         {row.price.value !== null && <HistoryPaper title="Wertverlauf" points={isError ? [] : points} shape="line" />}
         <Paper>
           <List>
-            {!isManual && (
+            {isManual ? (
+              <Row
+                leading={<PencilSimpleIcon size={21} aria-hidden />}
+                title="Angaben zur Karte ändern"
+                detail="Name, Set, Nummer, Seltenheit und Sprache"
+                onClick={() => {
+                  save();
+                  correct.open(undefined);
+                }}
+              />
+            ) : (
               <Row
                 leading={<PlusIcon size={21} aria-hidden />}
                 title="Noch ein Exemplar"
@@ -143,6 +155,7 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
           </List>
         </Paper>
       </CardPage>
+      <ManualCardSheet sheet={correct} entry={row} />
     </Screen>
   );
 };

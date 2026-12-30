@@ -38,7 +38,7 @@ export const cardFacts = (print: PrintDetail, game: GameMeta): Fact[] => {
 export const copyFacts = (row: CollectionRow, quantity: number): Fact[] => [
   { label: 'Variante', value: !row.printKey.startsWith('manual/') && row.variant },
   { label: 'Zustand', value: CONDITION_NAMES[row.condition] },
-  { label: 'Bewertung', value: gradeOf(row) },
+  { label: 'Grading', value: gradeOf(row) },
   { label: 'Lagerort', value: row.location },
   { label: 'Bezahlt', value: row.paid !== null && `${formatMoney(row.paid)}${quantity > 1 ? ' je Stück' : ''}` },
   { label: 'Gekauft am', value: row.paidOn && formatDay(row.paidOn) },

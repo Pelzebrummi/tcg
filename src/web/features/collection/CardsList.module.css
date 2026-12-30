@@ -1,6 +1,10 @@
 .box {
   position: relative;
-  scroll-margin: calc(var(--covered) + 48px) 0 12px;
+}
+/* What filters, divider and the actions for chosen cards cover. Neither the arrow keys nor Tab lead behind it. */
+.box,
+.box :is(a, input) {
+  scroll-margin: calc(var(--covered) + 48px) 0 84px;
 }
 .group {
   --gap: 14px;
@@ -16,6 +20,9 @@
   top: calc(var(--covered) - var(--gap));
   z-index: 2;
   padding-top: var(--gap);
+}
+.divider button {
+  scroll-margin-block: var(--covered) 84px;
 }
 .sheet {
   flex: 1 0 auto;

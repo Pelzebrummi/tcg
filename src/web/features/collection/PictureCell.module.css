@@ -37,6 +37,18 @@ a.cell:active .picture {
   font-size: var(--size-small);
   line-height: 1.25;
 }
+/* No larger than the width of the picture allows. */
+@container style(--large-text: 1px) {
+  .worth {
+    font-size: min(5.75vw, 1rem);
+  }
+  .count {
+    font-size: min(5vw, var(--size-note));
+  }
+  .note {
+    font-size: min(4.4vw, var(--size-small));
+  }
+}
 .tick {
   position: absolute;
   right: 5px;

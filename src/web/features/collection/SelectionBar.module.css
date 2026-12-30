@@ -9,6 +9,7 @@
   gap: 4px 10px;
   padding: 6px var(--gutter) calc(10px + env(safe-area-inset-bottom, 0px));
   background: var(--side);
+  font-size: var(--size-bar);
   animation: arrive 260ms var(--ease);
 }
 @keyframes arrive {
@@ -42,11 +43,17 @@
 .actions > button {
   flex: 1 1 auto;
 }
+/* Large letters need the room of the icons. */
+@container style(--large-text: 1px) {
+  .actions svg {
+    display: none;
+  }
+}
 
 @media (max-width: 1023px) {
   /* By so much it is higher than the tab bar. Messages keep clear of it. */
   :root:has(.bar) {
-    --action-bar: 58px;
+    --action-bar: clamp(58px, 58px + (1rem - 23px) * 9, 103px);
   }
 }
 @media (min-width: 1024px) {

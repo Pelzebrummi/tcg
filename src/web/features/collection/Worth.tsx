@@ -9,7 +9,7 @@ import css from './Worth.module.css';
 
 /** Prices nobody should take at face value. Everything else about a price stands with the card itself. */
 export const doubtOf = ({ price }: Pick<CollectionRow, 'price'>): string | null => {
-  const flag = (['estimate', 'old'] as const).find((name) => price.flags.includes(name));
+  const flag = (['high', 'estimate', 'old'] as const).find((name) => price.flags.includes(name));
   return price.value !== null && flag ? PRICE_FLAGS[flag].label : null;
 };
 

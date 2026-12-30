@@ -1,6 +1,6 @@
 import { CardsIcon } from '@phosphor-icons/react/Cards';
 import { useQuery } from '@tanstack/react-query';
-import type { Status } from '#shared/api.ts';
+import type { JobState, Status } from '#shared/api.ts';
 import { cardsText } from '#shared/counts.ts';
 import { statusQuery, useGames } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
@@ -19,32 +19,53 @@ interface Step {
   isDone: boolean;
 }
 
-/** What the server still has to fetch after the installation. */
+const FAILED = 'fehlgeschlagen';
+const READY = 'bereit';
+
+/** How far something is that is not there yet. */
+const progressOf = (job: JobState | undefined): string => {
+  if (job?.state === 'failed') return job.message ?? FAILED;
+  if (job?.state === 'waiting') return 'wartet';
+  return typeof job?.progress === 'number' ? `wird geladen ${percent.format(job.progress)}` : 'wird geladen';
+};
+
+/** What went wrong matters more than what runs, and that more than what waits. */
+const mostTelling = (jobs: readonly JobState[]): JobState | undefined =>
+  jobs.find(({ state }) => state === 'failed') ?? jobs.find(({ state }) => state === 'running') ?? jobs[0];
+
+/** What the server still has to fetch after the installation, in the order in which it does. */
 const stepsOf = ({ games, jobs, recognition }: Status, names: ReadonlyMap<string, string>): Step[] => {
-  const steps = games.map(({ id, prints }): Step => {
-    const job = jobs.find((entry) => entry.id === `catalog:${id}`);
-    const progress = job?.state === 'running' && job.progress !== null ? ` ${percent.format(job.progress)}` : '';
-    const waiting = job?.state === 'failed' ? (job.message ?? 'fehlgeschlagen') : `wird geladen${progress}`;
-    return {
+  const jobOf = (id: string) => jobs.find((job) => job.id === id);
+  // A game without prices has a job that is done and still no day.
+  const openPrices = games.flatMap(({ id, priceDay }) => {
+    const job = priceDay ? undefined : jobOf(`prices:${id}`);
+    return job && job.state !== 'done' ? job : [];
+  });
+  const isReady = recognition.state === 'ready';
+  return [
+    ...games.map(({ id, prints }) => ({
       id,
       title: `Karten für ${names.get(id) ?? id}`,
-      state: prints > 0 ? cardsText(prints) : waiting,
+      state: prints > 0 ? cardsText(prints) : progressOf(jobOf(`catalog:${id}`)),
       isDone: prints > 0,
-    };
-  });
-  const loading = recognition.progress === null ? '' : ` ${percent.format(recognition.progress)}`;
-  steps.push({
-    id: 'recognition',
-    title: 'Kartenerkennung',
-    state:
-      recognition.state === 'ready'
-        ? 'bereit'
+    })),
+    {
+      id: 'prices',
+      title: 'Preise',
+      state: openPrices.length > 0 ? progressOf(mostTelling(openPrices)) : READY,
+      isDone: openPrices.length === 0,
+    },
+    {
+      id: 'recognition',
+      title: 'Kartenerkennung',
+      state: isReady
+        ? READY
         : recognition.state === 'failed'
-          ? (recognition.message ?? 'fehlgeschlagen')
-          : `wird geladen${loading}`,
-    isDone: recognition.state === 'ready',
-  });
-  return steps;
+          ? (recognition.message ?? FAILED)
+          : progressOf(jobOf('assets')),
+      isDone: isReady,
+    },
+  ];
 };
 
 /** The overview of an empty collection. Right after the installation it also shows what is still being fetched. */

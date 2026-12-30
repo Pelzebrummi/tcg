@@ -11,12 +11,37 @@
   margin-left: auto;
   color: var(--pen);
 }
-/* A larger area for the finger than the line is high. */
+/* The line is too low for a thumb. */
 .summary button::after {
   content: "";
   position: absolute;
-  inset: -10px -12px;
+  inset: calc(50% - 22px) -12px;
 }
+/* Paler by its color: with an opacity the area would fall behind the filters under the finger, and the tap be lost. */
 .summary button:active {
-  opacity: 0.45;
+  color: color-mix(in srgb, var(--pen) 45%, transparent);
+}
+@container style(--large-text: 1px) {
+  .summary button {
+    text-align: right;
+    white-space: normal;
+  }
+}
+/*
+ * The area reaches into the empty edges of the filters above and of the divider below. It stands out 11px above the
+ * words. As soon as they scroll away behind the filters, it has to go there as well, or it would take their taps.
+ */
+@media (max-width: 1023px) {
+  .summary button::after {
+    z-index: 10;
+    animation: go-behind forwards;
+    animation-timeline: view(calc(var(--covered) - 11px) 0px);
+    animation-range: exit;
+  }
+}
+@keyframes go-behind {
+  from,
+  to {
+    z-index: 3;
+  }
 }

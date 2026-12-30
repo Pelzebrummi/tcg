@@ -7,28 +7,52 @@
 /* ---- Value ------------------------------------------------------------------------------------------------------ */
 
 .value {
+  container-type: inline-size;
   padding: 14px 16px 12px;
   border-bottom: 2px solid var(--margin);
 }
+/* What the server knows about the past has its room before it arrives, so that nothing moves then. */
 .since {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  align-content: start;
   gap: 0 8px;
+  min-height: 2lh;
   margin-top: 6px;
   color: var(--ink-2);
   font-size: var(--size-note);
 }
 .parts {
+  display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0 0.3em;
+  font-size: var(--size-small);
 }
-.chart {
+@container (max-width: 18rem) {
+  .since {
+    min-height: 3lh;
+  }
+}
+/* As high as the chart. */
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-height: 202px;
   padding: 8px 16px 4px;
 }
+/* That something is being loaded stands far down on an empty page. */
+.history > p {
+  margin: 0;
+}
 .noChart {
-  padding: 20px 16px;
   color: var(--ink-2);
   font-size: var(--size-note);
+}
+.noChart button {
+  margin-left: -8px;
 }
 .foot {
   display: flex;
@@ -38,6 +62,16 @@
   padding: 6px 16px 13px;
   color: var(--ink-2);
   font-size: var(--size-note);
+}
+/* Reacts from the edge of the chart down to the edge of the card. */
+.foot a {
+  position: relative;
+}
+.foot a::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 20px) 0 auto;
+  height: 44px;
 }
 
 @media (min-width: 1024px) {
