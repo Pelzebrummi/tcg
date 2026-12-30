@@ -17,6 +17,11 @@
   background: var(--field);
 }
 
+/* On the phone the list is in a sheet. A message leaves its rows free, see Toaster. */
+:root:has([role="dialog"][data-open] .row) {
+  --messages: top;
+}
+
 .pictures {
   display: grid;
   grid-row: span 2;
@@ -38,6 +43,10 @@
   color: var(--ink-2);
   font-size: var(--size-note);
   line-height: 1.32;
+}
+.text .owned {
+  color: var(--ink);
+  font-weight: 600;
 }
 .open {
   font-weight: 600;
@@ -66,12 +75,17 @@
   align-items: center;
   align-self: start;
   justify-content: space-between;
-  gap: 2px 10px;
+  gap: 2px 8px;
   /* Only its button lies above the row. */
   pointer-events: none;
 }
+.quick > :first-child {
+  justify-items: start;
+}
 .quick button {
   margin-left: auto;
+  /* So a word below the price still fits beside it. */
+  padding-inline: 12px;
   pointer-events: auto;
 }
 
@@ -82,9 +96,6 @@
   .text,
   .quick {
     grid-column: 1;
-  }
-  .text {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (min-width: 1024px) {
@@ -105,6 +116,9 @@
     flex-wrap: nowrap;
     align-self: center;
     gap: 18px;
+  }
+  .quick > :first-child {
+    justify-items: end;
   }
 }
 @media (hover: hover) and (pointer: fine) {

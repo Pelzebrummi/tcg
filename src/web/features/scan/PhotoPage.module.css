@@ -6,8 +6,12 @@
   scroll-margin-top: 4px;
   outline: none;
 }
-/* The next photo may be on a page without a foot. The message about the one before does not jump because of that. */
+/*
+ * The message about the photo before leaves free what one taps for this one, see Toaster. On the desktop it does not
+ * jump when the page of this one has no foot.
+ */
 :root:has([role="dialog"][data-open] .page) {
+  --messages: top;
   --action-bar: 22px;
   --action-side: 460px;
 }

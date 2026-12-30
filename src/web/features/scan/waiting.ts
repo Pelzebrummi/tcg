@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import type { ScanCandidate, ScanInfo } from '#shared/api.ts';
-import { ApiFailure, api } from '../../app/api.ts';
+import { ApiFailure, api, connection } from '../../app/api.ts';
 import { scansQuery } from '../../app/queries.ts';
 import { useStore } from '../../app/store.ts';
 import { isDiscarded, outbox, type Unsent } from './outbox.ts';
@@ -51,8 +51,9 @@ const onServer = (scan: ScanInfo): WaitingPhoto => {
   const { id, message, lang, candidates } = scan;
   return { id, picture: pictureOf(id), stage: stageOf(scan), message, lang, candidates };
 };
-const onDevice = ({ id, preview, state, message }: Unsent): WaitingPhoto => {
-  const stage = state === 'waiting' ? 'unsent' : state;
+const onDevice = ({ id, preview, state, message }: Unsent, isConnected: boolean): WaitingPhoto => {
+  // Without an answer it can take a minute until an attempt counts as failed.
+  const stage = state === 'waiting' || (state === 'sending' && !isConnected) ? 'unsent' : state;
   return { id, picture: preview, stage, message, lang: null, candidates: [] };
 };
 
@@ -62,14 +63,15 @@ const NONE: ScanInfo[] = [];
 export const useWaitingPhotos = (): WaitingPhoto[] => {
   const { data: scans = NONE } = useQuery(scansQuery);
   const unsent = useStore(outbox);
+  const isConnected = useStore(connection);
   return useMemo(() => {
     // For a moment a photo can be in both places.
     const sent = new Set(scans.map(({ id }) => id));
     return [
       ...scans.filter(({ id }) => !isDiscarded(id)).map(onServer),
-      ...unsent.filter(({ id }) => !sent.has(id)).map(onDevice),
+      ...unsent.filter(({ id }) => !sent.has(id)).map((photo) => onDevice(photo, isConnected)),
     ];
-  }, [scans, unsent]);
+  }, [scans, unsent, isConnected]);
 };
 
 /** The photo to look at after this one: the next one, or the first when it was the last. */

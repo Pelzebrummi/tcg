@@ -61,6 +61,34 @@ test('when the recognition is not sure, one chooses between similar cards', asyn
   expect(await owned(page)).toMatchObject([{ printKey: JOHNNY, quantity: 1 }]);
 });
 
+test('the message about a card lies on nothing one taps for the next one', async ({ open, person, isMobile }) => {
+  test.skip(!isMobile, 'On the desktop it lies beside the sheet');
+  await person.api.patch('/api/settings', { data: { seriesMode: true } });
+  for (const card of [SILVARRO, WEBARAK]) await person.nextScan({ certainty: 'sure', candidates: [seen(card)] });
+  const page = await open('/scannen');
+  await choosePhotos(page, [await photo(), await photo('#a43')]);
+  await page.getByRole('button', { name: /^Noch nicht bestätigt/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Silvarro ex', exact: true }).click();
+  await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Webarak' })).toBeVisible();
+
+  const { covered, areaTop } = await page.locator('html').evaluate((root) => {
+    const status = root.querySelector('[role="status"]')!;
+    const message = status.firstElementChild!.getBoundingClientRect();
+    const covered = [...root.querySelectorAll('[role="dialog"] :is(button, input, label)')]
+      .filter((control) => {
+        const { left, right, top, bottom } = control.getBoundingClientRect();
+        return left < message.right && right > message.left && top < message.bottom && bottom > message.top;
+      })
+      .map((control) => control.textContent);
+    return { covered, areaTop: status.parentElement!.getBoundingClientRect().top };
+  });
+  expect(covered).toEqual([]);
+  // Right at the upper edge iOS 27 looks for the colour of the page.
+  expect(areaTop).toBeGreaterThanOrEqual(8);
+});
+
 test('a photo the server does not know leads to the search', async ({ open, person }) => {
   await person.nextScan({ certainty: 'none', candidates: [] });
   const page = await open('/scannen');

@@ -15,6 +15,9 @@ export interface CardHeadProps {
   pictureRef?: Ref<HTMLDivElement>;
 }
 
+export const ownedNote = (owned: number): string =>
+  owned === 1 ? 'Du hast schon eine davon' : `Du hast schon ${owned} davon`;
+
 /** Everything that is printed on a card to tell it from others. */
 export const CardLines = ({ card, lang, owned = 0 }: Pick<CardHeadProps, 'card' | 'lang' | 'owned'>) => (
   <div className={css.text}>
@@ -24,9 +27,7 @@ export const CardLines = ({ card, lang, owned = 0 }: Pick<CardHeadProps, 'card' 
       <LangBadge game={card.game} lang={lang} /> {placeOf(card)}
     </p>
     {card.rarity && <p>{card.rarity}</p>}
-    {owned > 0 && (
-      <p className={css.owned}>{owned === 1 ? 'Du hast schon eine davon' : `Du hast schon ${owned} davon`}</p>
-    )}
+    {owned > 0 && <p className={css.owned}>{ownedNote(owned)}</p>}
   </div>
 );
 

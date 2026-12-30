@@ -7,7 +7,8 @@ import { Button } from '../../ui/Button.tsx';
 import { CardPicture } from '../../ui/CardPicture.tsx';
 import { LangBadge } from '../../ui/LangBadge.tsx';
 import { Paper } from '../../ui/Paper.tsx';
-import { Amount } from '../../ui/Price.tsx';
+import { WorthOf } from '../collection/Worth.tsx';
+import { ownedNote } from '../entry/CardHead.tsx';
 import { draftOf, variantTitle } from '../entry/draft.ts';
 import { CALM_MS, confirmPhoto } from './confirm.ts';
 import { PhotoPicture } from './PhotoPicture.tsx';
@@ -61,10 +62,11 @@ const PhotoRow = ({ photo, onOpen, onAccept }: PhotoRowProps) => {
         ) : (
           <p>{textOf(photo)}</p>
         )}
+        {best && best.print.owned > 0 && <p className={css.owned}>{ownedNote(best.print.owned)}</p>}
       </div>
       {best && (
         <div className={css.quick}>
-          <Amount cents={variant?.price.value ?? null} />
+          <WorthOf price={variant!.price} />
           <Button aria-label={`${cardName(best.print)} übernehmen`} onClick={() => onAccept(best, picture.current)}>
             Übernehmen
           </Button>

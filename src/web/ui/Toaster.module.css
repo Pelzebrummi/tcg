@@ -51,6 +51,64 @@
     opacity: 0;
   }
 }
+/*
+ * Where one thing after the other is confirmed, the next tap goes where a message lies otherwise. It then takes the
+ * place of the title of the sheet, between back and close, and never reaches further down.
+ */
+@media (max-width: 1023px) {
+  @container style(--messages: top) {
+    .place {
+      /* Right at the upper edge iOS 27 looks for the colour of the page. */
+      inset: 8px 0 auto;
+      align-content: end;
+      justify-items: stretch;
+      max-width: 620px;
+      min-height: 84px;
+      margin-inline: auto;
+      padding: 0 56px 0 16px;
+    }
+    :root:has([role="dialog"][data-open] header > button:first-child) .place {
+      padding-left: 52px;
+    }
+    .toast {
+      min-height: 52px;
+      padding: 3px 14px;
+      /* Three lines have to fit, and the longest word beside the button. */
+      font-size: min(0.8825 * var(--size-bar), 19px);
+      animation-name: appear;
+    }
+    .text {
+      flex: 1;
+      padding-block: 0;
+    }
+    /* A long name is cut. */
+    [role="status"] .text {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+    /* What went wrong is said in full, and the second try stands below. */
+    [role="alert"] .toast {
+      flex-wrap: wrap;
+      justify-content: end;
+    }
+    [role="alert"] .text {
+      flex-basis: calc(100% - 30px);
+    }
+    /* Held sideways, there is less above the title. */
+    @media (max-height: 480px) {
+      .place {
+        min-height: 56px;
+      }
+    }
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
 @media (min-width: 1024px) {
   .place {
     justify-items: end;

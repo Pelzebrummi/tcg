@@ -150,6 +150,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   verdecken: `:root:has(.leiste) { --action-bar: 72px; }`, mit `clamp()` und `1rem`, wenn die Leiste mit der Schrift
   wächst. Blätter mit `SheetFooter` tun das von selbst. Der Wert ist nur für Meldungen da: Hinge die Höhe der Ansicht
   davon ab, spränge sie, sobald sich ein Blatt öffnet.
+- Bestätigt man eins nach dem anderen, läge die Meldung über das eine auf dem, was man für das nächste antippt. Dort
+  kommt sie von oben und nimmt den Platz des Titels zwischen „Zurück“ und „Schließen“ ein:
+  `:root:has([role="dialog"][data-open] .zeile) { --messages: top; }`.
 
 ### Große Schrift
 
@@ -170,8 +173,9 @@ sind dichter. Dieselben Ansichten und Adressen, aber mit Tabellen, Mehrfachauswa
 
 Deutsch, geduzt, kurze Sätze, keine Fachwörter. Ein Knopf sagt, was passiert, und heißt überall gleich: „In die
 Sammlung“, „Speichern“, „Löschen“, „Rückgängig“. Fehler sagen, was los ist und was man tun kann. Leere Listen sagen, wie
-sie sich füllen. Ein fehlender Preis heißt „kein Preis“ und nie 0 €. Gezählt wird in „Karten“ (Stücke), verschiedene
-Karten heißen „verschiedene Karten“.
+sie sich füllen. Nachgefragt wird nur, wenn sonst etwas verloren ginge. Ein fehlender Preis heißt „kein Preis“ und nie 0
+€. Einen Preis, den man nicht wörtlich nehmen soll, kennzeichnet `WorthOf` überall gleich. Gezählt wird in „Karten“
+(Stücke), verschiedene Karten heißen „verschiedene Karten“.
 
 ## Prüfen
 

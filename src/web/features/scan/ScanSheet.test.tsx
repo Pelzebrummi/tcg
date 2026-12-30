@@ -31,6 +31,8 @@ const open = async (scans: ScanInfo[], changes = {}) => {
     server.on(`DELETE /api/scans/${id}`, new Response(null, { status: 204 }));
   }
   const confirmed = (id: string) => server.sent(`POST /api/scans/${id}/confirm`).map(({ body }) => body);
+  const undone = (changeId: number) => server.sent(`POST /api/changes/${changeId}/undo`);
+  server.on('GET /api/scans', () => scans.filter(({ id }, index) => confirmed(id).length === undone(index + 1).length));
   return { ...server, confirmed };
 };
 
@@ -72,7 +74,8 @@ describe('one photo', () => {
     expect(screen.queryByRole('button', { name: 'Flammpfote' })).toBe(null);
     await tap('Rückgängig');
     expect(server.sent('POST /api/changes/1/undo')).toHaveLength(1);
-    // The photo waits again, and nobody has to wait for the next look at the list.
+    expect(await screen.findByText('1 × Flammpfote entfernt, das Foto wartet wieder')).toBeTruthy();
+    // Nobody has to wait for the next look at the list.
     expect(await screen.findByRole('button', { name: 'Flammpfote' })).toBeTruthy();
   });
 
@@ -259,6 +262,21 @@ describe('one photo', () => {
     expect(server.sent('DELETE /api/scans/a')).toHaveLength(1);
   });
 
+  test('without a match may just be a bad one, so it goes without a question until something is entered', async () => {
+    const server = await open([scan('a', nothing)]);
+    await tap('Keine passende Karte gefunden');
+    await tap('Selbst eintragen');
+    await tap('Verwerfen');
+    await title('Foto verwerfen?');
+    await tap('Abbrechen');
+    await tap('Zurück');
+    const page = await title('Karte suchen');
+    expect(page.getByText(/verwirf das Foto und mach ein neues\.$/)).toBeTruthy();
+    await tap('Verwerfen');
+    await isClosed();
+    expect(server.sent('DELETE /api/scans/a')).toHaveLength(1);
+  });
+
   test('is not added by the second of two quick taps that was meant for something else', async () => {
     const server = await open([scan('a')]);
     await tap('Flammpfote');
@@ -353,5 +371,21 @@ describe('several photos', () => {
     await screen.findByText('1 × Wasserling hinzugefügt');
     expect(server.confirmed('b')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Nicht sicher erkannt' })).toBeTruthy();
+  });
+
+  test('the list marks a price nobody should take at face value', async () => {
+    const [normal] = flame.variants;
+    const guessed = samplePrint({ variants: [{ ...normal!, price: { ...normal!.price, flags: ['estimate'] } }] });
+    await open([scan('a', { candidates: [candidate(guessed)] }), scan('b')]);
+    expect(await screen.findAllByText('Schätzung')).toHaveLength(1);
+  });
+
+  test('the list says that a card is already owned, also when it was added a moment ago', async () => {
+    const owned = (print: PrintDetail, count: number) => ({ candidates: [candidate({ ...print, owned: count })] });
+    const server = await open([scan('a'), scan('b'), scan('c', owned(water, 3))]);
+    expect(await screen.findByText('Du hast schon 3 davon')).toBeTruthy();
+    server.on('GET /api/scans', [scan('b', owned(flame, 1)), scan('c', owned(water, 3))]);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Flammpfote übernehmen' })[0]!);
+    expect(await screen.findByText('Du hast schon eine davon')).toBeTruthy();
   });
 });

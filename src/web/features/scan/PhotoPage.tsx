@@ -88,7 +88,10 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
           Erneut versuchen
         </Button>
       );
-      return find('Im Katalog gibt es keine Karte, die so aussieht. Suche sie nach Name, Set oder Nummer.', again);
+      return find(
+        'Im Katalog gibt es keine Karte, die so aussieht. Suche sie nach Name, Set oder Nummer. Ist sie schlecht zu sehen, verwirf das Foto und mach ein neues.',
+        again,
+      );
     }
     if (stage !== 'sure') return <Pending photo={photo} belowPhoto={discard} onSearch={search} />;
     const { print, variantKey } = best!;

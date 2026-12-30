@@ -12,13 +12,16 @@ import { removeScan, updateScan } from './scans.ts';
 export const CALM_MS = 600;
 
 /** Takes the card out of the collection again. Its photo is then among the open ones, and the list has to show it. */
-const takeBack = (changeId: number): Promise<void> =>
+const takeBack = (changeId: number, card: string): Promise<void> =>
   undoChange(changeId).then(
-    () => queryClient.invalidateQueries({ queryKey: scansQuery.queryKey }),
+    () => {
+      toast(`${card} entfernt, das Foto wartet wieder`);
+      return queryClient.invalidateQueries({ queryKey: scansQuery.queryKey });
+    },
     (error: unknown) =>
       toast(messageOf(error), {
         kind: 'error',
-        ...(!isRefused(error) && { action: { label: 'Erneut versuchen', run: () => takeBack(changeId) } }),
+        ...(!isRefused(error) && { action: { label: 'Erneut versuchen', run: () => takeBack(changeId, card) } }),
       }),
   );
 
@@ -54,11 +57,14 @@ export const confirmPhoto = async (
   fileAway(picture);
   applyChange(result);
   removeScan(id);
+  // Other photos of the same card now show one that is already owned.
+  void queryClient.invalidateQueries({ queryKey: scansQuery.queryKey });
   const [row] = result.rows;
   // Gone again when it was removed before the answer arrived.
   if (!row) return;
-  toast(`${card.quantity ?? 1} × ${cardName(row)} hinzugefügt`, {
-    action: { label: 'Rückgängig', run: () => takeBack(result.changeId) },
+  const added = `${card.quantity ?? 1} × ${cardName(row)}`;
+  toast(`${added} hinzugefügt`, {
+    action: { label: 'Rückgängig', run: () => takeBack(result.changeId, added) },
   });
 };
 

@@ -24,11 +24,17 @@ export interface ScanSheetProps {
 export const ScanSheet = ({ sheet, photos, goesOn }: ScanSheetProps) => {
   useNextPhoto(sheet, photos, goesOn);
   const discard = useSheet<string>('scan-discard');
-  const [, run] = useAction();
+  const [isDiscarding, run] = useAction();
   // The photo keeps its looks while the sheet moves on or slides out, although it is not among the others any more.
   const found = photos.find(({ id }) => id === sheet.data?.id);
   const [last, setLast] = useState(found);
   if (found && found !== last) setLast(found);
+
+  // Asks when something would be lost: the card the photo shows, or what was entered about it.
+  const drop = ({ page, card }: ScanPage, { id, stage }: WaitingPhoto) => {
+    if (stage === 'none' && !page && !card) void run(() => discardPhoto(id));
+    else discard.open(id);
+  };
 
   const titleOf = ({ id, page, card }: ScanPage): string => {
     if (id === undefined) return 'Noch nicht bestätigt';
@@ -47,7 +53,7 @@ export const ScanSheet = ({ sheet, photos, goesOn }: ScanSheetProps) => {
               page={page}
               photo={last}
               discard={
-                <Button kind="plain" onClick={() => discard.open(last.id)}>
+                <Button kind="plain" busy={isDiscarding} onClick={() => drop(page, last)}>
                   Verwerfen
                 </Button>
               }

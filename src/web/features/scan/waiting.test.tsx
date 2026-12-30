@@ -1,7 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { expect, onTestFinished, test } from 'vitest';
 import type { ScanInfo } from '#shared/api.ts';
+import { connection } from '../../app/api.ts';
 import { fakeServer, show } from '../../testing.tsx';
+import { outbox } from './outbox.ts';
 import { sampleScan } from './testing.tsx';
 import { photoAfter, useResults, useWaitingPhotos } from './waiting.ts';
 
@@ -39,6 +41,22 @@ test('a photo that was finished on another device disappears', async () => {
   show(<Stages />);
   expect(await screen.findByText('b sure')).toBeTruthy();
   await waitFor(() => expect(screen.queryByText(/^a/)).toBe(null));
+});
+
+test('a photo on its way says that it waits as soon as Kartei cannot be reached, and changes back by itself', async () => {
+  onTestFinished(() => {
+    connection.set(true);
+    outbox.set([]);
+  });
+  fakeServer({ 'GET /api/scans': [scan('a')] });
+  outbox.set([{ id: 'b', createdAt: '', preview: '', state: 'sending', message: null }]);
+  show(<Stages />);
+  expect(await screen.findByText('a sure')).toBeTruthy();
+  expect(screen.getByText('b sending')).toBeTruthy();
+  act(() => connection.set(false));
+  expect(screen.getByText('b unsent')).toBeTruthy();
+  act(() => connection.set(true));
+  expect(screen.getByText('b sending')).toBeTruthy();
 });
 
 test('after a photo comes the next one that is still there, after the last the first', () => {
