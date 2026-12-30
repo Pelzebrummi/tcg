@@ -19,6 +19,9 @@ import { listEntries } from './rows.ts';
 import { completeDay, writeDay } from './snapshot.ts';
 import { valueEntries, withPast } from './value.ts';
 
+/** The entry pieces come from, the one they go to, and how many. */
+type Move = [from: number | null, to: number | null, quantity: number];
+
 /** The tools with which a change alters entries. Everything done with them is recorded and can be undone. */
 export interface Edit {
   /** Living entries; fails when one of them is missing. */
@@ -29,7 +32,7 @@ export interface Edit {
   update(entry: EntryRow, change: Partial<EntryDraft>): EntryRow;
   remove(entry: EntryRow): void;
   /** Notes that so many pieces of one entry are in another one now, so that they do not count as gone and come. */
-  moved(fromId: number, toId: number, quantity: number): void;
+  moved(...move: Move): void;
   /** Puts a row back exactly as it was. */
   restore(current: EntryRow, earlier: EntryRow): void;
 }
@@ -60,12 +63,12 @@ const resultOf = (ctx: AppContext, userId: number, changeId: number, ids: readon
   return { changeId, rows, removed: ids.filter((id) => !living.has(id)) };
 };
 
-/** The entry pieces come from, the one they go to, and how many. */
-type Move = [from: number | null, to: number | null, quantity: number];
-
 const piecesIn = (row: EntryRow): number => (row.removed_at === null ? row.quantity : 0);
 
-/** Where all pieces of a change went. What came from no other entry is new, and what went to no other one has left. */
+/**
+ * Where all pieces of a change went. What came from no other entry is new, and what went to no other one has left.
+ * That comes first, as in the change itself: entries are joined last, with the quantity they have then.
+ */
 const allMoves = (before: readonly EntryRow[], after: readonly EntryRow[], moves: readonly Move[]): Move[] => {
   const difference = new Map(after.map((row) => [row.id, piecesIn(row)]));
   const add = (id: number | null, count: number) => id !== null && difference.set(id, difference.get(id)! + count);
@@ -74,12 +77,10 @@ const allMoves = (before: readonly EntryRow[], after: readonly EntryRow[], moves
     add(from, quantity);
     add(to, -quantity);
   }
-  const others = [...difference];
-  return [
-    ...others.flatMap(([id, count]): Move[] => (count > 0 ? [[null, id, count]] : [])),
-    ...moves,
-    ...others.flatMap(([id, count]): Move[] => (count < 0 ? [[id, null, -count]] : [])),
-  ];
+  const others = [...difference].flatMap(([id, count]): Move[] =>
+    count === 0 ? [] : [count > 0 ? [null, id, count] : [id, null, -count]],
+  );
+  return [...others, ...moves];
 };
 
 const idsOf = (rows: string): number[] => (JSON.parse(rows) as EntryRow[]).map((row) => row.id);
@@ -94,6 +95,7 @@ export const runChange = (
   kind: 'add' | 'edit' | 'bulk' | 'remove' | 'undo',
   work: (edit: Edit, today: Day) => void,
   requestId: string | null = null,
+  undoes: number | null = null,
 ): ChangeResult =>
   writeTransaction(ctx.db, () => {
     const { db } = ctx;
@@ -152,10 +154,10 @@ export const runChange = (
     const after = anyEntries(db, userId, ids);
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO main.change (user_id, kind, request_id, rows_before, rows_after, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO main.change (user_id, kind, request_id, rows_before, rows_after, created_at, undoes)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(userId, kind, requestId, JSON.stringify(before), JSON.stringify(after), stamp);
+      .run(userId, kind, requestId, JSON.stringify(before), JSON.stringify(after), stamp, undoes);
     const putMove = db.prepare(
       'INSERT INTO main.entry_move (change_id, from_id, to_id, quantity, day) VALUES (?, ?, ?, ?, ?)',
     );
@@ -207,15 +209,13 @@ export const undoChange = (
       if (old) edit.restore(row, { ...old, facts: withPast(old.facts, row.facts) });
       else edit.remove(row);
     }
-    const moves = ctx.db
-      .prepare(
-        `SELECT to_id, from_id, quantity FROM main.entry_move
-         WHERE change_id = ? AND from_id IS NOT NULL AND to_id IS NOT NULL ORDER BY id DESC`,
-      )
-      .raw();
-    for (const move of moves.all(changeId) as Parameters<Edit['moved']>[]) edit.moved(...move);
+    // Every piece goes back the way it came.
+    const moves = ctx.db.prepare(
+      'SELECT to_id, from_id, quantity FROM main.entry_move WHERE change_id = ? ORDER BY id DESC',
+    );
+    for (const move of moves.raw().all(changeId) as Move[]) edit.moved(...move);
     ctx.db.prepare('UPDATE main.change SET undone_at = ? WHERE id = ?').run(ctx.now().toISOString(), changeId);
     reopenScan(ctx.db, userId, change);
   };
-  return runChange(ctx, userId, 'undo', undo, requestId);
+  return runChange(ctx, userId, 'undo', undo, requestId, changeId);
 };

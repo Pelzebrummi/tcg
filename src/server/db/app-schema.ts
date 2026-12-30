@@ -134,8 +134,11 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
   },
   (db) => {
     db.exec(`
-      -- Where pieces went with each change, in this order: to the collection (without from_id), from one entry to another,
-      -- because one was split or two became one, and out of the collection (without to_id).
+      -- The change this one took back. Null for all others, and for what was taken back before this column existed.
+      ALTER TABLE change ADD COLUMN undoes INTEGER;
+
+      -- Where pieces went with each change, in the order of id: to the collection (without from_id), out of it (without
+      -- to_id), or from one entry to another, because one was split or two became one. An undo is the same backwards.
       CREATE TABLE entry_move (
         id INTEGER PRIMARY KEY,
         change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
@@ -147,6 +150,7 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
       CREATE INDEX entry_move_change ON entry_move(change_id);
       CREATE INDEX entry_move_from ON entry_move(from_id);
       CREATE INDEX entry_move_to ON entry_move(to_id);
+      CREATE INDEX entry_move_day ON entry_move(day);
     `);
     // facts now also say what of the basis is up to the owner: 'own', or print, variant and deduction, its first parts.
     const known = db.prepare(

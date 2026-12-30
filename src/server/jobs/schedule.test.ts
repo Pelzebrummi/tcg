@@ -294,6 +294,18 @@ describe('changes of the clock', () => {
     expect(snapshot.mock.calls.map(([, day]) => day)).toEqual(['2027-01-10']);
   });
 
+  test('one that is ahead at the start and set right after it holds nothing up', async () => {
+    settled('2027-01-05');
+    begin('2027-03-11T12:00:00Z');
+    record('2027-03-11');
+    await pass(0.05);
+    log = [];
+    vi.setSystemTime(new Date('2027-01-06T12:00:00Z'));
+    await pass(0.05);
+    expect(log).toEqual(['13:01 prices:pokemon', '13:01 backup', '13:01 catalog:pokemon']);
+    expect(snapshot.mock.calls.map(([, day]) => day)).toEqual(['2027-03-11', '2027-01-06']);
+  });
+
   test('one that stays behind is right, because it was ahead before', async () => {
     settled('2027-01-05');
     record('2027-03-11');

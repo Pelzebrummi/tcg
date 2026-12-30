@@ -22,6 +22,8 @@ interface Lot {
 interface Pieces {
   count: number;
   was?: Lot;
+  /** The step with which they last left the collection. */
+  left?: Step;
 }
 
 /** Pieces and what they are now. Without `now` they are gone. */
@@ -34,13 +36,27 @@ interface Step {
   source: number | null;
   target: number | null;
   quantity: number;
-  isUndo: 0 | 1;
+  day: number;
+  /** The change it belongs to, and the one that change took back. */
+  change: number;
+  undoes: number | null;
+  isAdded: 0 | 1;
 }
 
 const keyOn = (day: number, basis: Basis | null): string | null => {
   let state: Basis | null | undefined = basis;
   while (state && state.since > day) state = state.before;
   return state?.key ?? null;
+};
+
+/** Says the same with the current names of prints. An entry only follows a new name while it is about that print. */
+const renamer = (db: Db): ((piece: string) => string) => {
+  const moved = db
+    .prepare('SELECT old_key, new_key FROM cat.moved WHERE NOT EXISTS (SELECT 1 FROM cat.print WHERE key = old_key)')
+    .raw()
+    .all() as [string, string][];
+  const names = new Map(moved);
+  return (piece) => piece.replace(/^[^|]+(?=\|)/, (print) => names.get(print) ?? print);
 };
 
 // Removed entries too: their pieces may be in another one now.
@@ -51,26 +67,33 @@ const lotsOf = (db: Db, userId: number, day: number): Lot[] => {
        FROM main.entry e CROSS JOIN main.entry_day d ON d.entry_id = e.id AND d.day = ? WHERE e.user_id = ?`,
     )
     .all(day, userId) as Lot[];
-  return lots.map((lot) => ({ ...lot, piece: lot.piece && keyOn(day, JSON.parse(lot.piece) as Basis) }));
+  const renamed = renamer(db);
+  return lots.map((lot) => {
+    const piece = lot.piece && keyOn(day, JSON.parse(lot.piece) as Basis);
+    return { ...lot, piece: piece && renamed(piece) };
+  });
 };
 
 const stepsSince = (db: Db, userId: number, day: number): Step[] =>
   db
     .prepare(
-      `SELECT m.from_id AS source, m.to_id AS target, m.quantity, c.kind = 'undo' AS isUndo
+      `SELECT m.from_id AS source, m.to_id AS target, m.quantity, m.day, c.id AS change, c.undoes, c.kind = 'add' AS isAdded
        FROM main.entry_move m JOIN main.change c ON c.id = m.change_id
        WHERE m.day > ? AND c.user_id = ? ORDER BY m.id`,
     )
     .all(day, userId) as Step[];
 
-/** Takes pieces off a pile, first those that came last. What is missing there has come without anybody noting it. */
-const takeOff = (pile: Pieces[], wanted: number): Pieces[] => {
+/** Takes pieces off a pile, first those that came last. Where not enough of them fit, the others are new. */
+const takeOff = (pile: Pieces[], wanted: number, fits: (pieces: Pieces) => boolean = () => true): Pieces[] => {
   const taken: Pieces[] = [];
-  for (let open = wanted; open > 0; ) {
-    const top = pile.pop() ?? { count: open };
-    const count = Math.min(top.count, open);
-    if (count < top.count) pile.push({ ...top, count: top.count - count });
-    taken.unshift({ ...top, count });
+  let open = wanted;
+  while (open > 0) {
+    const last = pile.findLastIndex(fits);
+    if (last < 0) return [...taken, { count: open }];
+    const pieces = pile[last]!;
+    const count = Math.min(pieces.count, open);
+    pile.splice(last, 1, ...(count < pieces.count ? [{ ...pieces, count: pieces.count - count }] : []));
+    taken.unshift({ ...pieces, count });
     open -= count;
   }
   return taken;
@@ -82,17 +105,27 @@ const takeOff = (pile: Pieces[], wanted: number): Pieces[] => {
  */
 const follow = (lots: readonly Lot[], steps: readonly Step[], valued: readonly ValuedEntry[]): Share[] => {
   const piles = new Map<number, Pieces[]>(lots.map((was) => [was.id, [{ count: was.quantity, was }]]));
-  /** By the entry they have left, because an undo brings back the same ones. */
+  /** By the entry they have left, because the same ones may come back. */
   const gone = new Map<number, Pieces[]>();
   const pileOf = (id: number, places = piles): Pieces[] => {
     const pile = places.get(id) ?? [];
     places.set(id, pile);
     return pile;
   };
-  for (const { source, target, quantity, isUndo } of steps) {
-    const from = source !== null ? pileOf(source) : isUndo ? pileOf(target!, gone) : [];
-    const to = target !== null ? pileOf(target) : pileOf(source!, gone);
-    to.push(...takeOff(from, quantity));
+  /** Whether pieces that come without another entry are these again. */
+  const isBack = ({ day, undoes, isAdded }: Step, { left }: Pieces): boolean => {
+    if (undoes !== null) return left?.change === undoes;
+    // A quantity that is raised again on the same day was only a slip.
+    return !isAdded && left?.day === day;
+  };
+  for (const step of steps) {
+    const { source, target, quantity } = step;
+    const pieces =
+      source !== null
+        ? takeOff(pileOf(source), quantity)
+        : takeOff(pileOf(target!, gone), quantity, (some) => isBack(step, some));
+    if (target !== null) pileOf(target).push(...pieces);
+    else pileOf(source!, gone).push(...pieces.map((some) => ({ ...some, left: step })));
   }
   const shares = valued.flatMap((now): Share[] => {
     const { id, quantity } = now.entry;

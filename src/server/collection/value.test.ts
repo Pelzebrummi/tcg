@@ -564,6 +564,57 @@ describe('history', () => {
     expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 0, byPieces, byEdits: 0 });
   });
 
+  test('a quantity that was only a slip leaves no trace', async () => {
+    const { id } = add({ quantity: 3 });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500 });
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    patch(id, { quantity: 1 });
+    patch(id, { quantity: 3 });
+    expect(await change()).toEqual({ byPrices: 3 * 50, byPieces: 0, byEdits: 0 });
+    // One more than there were is a new one.
+    patch(id, { quantity: 2 });
+    patch(id, { quantity: 4 });
+    expect(await change()).toEqual({ byPrices: 3 * 50, byPieces: 500, byEdits: 0 });
+    // So is a card that is added after a sale, and whatever comes on another day.
+    patch(id, { quantity: 2 });
+    add();
+    expect(await change()).toEqual({ byPrices: 2 * 50, byPieces: 500 - 450, byEdits: 0 });
+    today = '2027-01-11';
+    patch(id, { quantity: 4 });
+    expect(await change()).toEqual({ byPrices: 2 * 50, byPieces: 2 * 500 - 450, byEdits: 0 });
+  });
+
+  test('what is sold while two entries become one is what came last, too', async () => {
+    const { id } = add({ quantity: 2 });
+    add({ location: 'Box' });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500 });
+    expect(add().quantity).toBe(3);
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    const joined = { byPrices: 3 * 50, byPieces: 0, byEdits: 0 };
+    const { changeId, rows } = patch(id, { quantity: 2, location: 'Box' });
+    expect(rows).toMatchObject([{ quantity: 3 }]);
+    expect(await change()).toEqual(joined);
+    // The same ones go back, and once more.
+    const undone = undoChange(ctx, OWNER.id, changeId);
+    expect(await change()).toEqual({ ...joined, byPieces: 500 });
+    undoChange(ctx, OWNER.id, undone.changeId);
+    expect(await change()).toEqual(joined);
+  });
+
+  test('a sale with a clock that was ahead does not count again later', async () => {
+    const { id } = add({ quantity: 2 });
+    night('2026-12-30');
+    today = '2027-02-28';
+    patch(id, { quantity: 1 });
+    night('2026-12-31');
+    night('2027-01-11');
+    night('2027-01-12', { 1012: 500 });
+    expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({ byPrices: 50, byPieces: 0, byEdits: 0 });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 50, byPieces: -450, byEdits: 0 });
+  });
+
   test('taking back a sale brings back the same pieces', async () => {
     const pair = add({ quantity: 2, location: 'Box 1' });
     const other = add({ location: 'Box 2' });
@@ -582,6 +633,18 @@ describe('history', () => {
     patch(pair.id, { location: 'Box 2', quantity: 1 });
     const byPieces = -450;
     expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 2 * 50, byPieces, byEdits: 0 });
+  });
+
+  test('also when a card was added and taken back in between', async () => {
+    const { id } = add({ quantity: 3 });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500 });
+    const sold = patch(id, { quantity: 1 });
+    const wrong = addEntry(ctx, OWNER.id, { printKey: DECIDUEYE, requestId: 'wrong' });
+    undoChange(ctx, OWNER.id, wrong.changeId);
+    undoChange(ctx, OWNER.id, sold.changeId);
+    expect(row(id).quantity).toBe(3);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 3 * 50, byPieces: 0, byEdits: 0 });
   });
 
   test('pieces that move back on a later day neither come nor go', async () => {
@@ -698,6 +761,17 @@ describe('history', () => {
     renamed();
     night('2027-01-06', { 1012: 500 });
     expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 10 * 50, byPieces: 0, byEdits: 0 });
+  });
+
+  test('also when it was taken for another card meanwhile', async () => {
+    const { id } = add({ quantity: 2 });
+    night('2026-12-30');
+    today = '2026-12-31';
+    patch(id, { printKey: ZYGARDE });
+    renamed();
+    night('2027-01-06', { 1012: 500 });
+    patch(id, { printKey: 'pokemon/new' });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 2 * 50, byPieces: 0, byEdits: 0 });
   });
 
   test('a price that comes from another source is still a price', async () => {

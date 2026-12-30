@@ -28,8 +28,12 @@ export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[]
   const created = db.prepare('SELECT created_at FROM main.user WHERE id = ?').pluck().get(userId) as string;
   if (day < dayOf(new Date(created))) return;
   const number = dayNumber(day);
-  // After a clock that was ahead, this day and later ones may already be added up.
+  // After a clock that was ahead, this day and later ones may already be added up, and pieces have moved on days to come.
   db.prepare('DELETE FROM main.user_day WHERE user_id = ? AND day >= ?').run(userId, number);
+  db.prepare(
+    `UPDATE main.entry_move SET day = :day
+     WHERE day > :day AND (SELECT user_id FROM main.change WHERE id = change_id) = :userId`,
+  ).run({ day: number, userId });
   const putDay = db.prepare(
     'INSERT OR REPLACE INTO main.entry_day (entry_id, day, quantity, value) VALUES (?, ?, ?, ?)',
   );

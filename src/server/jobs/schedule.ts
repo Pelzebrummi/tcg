@@ -75,7 +75,8 @@ export const startSchedule = (ctx: AppContext): (() => void) => {
     const now = ctx.now();
     const today = dayOf(now);
     // Right after a power cut the clock may still be behind, and days long recorded would be written anew.
-    const isTrusted = now.getTime() - startedAt >= AFTER_START[0]! * 60_000;
+    // It is right after a while, or as soon as somebody has set it, also when it was ahead.
+    const isTrusted = Math.abs(now.getTime() - startedAt) >= AFTER_START[0]! * 60_000;
     if (!isTrusted && dayNumber(today) < (lastDay.get() as number)) return;
     if (today !== recordedDay) {
       recordedDay = today;
