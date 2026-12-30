@@ -32,6 +32,17 @@
   transition: opacity 200ms ease-out;
 }
 
+/*
+ * iOS 27 blurs the picture at the upper edge unless it finds a colour there, see docs/oberflaeche.md. This one paints
+ * nothing, because there is no text to clip it to.
+ */
+.edge {
+  position: absolute;
+  inset: 0;
+  background: var(--dark);
+  background-clip: text;
+}
+
 .frame {
   position: relative;
   outline: 2px solid var(--on-dark);

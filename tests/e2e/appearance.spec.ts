@@ -72,7 +72,8 @@ test('with the largest letters of iOS no screen is wider than the phone', async 
 /**
  * The colour of the bar that iOS 27 finds at the upper edge. Without one it blurs the title. As WebKit does it: from what
  * lies four pixels below the edge, also when it lets touches through, up to a bar that stays there while scrolling. On
- * the way the first colour counts. Pseudo-elements have none, WebKit takes the element they belong to.
+ * the way the first colour counts, but not that of something transparent. Pseudo-elements have none, WebKit takes the
+ * element they belong to.
  */
 const COLOUR_AT_THE_TOP = `(() => {
   const everything = new CSSStyleSheet();
@@ -82,9 +83,10 @@ const COLOUR_AT_THE_TOP = `(() => {
   document.adoptedStyleSheets = [];
   let colour = 'no colour';
   for (; one; one = one.parentElement) {
-    const { position, backgroundColor } = getComputedStyle(one);
+    const { position, backgroundColor, opacity } = getComputedStyle(one);
     const isWide = one.offsetWidth >= 0.9 * innerWidth;
-    if (colour === 'no colour' && isWide && one.offsetHeight > 10 && backgroundColor.startsWith('rgb(')) colour = backgroundColor;
+    const counts = isWide && one.offsetHeight > 10 && opacity >= 0.1;
+    if (colour === 'no colour' && counts && backgroundColor.startsWith('rgb(')) colour = backgroundColor;
     if (position === 'fixed' || position === 'sticky') return isWide ? colour : 'no bar';
   }
   return 'no bar';
@@ -109,6 +111,29 @@ test('at the upper edge there is a bar in the colour of the page', async ({ open
     await page.evaluate('scrollTo(0, 200)');
     expect(await page.evaluate(COLOUR_AT_THE_TOP), `${path} scrolled`).toBe(colour);
   }
+  await page.goto('/scannen');
+  await expect(page.getByText('Einzeln')).toBeVisible();
+  expect(await page.evaluate(COLOUR_AT_THE_TOP)).toMatch(/^rgb\(/);
+});
+
+test('the picture of the camera is sharp up to the upper edge', async ({ open, page, isMobile }) => {
+  test.skip(isMobile, 'This WebKit has no camera, not even a made-up one');
+  await page.setViewportSize({ width: 402, height: 812 });
+  await page.addInitScript(`navigator.mediaDevices.getUserMedia = async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 });
+    canvas.getContext('2d').fillRect(0, 0, 1080, 1920);
+    return canvas.captureStream();
+  }`);
+  await open('/scannen');
+  await page.getByRole('button', { name: 'Kamera starten' }).click();
+  await expect(page.getByRole('button', { name: 'Foto aufnehmen' })).toBeEnabled();
+  await expect.poll(() => page.evaluate(COLOUR_AT_THE_TOP)).toMatch(/^rgb\(/);
+  // The colour is only for iOS and paints nothing.
+  const edge = await page.evaluate(`(() => {
+    const one = document.elementFromPoint(201, 4);
+    return [getComputedStyle(one).backgroundClip, one.textContent];
+  })()`);
+  expect(edge).toEqual(['text', '']);
 });
 
 test('on the phone held sideways the field one types into is in view above the keyboard', async ({

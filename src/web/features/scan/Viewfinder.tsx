@@ -27,6 +27,7 @@ export const Viewfinder = ({ frame, cover }: ViewfinderProps) => {
   return (
     <div className={cx(css.window, now.state === 'live' && css.live)}>
       <div ref={cover} className={css.cover} />
+      <div className={css.edge} />
       <div ref={frame} className={css.frame} />
       <div className={cx(css.card, hasPicture && css.away)} inert={hasPicture}>
         <h2>{title}</h2>
