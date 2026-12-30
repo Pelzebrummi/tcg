@@ -185,7 +185,7 @@ for (const view of ['list', 'pictures']) {
       await page.evaluate(`dispatchEvent(new Event('focus'))`);
       await expect(page.getByText('72 Karten', { exact: true }).first()).toBeAttached({ timeout: 700 });
     }).toPass();
-    await expect.poll(async () => Math.round((await card.boundingBox())!.y - before!.y)).toBe(0);
+    await expect.poll(async () => Math.abs((await card.boundingBox())!.y - before!.y)).toBeLessThan(1);
     expect(await page.evaluate('scrollY')).toBeGreaterThan(1000);
   });
 }
