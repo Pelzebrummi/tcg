@@ -12,14 +12,15 @@ const DISTANCE = 'coalesce(abs(julianday(s.released) - julianday(own_set.release
 
 /**
  * The same card in other languages and print runs. Every language gets its best release before any gets a second: one
- * in which the card has the same number, otherwise the closest in time.
+ * in which the card has the same number, otherwise the closest in time. Reprints come after the originals.
  */
 const readSiblings = (db: Db, id: number): PrintDetail['siblings'] => {
   const rows = db
     .prepare(
       `SELECT p.key, p.langs, s.name AS setName, p.number,
          row_number() OVER (
-           PARTITION BY s.lang ORDER BY p.number IS own.number DESC, ${DISTANCE}, p.reprint, p.number_sort, p.id
+           PARTITION BY s.lang
+           ORDER BY coalesce(p.number = own.number, 0) DESC, p.reprint, ${DISTANCE}, p.number_sort, p.id
          ) AS place
        FROM cat.print own
        JOIN cat.card_set own_set ON own_set.id = own.set_id

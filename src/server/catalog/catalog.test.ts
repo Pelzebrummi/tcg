@@ -108,26 +108,56 @@ describe('printDetail', () => {
     expect(printDetail(ctx, OWNER.id, `${DE}/086`)).toMatchObject({ text: null, siblings: [], published: [] });
     expect(printDetail(ctx, OWNER.id, 'manual/1')).toBeNull();
   });
-  test('names the release with the same number first, even when another one is closer in time', async () => {
-    const db = openCatalogDb(ctx.paths.catalogDb);
-    await importCatalog(db, 'pokemon', 1, async (out) => {
-      const add = (lang: string, name: string, released: string, number: string) => {
-        const setKey = `pokemon/${lang}/${name}`;
-        out.set({ key: setKey, lang, name, released });
-        const variants = [{ key: 'holo', label: 'Holo' }];
-        out.print({ key: `${setKey}/4`, setKey, langs: [lang], name: 'Glurak', number, group: 'glurak', variants });
-      };
-      add('de', 'Grundset', '1999-12-09', '4/102');
-      add('en', 'Base Set', '1999-01-09', '4/102');
-      add('en', 'Base Set 2', '2000-02-24', '4/130');
-      add('fr', 'Set de Base', '1999-10-01', '4/102');
-      add('it', 'Set Base', '1999-11-01', '4/102');
-      add('ja', 'Expansion Pack', '1996-10-20', '6');
+  describe('of a card with several releases', () => {
+    type Release = [lang: string, setName: string, released: string, number: string | null, isReprint?: true];
+    /** The sets in which the page of the first one's card shows the others. */
+    const siblingsOf = async (...releases: Release[]) => {
+      const keyOf = ([lang, name]: Release) => `pokemon/${lang}/${name}`;
+      const db = openCatalogDb(ctx.paths.catalogDb);
+      await importCatalog(db, 'pokemon', 1, async (out) => {
+        for (const release of releases) {
+          const [lang, name, released, number, reprint] = release;
+          const setKey = keyOf(release);
+          out.set({ key: setKey, lang, name, released });
+          const card = { setKey, langs: [lang], name: 'Glurak', variants: [{ key: 'holo', label: 'Holo' }] };
+          out.print({ ...card, key: `${setKey}/4`, number, group: 'glurak', reprint });
+          // A catalogue much smaller than the one before is refused.
+          for (const other of ['5', '6', '7']) out.print({ ...card, key: `${setKey}/${other}`, number: other });
+        }
+      });
+      db.close();
+      return printDetail(ctx, OWNER.id, `${keyOf(releases[0]!)}/4`)!.siblings.map(({ setName }) => setName);
+    };
+    test('names the one with the same number first, even when another one is closer in time', async () => {
+      expect(
+        await siblingsOf(
+          ['de', 'Grundset', '1999-12-09', '4/102'],
+          ['en', 'Base Set', '1999-01-09', '4/102'],
+          ['en', 'Base Set 2', '2000-02-24', '4/130'],
+          ['fr', 'Set de Base', '1999-10-01', '4/102'],
+          ['it', 'Set Base', '1999-11-01', '4/102'],
+          ['ja', 'Expansion Pack', '1996-10-20', '6'],
+        ),
+      ).toEqual(['Set Base', 'Set de Base', 'Base Set', 'Expansion Pack', 'Base Set 2']);
     });
-    db.close();
-    const { siblings } = printDetail(ctx, OWNER.id, 'pokemon/de/Grundset/4')!;
-    const names = siblings.map(({ setName }) => setName);
-    expect(names).toEqual(['Set Base', 'Set de Base', 'Base Set', 'Expansion Pack', 'Base Set 2']);
+    test('names the original before a deck that prints it again with its number', async () => {
+      expect(
+        await siblingsOf(
+          ['de', 'Dunkle Entdecker', '2012-08-01', '63/108'],
+          ['en', '2012 World Championships Deck', '2012-08-12', '63/108', true],
+          ['en', 'Dark Explorers', '2012-05-09', '63/108'],
+        ),
+      ).toEqual(['Dark Explorers', '2012 World Championships Deck']);
+    });
+    test('takes two missing numbers for nothing they have in common', async () => {
+      expect(
+        await siblingsOf(
+          ['ja', 'Expansion Pack', '1996-10-20', null],
+          ['en', 'Tropical Mega Battle', '1999-08-26', null],
+          ['en', 'Base Set', '1999-01-09', '94/102'],
+        ),
+      ).toEqual(['Base Set', 'Tropical Mega Battle']);
+    });
   });
   test('gives every language its closest release before any language gets a second one', async () => {
     const db = openCatalogDb(ctx.paths.catalogDb);

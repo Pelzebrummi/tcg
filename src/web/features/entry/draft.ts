@@ -54,10 +54,10 @@ export interface Edition {
 
 /**
  * The card in all its languages, the shown one first. Some prints exist in several languages, others have a print of
- * their own for each. Of several print runs in another language the one with the same number is taken, else the newest.
+ * their own for each. Of several print runs in another language the server names the one that fits best first.
  */
 export const editionsOf = (
-  print: Pick<PrintDetail, 'key' | 'langs' | 'number' | 'siblings'>,
+  print: Pick<PrintDetail, 'key' | 'langs' | 'siblings'>,
   { languages }: Pick<GameMeta, 'languages'>,
 ): Edition[] => {
   const nameOf = (lang: string) => languages.find(({ code }) => code === lang)?.name ?? lang;
@@ -69,8 +69,8 @@ export const editionsOf = (
   }));
   const others = [...Map.groupBy(print.siblings, ({ lang }) => lang)]
     .filter(([lang]) => !print.langs.includes(lang))
-    .map(([lang, siblings]) => {
-      const best = siblings.find(({ number }) => number === print.number) ?? siblings[0]!;
+    .map(([lang, [first]]) => {
+      const best = first!;
       const label = `${nameOf(lang)}: ${[best.setName, best.number].filter(Boolean).join(' ')}`;
       return { id: `${lang}|${best.key}`, printKey: best.key, lang, label };
     });

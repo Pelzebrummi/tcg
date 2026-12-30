@@ -92,22 +92,22 @@ describe('values a form starts with', () => {
   });
 });
 
-test('one edition per language is offered, the one with the same number first', () => {
+test('one edition per language is offered, the first one the card page names', () => {
   const siblings = [
-    { key: 'en/new/9', lang: 'en', setName: 'New', number: '009/100' },
-    { key: 'en/old/1', lang: 'en', setName: 'Old', number: '001/100' },
-    { key: 'de/other/3', lang: 'de', setName: 'Anderes', number: '003/050' },
+    { key: 'en/old/94', lang: 'en', setName: 'Old', number: '094/100' },
     { key: 'ja/5', lang: 'ja', setName: 'テスト', number: '005/080' },
+    { key: 'en/promo', lang: 'en', setName: 'Promos', number: null },
+    { key: 'de/other/3', lang: 'de', setName: 'Anderes', number: '003/050' },
   ];
   const languages = [
     { code: 'de', name: 'Deutsch', short: 'DE' },
     { code: 'ja', name: 'Japanisch', short: 'JP' },
     { code: 'en', name: 'Englisch', short: 'EN' },
   ];
-  expect(editionsOf({ key: 'de/1', langs: ['de'], number: '001/100', siblings }, { languages })).toEqual([
+  expect(editionsOf({ key: 'de/1', langs: ['de'], siblings }, { languages })).toEqual([
     { id: 'de|de/1', printKey: 'de/1', lang: 'de', label: 'Deutsch' },
     { id: 'ja|ja/5', printKey: 'ja/5', lang: 'ja', label: 'Japanisch: テスト 005/080' },
-    { id: 'en|en/old/1', printKey: 'en/old/1', lang: 'en', label: 'Englisch: Old 001/100' },
+    { id: 'en|en/old/94', printKey: 'en/old/94', lang: 'en', label: 'Englisch: Old 094/100' },
   ]);
 });
 
