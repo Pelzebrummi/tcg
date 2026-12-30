@@ -33,6 +33,18 @@
 }
 .text {
   padding-block: 6px;
+  /* On a narrow screen, a long word beside the button would push it over the edge. */
+  overflow-wrap: anywhere;
+}
+@media (max-width: 359px) {
+  .text {
+    hyphens: auto;
+  }
+}
+@container style(--large-text: 1px) {
+  .text {
+    hyphens: auto;
+  }
 }
 .toast button {
   flex: none;
