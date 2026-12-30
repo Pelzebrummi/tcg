@@ -3,13 +3,17 @@ import { movePage } from './longList.ts';
 
 /**
  * Leads back to the start of a list, for someone who has scrolled down and now looks for something else. The
- * scroll-margin-top of the list tells what covers the top of the window.
+ * scroll-margin-top of the list tells what covers the top of the window. `held` is how much further up the list is drawn
+ * than the long list around it counts. After a glide it looks again whether it has arrived, `looks` times at most.
  */
-export const startOver = (list: HTMLElement | null): void => {
+export const startOver = (list: HTMLElement | null, held = 0, looks = 2): void => {
   if (!list) return;
   const covered = Number.parseFloat(getComputedStyle(list).scrollMarginTop) || 0;
   const { top } = list.getBoundingClientRect();
-  if (top < covered) movePage(scrollY + top - covered);
+  if (top >= covered) return;
+  movePage(scrollY + top - covered + held, () => {
+    if (looks > 0) startOver(list, 0, looks - 1);
+  });
 };
 
 /** The same as soon as a list shows other cards or another order. `shown` stands for both. */

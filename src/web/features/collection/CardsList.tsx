@@ -58,16 +58,17 @@ export const CardsList = ({ lines, view, folded, onFold, usualHeight, active, si
     sight,
   });
 
-  const fold = (id: string, button: HTMLElement) => {
-    // A divider that is held at the top of the window stays there when the cards behind it disappear.
-    startOver(button.closest('section'));
-    onFold(id);
-  };
-
   const items = virtualizer.getVirtualItems();
   const all = virtualizer.measurementsCache;
   // During a momentum scroll the virtualizer may hold back a correction, and items stand apart from their measure.
   const held = items[0] ? all[items[0].index]!.start - items[0].start : 0;
+
+  const fold = (id: string, button: HTMLElement) => {
+    // A divider that is held at the top of the window stays there when the cards behind it disappear.
+    startOver(button.closest('section'), held);
+    onFold(id);
+  };
+
   return (
     <div ref={box} className={css.box} style={{ height: virtualizer.getTotalSize() }}>
       {[...Map.groupBy(items, ({ index }) => lines[index]!.group)].map(([group, inside]) => {

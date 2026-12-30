@@ -230,14 +230,79 @@ test('another order begins at its first card, also after its sheet is closed', a
   expect(await page.evaluate('scrollY')).toBeLessThan(250);
 });
 
+const LONG_NAME = 'Selten gewordene Karte mit einem Namen, der in keine einzelne Zeile passt';
+/** On a phone they take more lines than the list expects of a card it has not drawn yet. */
+const addHighOnes = async (person: Person, count: number) => {
+  for (let at = 1; at <= count; at++) {
+    const manual = { game: 'pokemon', name: `${LONG_NAME} ${at}`, setName: 'Von Hand', number: `${at}`, rarity: null };
+    await person.add({ manual, condition: 'NM', lang: 'de', ownPrice: 1000 });
+  }
+};
+/** Plays an iPhone with iOS 27: a page that glides on after a flick only stops when for a moment it cannot be scrolled. */
+const flick = (page: Page, { by, during = '', after = '' }: { by: number; during?: string; after?: string }) =>
+  page.evaluate(`(async () => {
+    const { supports } = CSS;
+    CSS.supports = (...rule) => rule[0] === 'overflow-anchor: auto' || supports.apply(CSS, rule);
+    const touch = (type) => document.body.dispatchEvent(new Event(type, { bubbles: true }));
+    touch('touchstart');
+    let top = scrollY;
+    for (let picture = 1; picture <= 40 && document.documentElement.style.overflowY !== 'hidden'; picture++) {
+      await new Promise(requestAnimationFrame);
+      top = Math.min(top + ${by}, document.documentElement.scrollHeight - innerHeight);
+      scrollTo(0, top);
+      if (picture === 10) touch('touchend');
+      if (picture === 15) { ${during} }
+    }
+    ${after}
+  })()`);
+
+test('a group folded right after a flick leaves its divider where it is', async ({ open, page, person, isMobile }) => {
+  test.skip(!isMobile, 'Only a phone glides on');
+  await addMany(person);
+  // Worth more, so their group is the first one.
+  await addHighOnes(person, 60);
+  await arrange(page, { view: 'list', groupBy: 'set' });
+  await open('/sammlung');
+  await cardInTheMiddle(page, 4000);
+  const divider = page.locator('main').getByRole('button', { name: /^Von Hand/ });
+  const before = await divider.boundingBox();
+  await flick(page, { by: -30, after: `document.querySelector('main section button[aria-expanded]').click()` });
+  await expect(divider).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(300);
+  expect(Math.abs((await divider.boundingBox())!.y - before!.y)).toBeLessThanOrEqual(1);
+});
+
+test('what a search finds begins at its first card while the page still glides', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Only a phone glides on');
+  await addMany(person);
+  await addHighOnes(person, 15);
+  await arrange(page, { view: 'list', groupBy: null });
+  await open('/sammlung');
+  const name = page.getByText(`${LONG_NAME} 1`, { exact: true }).first();
+  await expect(name).toBeVisible();
+  await page.evaluate('scrollTo(0, 2500)');
+  await page.waitForTimeout(300);
+  // The page is told what someone has typed, because no other command gets through while it glides.
+  await flick(page, {
+    by: 25,
+    during: `
+      const search = document.querySelector('input[type=search]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, 'Selten gewordene');
+      search.dispatchEvent(new Event('input', { bubbles: true }));`,
+  });
+  await expect(name).toBeInViewport();
+  await page.waitForTimeout(300);
+  await expect(name).toBeInViewport();
+});
+
 test('what a search finds begins at its first card, however far one has scrolled', async ({ open, page, person }) => {
   await addMany(person);
-  // On a phone they take more lines than the list expects of a card it has not drawn yet.
-  const name = 'Selten gewordene Karte mit einem Namen, der in keine einzelne Zeile passt';
-  for (let at = 1; at <= 15; at++) {
-    const manual = { game: 'pokemon', name: `${name} ${at}`, setName: 'Von Hand', number: `${at}`, rarity: null };
-    await person.add({ manual, condition: 'NM', lang: 'de' });
-  }
+  await addHighOnes(person, 15);
   await open('/sammlung');
   await expect(page.locator('main a[href^="/sammlung/"]').first()).toBeVisible();
   // Further than the hits reach.
@@ -247,7 +312,7 @@ test('what a search finds begins at its first card, however far one has scrolled
   await expect(page.getByText('15 Karten', { exact: true }).first()).toBeAttached();
   await page.waitForTimeout(300);
   expect(await page.evaluate('scrollY')).toBeLessThan(250);
-  await expect(page.getByText(`${name} 1`, { exact: true }).first()).toBeInViewport();
+  await expect(page.getByText(`${LONG_NAME} 1`, { exact: true }).first()).toBeInViewport();
 });
 
 test('what a search finds begins at its first card, even when the details beside the pictures go with it', async ({

@@ -1,8 +1,8 @@
-import { useWindowVirtualizer } from '@tanstack/react-virtual';
+import { useWindowVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
 import { useLayoutEffect } from 'react';
 
 /** The long lists on screen. */
-const lists = new Set<{ scrollToOffset: (top: number) => void }>();
+const lists = new Set<Pick<Virtualizer<Window, Element>, 'isScrolling' | 'scrollToOffset'>>();
 
 /** A list in the scrolling page of which only the lines near the window exist. */
 export const useLongList: typeof useWindowVirtualizer = (options) => {
@@ -20,14 +20,16 @@ let sentTo: number | null = null;
 /**
  * Moves the page while a long list changes. Lines that turn out higher than expected make the list move the page as
  * well, and it hears of any other movement only with the next picture. Until then it would go back to the old place.
+ *
+ * A page that still glides from a flick may end up elsewhere. `afterGlide` is the moment to look where it is.
  */
-export const movePage = (top: number): void => {
+export const movePage = (top: number, afterGlide?: () => void): void => {
   sentTo = top;
   requestAnimationFrame(() => {
     sentTo = null;
   });
   if (lists.size === 0) scrollTo(0, top);
-  for (const list of lists) list.scrollToOffset(top);
+  for (const list of lists) list.scrollToOffset(top, list.isScrolling && afterGlide ? { onSettled: afterGlide } : {});
 };
 
 /**
