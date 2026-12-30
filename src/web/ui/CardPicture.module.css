@@ -41,10 +41,12 @@
     var(--card);
 }
 .blank span {
+  max-width: 100%;
   background: var(--card);
   color: var(--ink-2);
   font: 600 0.95rem / 1.15 var(--font-label);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 @container style(--large-text: 1px) {
   .blank {

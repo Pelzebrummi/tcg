@@ -195,8 +195,6 @@
   /* On a small iPhone the seven conditions share the width evenly. */
   min-width: min(44px, 100% / 7);
   cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
 }
 .segment span {
   position: relative;
