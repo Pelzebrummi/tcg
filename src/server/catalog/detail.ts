@@ -10,12 +10,17 @@ const MAX_SIBLINGS = 60;
 /** Days between the releases of two sets; unknown dates count as far away. */
 const DISTANCE = 'coalesce(abs(julianday(s.released) - julianday(own_set.released)), 1e9)';
 
-/** The same card in other languages and print runs. Every language gets its closest release before any gets a second. */
+/**
+ * The same card in other languages and print runs. Every language gets its best release before any gets a second: one
+ * in which the card has the same number, otherwise the closest in time.
+ */
 const readSiblings = (db: Db, id: number): PrintDetail['siblings'] => {
   const rows = db
     .prepare(
       `SELECT p.key, p.langs, s.name AS setName, p.number,
-         row_number() OVER (PARTITION BY s.lang ORDER BY ${DISTANCE}, p.reprint, p.number_sort, p.id) AS place
+         row_number() OVER (
+           PARTITION BY s.lang ORDER BY p.number IS own.number DESC, ${DISTANCE}, p.reprint, p.number_sort, p.id
+         ) AS place
        FROM cat.print own
        JOIN cat.card_set own_set ON own_set.id = own.set_id
        JOIN cat.print p ON p.card_group = own.card_group AND p.id <> own.id
