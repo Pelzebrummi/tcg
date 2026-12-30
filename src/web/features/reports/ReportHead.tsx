@@ -3,6 +3,7 @@ import { addDays, dayOf } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
 import { type Totals, totalFields } from '#shared/report/field.ts';
 import type { ReportResult } from '#shared/report/run.ts';
+import { estimateText } from '#shared/report/totals.ts';
 import { RANGES, type Range } from '../../app/history.ts';
 import { usePreference } from '../../app/screen.ts';
 import { HeroAmount } from '../../ui/HeroAmount.tsx';
@@ -52,6 +53,7 @@ export interface ReportHeadProps {
 export const ReportHead = ({ name, result: { totals, columns }, ids, onWithoutPrice }: ReportHeadProps) => {
   const [range, setRange] = usePreference<Range>('report-range', '90');
   const from = range === 'all' ? '0000-01-01' : addDays(dayOf(new Date()), -Number(range));
+  const estimate = estimateText(totals);
   const others = totalFields(columns).filter(({ id }) => !['paidTotal', 'gain', 'gainPercent'].includes(id));
   return (
     <TabbedPaper tabs={RANGES} active={range} onSelect={setRange} label="Zeitraum des Verlaufs">
@@ -72,13 +74,7 @@ export const ReportHead = ({ name, result: { totals, columns }, ids, onWithoutPr
                 )}
               </>
             )}
-            {totals.estimated > 0 && (
-              <span>
-                {totals.estimated === totals.value
-                  ? 'Alle Preise sind geschätzt'
-                  : `${formatMoney(totals.estimated)} davon sind geschätzt`}
-              </span>
-            )}
+            {estimate && <span>{estimate}</span>}
           </p>
           {(totals.paidPieces > 0 || others.length > 0) && (
             <dl className={css.facts}>

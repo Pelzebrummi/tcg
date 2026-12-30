@@ -1,4 +1,5 @@
 import type { CollectionRow } from '../card.ts';
+import { formatMoney } from '../money.ts';
 import type { Totals } from './field.ts';
 
 /** Collects an amount and the number of pieces it is known for. */
@@ -59,4 +60,10 @@ export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
     change7: known(change7),
     change30: known(change30),
   };
+};
+
+/** Belongs next to every total value, like the cards it does not contain. */
+export const estimateText = ({ estimated, value }: Totals): string | null => {
+  if (estimated === 0) return null;
+  return estimated === value ? 'Alle Preise sind geschätzt' : `${formatMoney(estimated)} davon sind geschätzt`;
 };

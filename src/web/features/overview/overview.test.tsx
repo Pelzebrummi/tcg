@@ -28,6 +28,18 @@ test('shows the value of all pieces and names the cards it does not contain', as
   expect(config!.filters).toEqual([{ field: 'price', op: 'known', known: false }]);
 });
 
+test('says how much of the value is only an estimate, like a report', async () => {
+  fakeServer({ 'POST /api/history': { points: [] } });
+  const estimate = { ...price(1000), flags: ['estimate' as const] };
+  setCollection([sampleRow({ id: 1, quantity: 3, price: estimate }), sampleRow({ id: 2, price: price(5000) })]);
+  show(<OverviewScreen />);
+  expect(await screen.findByText('30,00 € davon sind geschätzt')).toBeTruthy();
+  act(() => setCollection([sampleRow({ id: 2, price: price(5000) })]));
+  await waitFor(() => expect(screen.queryByText(/geschätzt/)).toBe(null));
+  act(() => setCollection([sampleRow({ id: 1, price: estimate })]));
+  expect(await screen.findByText('Alle Preise sind geschätzt')).toBeTruthy();
+});
+
 test('names the day of the oldest prices, as the page "Mehr" does, however new those of single cards are', async () => {
   const today = dayOf(new Date());
   const [pokemon, cyberpunk] = firstStart.games.map((game) => ({ ...game, priceDay: today }));

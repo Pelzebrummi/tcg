@@ -7,7 +7,7 @@ import { addDays, type Day, dayOf, formatDay } from '#shared/days.ts';
 import { type Cents, formatChange } from '#shared/money.ts';
 import { READY_REPORTS } from '#shared/report/defaults.ts';
 import type { Totals } from '#shared/report/field.ts';
-import { totalsOf } from '#shared/report/totals.ts';
+import { estimateText, totalsOf } from '#shared/report/totals.ts';
 import { messageOf } from '../../app/api.ts';
 import { pointsSince, RANGES, type Range } from '../../app/history.ts';
 import { historyQuery, statusQuery, valueChangeQuery } from '../../app/queries.ts';
@@ -78,6 +78,7 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
   const { data: history, error, refetch } = useQuery(historyQuery(null));
   const { data: status } = useQuery(statusQuery);
   const totals = useMemo(() => totalsOf(rows), [rows]);
+  const estimate = estimateText(totals);
   const today = dayOf(new Date());
   const from = range === 'all' ? '0000-01-01' : addDays(today, -Number(range));
   const points = useMemo(() => pointsSince(history ?? [], from), [history, from]);
@@ -117,6 +118,7 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
             </>
           )}
         </span>
+        {estimate && <span>{estimate}</span>}
         {/* An empty line keeps the place until the server has answered. */}
         <span>{(status && pricesFrom(status.games)) ?? '\u00a0'}</span>
       </p>
