@@ -50,7 +50,7 @@ body {
 
   --ink: light-dark(#17201e, #ecf1ee);
   --ink-2: light-dark(#4c5a55, #a9b5b0);
-  --ink-3: light-dark(#6c7974, #85918c); /* as text only on --card and only for things that are not needed */
+  --ink-3: light-dark(#6c7974, #8f9b96); /* as text only on --card, on any other ground it is too faint */
 
   --pen: light-dark(#2c3fc0, #a3aeff); /* everything one can tap, chart marks */
   --on-pen: light-dark(#ffffff, #141a3c);
@@ -93,6 +93,12 @@ body {
   --bar: 50px; /* tab bar without the safe area */
   --top: 46px; /* title bar */
   --bottom-inset: calc(var(--bar) + env(safe-area-inset-bottom, 0px));
+}
+/* A contrast theme replaces all colours but its own. In any other, bars and switches would look like the page. */
+@media (forced-colors: active) {
+  :root {
+    --mark: Highlight;
+  }
 }
 
 :root[data-theme="light"] {

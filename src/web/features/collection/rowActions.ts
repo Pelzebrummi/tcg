@@ -10,7 +10,6 @@ export interface RowActions {
   press: (row: CollectionRow, keys: Keys) => void;
   /** A click on its check box. */
   tick: (row: CollectionRow, keys?: Keys) => void;
-  open: (row: CollectionRow) => void;
 }
 
 /** For the link of a card: with Ctrl or Cmd the browser opens a tab as usual, everything else is up to the card. */

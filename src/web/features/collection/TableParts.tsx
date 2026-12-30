@@ -127,9 +127,12 @@ const DividerCells = ({ group, columns, isFolded, onFold, isCopy }: DividerRowPr
   />
 );
 
+/** Where a line stands among all of them, of which only a part exists. The head is the first row. */
+const rowIndex = (index: number) => index + 2;
+
 /** The divider in front of a group, with its totals in the columns. */
-export const DividerRow = memo((props: DividerRowProps) => (
-  <tr className={cx(css.row, css.divider, props.isFolded && css.folded)}>
+export const DividerRow = memo(({ index, ...props }: DividerRowProps & { index: number }) => (
+  <tr className={cx(css.row, css.divider, props.isFolded && css.folded)} aria-rowindex={rowIndex(index)}>
     <DividerCells {...props} />
   </tr>
 ));
@@ -154,6 +157,7 @@ export const HeldRow = ({ shift, ref, ...props }: HeldRowProps) => (
 );
 
 export interface CardLineProps {
+  index: number;
   row: CollectionRow;
   columns: readonly TableColumn[];
   isActive: boolean;
@@ -164,17 +168,21 @@ export interface CardLineProps {
 }
 
 /** An entry of the collection in the table. The arrow keys lead to it, so the tab key can pass by all of them. */
-export const CardLine = memo(({ row, columns, isActive, isChosen, isLast, actions }: CardLineProps) => {
+export const CardLine = memo(({ index, row, columns, isActive, isChosen, isLast, actions }: CardLineProps) => {
   const name = cardName(row);
   return (
     <tr
       id={`karte-${row.id}`}
       className={cx(css.row, css.card, isActive && css.active, isChosen && css.chosen, isLast && css.last)}
+      aria-rowindex={rowIndex(index)}
       aria-selected={isChosen}
       onClick={(event) => {
-        if (!(event.target as Element).closest('a, input')) actions.press(row, event);
+        const target = event.target as Element;
+        if (target.closest('a, input')) return;
+        if (target.closest(`.${css.tick}`)) actions.tick(row, event);
+        // Whoever has marked a text wants to copy it.
+        else if (!getSelection()?.toString()) actions.press(row, event);
       }}
-      onDoubleClick={() => actions.open(row)}
     >
       <td className={css.tick}>
         <input

@@ -47,3 +47,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
 }
+/* It would swallow the second press of a double click on the row that was there just before. */
+.actions button:disabled {
+  pointer-events: none;
+}

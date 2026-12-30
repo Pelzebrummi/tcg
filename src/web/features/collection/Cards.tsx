@@ -11,9 +11,11 @@ import { CardsList } from './CardsList.tsx';
 import { CardsTable } from './CardsTable.tsx';
 import { hiddenFigure } from './columns.ts';
 import { ListRow } from './ListRow.tsx';
+import { useLetterSize } from './letterSize.ts';
 import { PictureCell } from './PictureCell.tsx';
 import type { RowActions } from './rowActions.ts';
 import type { ShownCards } from './shown.ts';
+import type { Sight } from './sight.ts';
 
 export interface CardsProps {
   /** The whole collection. */
@@ -24,6 +26,7 @@ export interface CardsProps {
   grid: PictureGrid;
   table: RefObject<HTMLTableElement | null>;
   active: number | null;
+  sight: RefObject<Sight | null>;
   isChoosing: boolean;
   chosen: ReadonlySet<number>;
   isAllChosen: boolean;
@@ -41,6 +44,7 @@ export const Cards = ({
   grid: { perLine, width },
   table,
   active,
+  sight,
   isChoosing,
   chosen,
   isAllChosen,
@@ -49,6 +53,7 @@ export const Cards = ({
   rowActions,
 }: CardsProps) => {
   const wide = useWide();
+  const letterSize = useLetterSize();
   const fields = useReportFields();
   const [divided] = shown.groupBy;
   const figure = hiddenFigure(fields.find(({ id }) => id === shown.sort[0]!.field));
@@ -96,6 +101,7 @@ export const Cards = ({
   if (view === 'list' && wide) {
     return (
       <CardsTable
+        key={letterSize}
         ref={table}
         rows={rows}
         lines={lines}
@@ -104,9 +110,11 @@ export const Cards = ({
         fields={tableFields}
         sort={sort}
         onSort={onSort}
+        letterSize={letterSize}
         folded={folded}
         onFold={fold}
         active={active}
+        sight={sight}
         chosen={chosen}
         isAllChosen={isAllChosen}
         onChooseAll={onChooseAll}
@@ -123,6 +131,7 @@ export const Cards = ({
       onFold={fold}
       usualHeight={isPictures ? Math.round((width * 88) / 63) + (figure ? 56 : 39) : 82.25}
       active={wide ? active : null}
+      sight={sight}
     >
       {isPictures ? drawPictures : drawRow}
     </CardsList>

@@ -4,6 +4,17 @@
   align-items: center;
   gap: 14px;
 }
+/* Beside the picture there is little room. With large letters the button goes below the number. */
+@media (min-width: 1024px) {
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bar > button {
+    flex: 1;
+  }
+}
 .danger {
   color: var(--danger);
 }

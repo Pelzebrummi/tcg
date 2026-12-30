@@ -26,6 +26,7 @@ export const SearchFrame = ({
   start,
   before,
   onPick,
+  pathOf,
   onAdd,
   otherwise,
   children,
@@ -54,7 +55,7 @@ export const SearchFrame = ({
       ) : (
         // biome-ignore lint/a11y/noStaticElementInteractions: passes on the arrow keys of the rows inside
         <div ref={ref} className={css.results} onKeyDown={onKeyDown}>
-          <SearchResults search={search} onPick={onPick} onAdd={onAdd} otherwise={otherwise} />
+          <SearchResults search={search} onPick={onPick} pathOf={pathOf} onAdd={onAdd} otherwise={otherwise} />
         </div>
       )}
       {children}

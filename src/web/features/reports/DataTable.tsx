@@ -1,10 +1,11 @@
 import { ArrowDownIcon } from '@phosphor-icons/react/ArrowDown';
 import { ArrowUpIcon } from '@phosphor-icons/react/ArrowUp';
-import { type CSSProperties, type MouseEvent, type ReactNode, type UIEvent, useRef } from 'react';
+import { type CSSProperties, type MouseEvent, type ReactNode, useRef } from 'react';
 import type { ReportConfig } from '#shared/report/config.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import { cx } from '../../ui/cx.ts';
 import css from './DataTable.module.css';
+import { useSideways } from './sideways.ts';
 import { useWindowRows } from './windowRows.ts';
 
 export interface Column<T> {
@@ -78,7 +79,7 @@ const HeadCell = ({ column: { label, end, sort: field }, sort, onSort }: HeadCel
 export const DataTable = <T,>({ label, columns, rows, keyOf, sort, onSort, onOpen }: DataTableProps<T>) => {
   const table = useRef<HTMLTableElement>(null);
   const head = useRef<HTMLTableSectionElement>(null);
-  const foot = useRef<HTMLTableSectionElement>(null);
+  const align = useSideways(table, label);
   const { box, visible, style } = useWindowRows<HTMLTableSectionElement>({
     name: label,
     count: rows.length,
@@ -96,11 +97,6 @@ export const DataTable = <T,>({ label, columns, rows, keyOf, sort, onSort, onOpe
     '--least': `${widths.reduce((sum, { least }) => sum + least, 0)}px`,
   } as CSSProperties;
   const free = columns.findIndex(({ total }) => total === undefined);
-  /** Head, rows and last line scroll sideways on their own, so one follows the other. */
-  const align = ({ currentTarget: { scrollLeft } }: UIEvent) => {
-    for (const part of [head, box, foot]) if (part.current) part.current.scrollLeft = scrollLeft;
-    table.current?.toggleAttribute('data-moved', scrollLeft > 0);
-  };
   const sortFromTop = (field: ReportField, add: boolean) => {
     onSort(field, add);
     // Someone who is far down wants to see what comes first now.
@@ -114,14 +110,14 @@ export const DataTable = <T,>({ label, columns, rows, keyOf, sort, onSort, onOpe
 
   return (
     <table ref={table} className={css.table} style={layout} aria-label={label} aria-rowcount={rows.length + 1}>
-      <thead ref={head} className={css.head} onScroll={align}>
+      <thead ref={head} className={css.head} data-sideways onScroll={align}>
         <tr className={css.row}>
           {columns.map((column) => (
             <HeadCell key={column.id} column={column} sort={sort} onSort={sortFromTop} />
           ))}
         </tr>
       </thead>
-      <tbody ref={box} className={css.body} style={style} onScroll={align}>
+      <tbody ref={box} className={css.body} style={style} data-sideways onScroll={align}>
         {visible.map((index) => {
           const row = rows[index]!;
           return (
@@ -140,7 +136,7 @@ export const DataTable = <T,>({ label, columns, rows, keyOf, sort, onSort, onOpe
           );
         })}
       </tbody>
-      <tfoot ref={foot} className={css.foot} onScroll={align}>
+      <tfoot className={css.foot} data-sideways onScroll={align}>
         <tr className={css.row}>
           {columns.map(({ id, end, total }, at) => (
             <td key={id} className={cx(css.cell, end && css.end)}>

@@ -102,6 +102,7 @@ export const HistoryChart = ({ points, label, shape = 'line', height = 190, unti
   };
 
   const years = span > 300;
+  const isWhole = scale.ticks.every((tick) => tick % 100 === 0);
   const current = shown ?? last;
   return (
     <div
@@ -132,7 +133,7 @@ export const HistoryChart = ({ points, label, shape = 'line', height = 190, unti
           <g ref={amounts}>
             {scale.ticks.map((tick) => (
               <text key={tick} className={css.amount} x={0} y={y(tick) - 4}>
-                {scale.ticks[1]! - scale.ticks[0]! >= 100 ? axisMoney.format(tick / 100) : formatMoney(tick)}
+                {isWhole ? axisMoney.format(tick / 100) : formatMoney(tick)}
               </text>
             ))}
           </g>

@@ -2,7 +2,7 @@ import type { BulkPatch, ChangeResult, EntryFields, EntryPatch, NewEntry } from 
 import type { CollectionRow } from '#shared/card.ts';
 import { toast } from '../ui/Toaster.tsx';
 import { ApiFailure, api, isRefused, messageOf } from './api.ts';
-import { collectionQuery, queryClient } from './queries.ts';
+import { collectionQuery, isDerived, queryClient } from './queries.ts';
 import { showChange, unansweredChanges, withChanges } from './unanswered.ts';
 
 /*
@@ -56,8 +56,7 @@ export const applyChange = (result: ChangeResult): ChangeResult => {
     // All other entries are as old as before.
     { updatedAt: state?.dataUpdatedAt },
   );
-  // Number of owned copies and the value history have changed as well.
-  for (const key of ['print', 'search', 'sets', 'history']) void queryClient.invalidateQueries({ queryKey: [key] });
+  void queryClient.invalidateQueries({ predicate: isDerived });
   catchUp();
   return result;
 };
@@ -124,7 +123,11 @@ const takeBack = (changes: readonly ChangeResult[]): Promise<void> =>
 
 /** Says what happened and offers to take it back. Several results belong to one action that was done in parts. */
 export const toastWithUndo = (text: string, ...results: ChangeResult[]): void =>
-  toast(text, { action: { label: 'Rückgängig', run: () => takeBack(results) } });
+  toast(text, {
+    action: { label: 'Rückgängig', run: () => takeBack(results) },
+    // Whoever has deleted many cards by mistake does not always notice at once.
+    stays: results.some(({ rows, removed }) => rows.length === 0 && removed.length > 1),
+  });
 
 /** The part of a patch that can be shown before the server has answered. Prices and labels come with the answer. */
 const visible = ({ quantity, condition, grader, grade, location, note, paid, paidOn }: Partial<EntryFields>) =>

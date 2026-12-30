@@ -33,15 +33,18 @@ export const useRemoval = (rows: readonly CollectionRow[]) => {
     () => (leaving.size === 0 ? rows : rows.filter(({ id }) => !leaving.has(id))),
     [rows, leaving],
   );
-  const remove = async (gone: readonly CollectionRow[]) => {
+  /** Tells whether they are really gone. */
+  const remove = async (gone: readonly CollectionRow[]): Promise<boolean> => {
     const ids = new Set(gone.map(({ id }) => id));
     setLeaving((now) => now.union(ids));
     try {
       const results = await inParts([...ids], removeEntries);
       const pieces = gone.reduce((sum, { quantity }) => sum + quantity, 0);
       toastWithUndo(gone.length === 1 ? `${cardName(gone[0]!)} gelöscht` : `${cardsText(pieces)} gelöscht`, ...results);
+      return true;
     } catch (error) {
       sayError(error);
+      return false;
     } finally {
       setLeaving((now) => now.difference(ids));
     }

@@ -29,7 +29,7 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | --- | --- | --- |
 | `Screen` | `Screen` | Rahmen jeder Ansicht: Titel, Zurück, Knöpfe rechts oben, `pinned` für Suche und Filter |
 | `Paper` | `Paper`, `TabbedPaper` | Karteikarte, mit Titel und roter Linie oder mit Reitern |
-| `List` | `List`, `Row` | Zeilen auf einer Karte; `to` öffnet eine Ansicht, `href` eine fremde Seite, `onClick` tut etwas anderes, `action` ist ein eigener Knopf am Ende der Zeile |
+| `List` | `List`, `Row` | Zeilen auf einer Karte; `to` öffnet eine Ansicht, `href` eine fremde Seite, `onClick` tut etwas anderes oder vorher noch etwas, `action` ist ein eigener Knopf am Ende der Zeile |
 | `CardRow` | `CardRow` | Zeile mit Kartenbild, Name, Sprache und Nummer |
 | `Choice` | `Choices`, `Choice` | Zeilen zum Ankreuzen, mit `name` nur eine davon |
 | `fields` | `Fields`, `Field` mit `TextField`, `TextArea`, `MoneyField`, `NumberField`, `DateField`, `Select`, `Segmented`, `Switch`, `Stepper`; `SearchField` | Formulare als ausgefüllte Karte |
@@ -37,7 +37,7 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `Button` | `Button`, `IconButton` | Pro Ansicht höchstens ein `primary` |
 | `Chip` | `Chip`, `Chips` | Filter und schnelle Auswahl |
 | `Sheet` | `Sheet`, `SheetFooter`, `useCloseSheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
-| `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage |
+| `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage, auch über Strg+Z. Unter dem Zeiger oder mit dem Fokus bleibt sie stehen, mit `stays` am Desktop eine Minute |
 | `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
 | `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte. Ein großes zeigt zuerst das kleine aus der Liste und behält es ohne Verbindung. Eine Karte im Querformat trägt `data-landscape`: In Listen liegt sie in der Mitte ihres Platzes, um eine große nimmt der Platz mit `:has([data-landscape])` ihre Form an |
 | `Price` | `Amount`, `Change`, `PriceNote`, `GRADED_NOTE` | Beträge, Veränderungen und Herkunft, der Satz zu gegradeten Karten; Namen und Erklärungen der Hinweise stehen in `PRICE_FLAGS` in `src/shared/valuation.ts` |
@@ -84,19 +84,23 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   seinen Anfang. `router.tab(path)` beginnt einen Bereich von vorn, wie die Seitenleiste am Desktop.
 - Ansichten stehen in `src/web/app/routes.tsx` und bekommen die Teile der Adresse als Props.
 - Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useWindowVirtualizer` mit
-  `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet.
+  `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet. Tabellen, die sich seitwärts schieben
+  lassen, nehmen `useSideways`.
+- Die Karten der Sammlung, auf die man schaut, bleiben mit `useSight`, wo sie sind, auch wenn daneben Einzelheiten
+  erscheinen oder das Fenster eine andere Breite bekommt.
 - Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
   und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
   unten verdeckt.
 - `useKept` behält Filter und Ähnliches, solange die Ansicht im Verlauf liegt, auch wenn iOS die Seite inzwischen neu
   lädt. Der Wert ist sofort behalten, auch wenn die Ansicht im selben Augenblick verschwindet. Mit einem dritten Wert
   gehört er zu einer Sache statt zur Ansicht, zum Beispiel zu einem Foto. `usePreference` merkt sich eine Einstellung auf
-  dem Gerät.
+  dem Gerät, für alle offenen Fenster dieselbe.
 
 ## Daten
 
 - `useCollection()` liefert alle Einträge aus dem Speicher, auch offline. Filtern, sortieren und gruppieren passiert auf
-  dem Gerät mit `src/shared/report`.
+  dem Gerät mit `src/shared/report`. Bekommt das Fenster den Fokus zurück, fragt es, ob ein anderes Gerät etwas geändert
+  hat. Was der Server aus der Sammlung ableitet, wird dann mit neu geladen und steht deshalb in `isDerived`.
 - Änderungen nur über `src/web/app/changes.ts`. Danach `toastWithUndo('…', ergebnis)`. Lehnt der Server eine Änderung
   ab, ist die Sammlung schon neu geladen, wenn der Fehler kommt.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
@@ -180,6 +184,16 @@ dafür stehen in `@container style(--large-text: 1px)` und wirken bei den üblic
 
 Ab 1024 Pixel Breite (`useWide()`): Seitenleiste statt Reiterleiste, Blätter erscheinen rechts neben dem Inhalt, Zeilen
 sind dichter. Dieselben Ansichten und Adressen, aber mit Tabellen, Mehrfachauswahl und Tastatur, wo es hilft.
+
+- Die Tastatur wirkt nur auf Karten, die man sieht. Ist die aktive aus dem Blick, beginnen die Pfeiltasten bei der
+  ersten sichtbaren, und Entf tut nichts, außer ihre Einzelheiten stehen daneben.
+- Ein Doppelklick öffnet die Karte, auf die der erste Klick ging, auch wenn inzwischen etwas anderes unter dem Zeiger
+  liegt.
+- Wo ein Rand abschneidet, was über ihn ragt, liegt der Rahmen für den Fokus innen: `outline-offset: -3px`.
+- Manche vergrößern im Browser nur den Text, und auf dem iPad gilt die Textgröße von iOS. Breiten, in die ein Betrag
+  oder ein Wort passen muss, wachsen deshalb mit `1rem`, feste Höhen von Zeilen mit `useLetterSize()`.
+- Ein Kontrastdesign von Windows lässt nur seine eigenen Farben zu. Was sonst allein am Hintergrund zu erkennen ist,
+  bekommt in `@media (forced-colors: active)` `Highlight` oder einen Rand.
 
 ## Worte
 

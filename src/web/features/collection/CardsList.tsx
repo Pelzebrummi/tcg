@@ -1,10 +1,11 @@
-import { type ReactNode, useMemo, useRef } from 'react';
+import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { cx } from '../../ui/cx.ts';
 import css from './CardsList.module.css';
 import { Divider } from './Divider.tsx';
 import type { CardGroup, Line } from './lines.ts';
 import { useListWindow } from './listWindow.ts';
+import type { Sight } from './sight.ts';
 
 const DIVIDER = 58;
 
@@ -18,6 +19,7 @@ export interface CardsListProps {
   /** Height of a line that has not been on screen yet. */
   usualHeight: number;
   active: number | null;
+  sight: RefObject<Sight | null>;
   /** Draws the cards of a line. */
   children: (rows: readonly CollectionRow[]) => ReactNode;
 }
@@ -34,7 +36,7 @@ const edgesOf = (lines: readonly Line[]) => {
  * Cards behind their dividers. Every group is a box of its full height, so the browser itself keeps its divider in
  * sight while the cards pass by.
  */
-export const CardsList = ({ lines, folded, onFold, usualHeight, active, children }: CardsListProps) => {
+export const CardsList = ({ lines, folded, onFold, usualHeight, active, sight, children }: CardsListProps) => {
   const box = useRef<HTMLDivElement>(null);
   const edges = useMemo(() => edgesOf(lines), [lines]);
   const keyOf = (line: Line) => `${innerWidth} ${usualHeight} ${line.key}`;
@@ -50,6 +52,7 @@ export const CardsList = ({ lines, folded, onFold, usualHeight, active, children
       return height;
     },
     active,
+    sight,
   });
 
   const fold = (id: string, button: HTMLElement) => {

@@ -70,6 +70,14 @@ test('arrows lead through the results, + adds the marked card and Enter opens it
   expect(router.place().path).toBe(cardPath(first.key));
 });
 
+test('a hit is a link to its card, so that several can be compared in tabs of their own', async () => {
+  fakeServer({ [SEARCH]: { prints: [first], next: null } });
+  show(<SearchScreen />);
+  await userEvent.type(field(), 'flamm');
+  const hit = await screen.findByRole('link', { name: /Flammpfote/ });
+  expect(hit.getAttribute('href')).toBe(cardPath(first.key));
+});
+
 test('before typing there are other ways and what led to a card last time', async () => {
   const user = userEvent.setup();
   fakeServer({ [SEARCH]: { prints: [first], next: null } });

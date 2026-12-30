@@ -35,7 +35,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 34px;
+  height: max(34px, 1.6rem);
   padding: 0 14px 0 12px;
   border-radius: var(--radius-tab) var(--radius-tab) 0 0;
   background: var(--card);
@@ -99,12 +99,12 @@
   .divider button::before {
     content: none;
   }
-  .tab {
+  .divider .tab {
     max-width: calc(100% - 16px);
     height: auto;
     padding-block: 6px 0;
   }
-  .label {
+  .divider .label {
     white-space: normal;
   }
   .sums {

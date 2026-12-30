@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { BarList } from './BarList.tsx';
 import { HistoryChart } from './HistoryChart.tsx';
 import { scaleFor } from './scale.ts';
@@ -24,6 +24,23 @@ describe('scale', () => {
   });
 });
 
+/** Nothing has a size in the tests, and without one the chart draws no lines. */
+const giveSize = () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(350);
+  vi.spyOn(SVGGraphicsElement.prototype, 'getBBox').mockReturnValue(new DOMRect(0, 0, 42, 100));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+};
+
 describe('history', () => {
   const points = [
     { day: '2026-12-01', value: 1000 },
@@ -41,15 +58,7 @@ describe('history', () => {
     expect(chart.getAttribute('aria-valuetext')).toBe('01.12.2026: 10,00\u00a0€');
   });
   test('starts beside the amounts, not behind them', () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(350);
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    );
-    vi.spyOn(SVGGraphicsElement.prototype, 'getBBox').mockReturnValue(new DOMRect(0, 0, 42, 100));
+    giveSize();
     const { container } = render(<HistoryChart points={points} label="Wert" />);
     const starts = [...container.querySelectorAll('path')].map((path) =>
       Number(/^M([\d.]+)/.exec(path.getAttribute('d')!)![1]),
@@ -60,8 +69,18 @@ describe('history', () => {
     const chart = screen.getByRole('slider');
     fireEvent.pointerMove(chart, { clientX: starts[0] });
     expect(chart.getAttribute('aria-valuetext')).toContain('01.12.2026');
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
+  });
+  test.each([
+    ['with cents, where one of them has some', [11_600, 12_200], ['115,00', '117,50', '120,00', '122,50', '125,00']],
+    ['without, where all are whole euros', [11_600, 12_800], ['115', '120', '125', '130']],
+  ])('writes the amounts of its lines %s', (_name, values, amounts) => {
+    giveSize();
+    render(
+      <HistoryChart points={points.slice(1).map((point, at) => ({ ...point, value: values[at]! }))} label="Wert" />,
+    );
+    expect(screen.getAllByText(/€$/).map(({ textContent }) => textContent)).toEqual(
+      amounts.map((one) => `${one}\u00a0€`),
+    );
   });
   test('survives a single day and no data', () => {
     const { container, rerender } = render(<HistoryChart points={points.slice(0, 1)} label="Preis" />);

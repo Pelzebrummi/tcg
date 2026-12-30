@@ -426,14 +426,21 @@ export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückza
   });
   useEffect(() => () => clearTimeout(repeat.current), []);
 
-  /** Returns false at the limit. */
-  const step = (by: number): boolean => {
-    const next = Math.min(max, Math.max(min, latest.current.value + by));
+  const type = (text: string | null) => {
+    latest.current.typed = text;
+    setTyped(text);
+  };
+  /** Returns false when it is the number already, as at the limit. */
+  const take = (number: number): boolean => {
+    type(null);
+    const next = Math.min(max, Math.max(min, number));
     if (next === latest.current.value) return false;
     latest.current.value = next;
     latest.current.onChange(next);
     return true;
   };
+  /** Counts from the number in the field, also while it is being typed. */
+  const step = (by: number): boolean => take(Number(latest.current.typed || latest.current.value) + by);
   const stop = () => clearTimeout(repeat.current);
   const start = (by: number) => {
     const again = (delay: number) => {
@@ -465,14 +472,9 @@ export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückza
       {icon}
     </button>
   );
-  const type = (text: string | null) => {
-    latest.current.typed = text;
-    setTyped(text);
-  };
   const finish = () => {
-    const number = Number.parseInt(latest.current.typed ?? '', 10);
-    type(null);
-    if (!Number.isNaN(number)) onChange(Math.min(max, Math.max(min, number)));
+    if (latest.current.typed) take(Number(latest.current.typed));
+    else type(null);
   };
   // A field that is swiped away with its page never loses the focus.
   useOnLeave(finish);
@@ -495,6 +497,12 @@ export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückza
           leaveOnEnter(event);
           if (event.key === 'ArrowUp') step(1);
           else if (event.key === 'ArrowDown') step(-1);
+          else if (event.key === 'Escape' && typed !== null) {
+            // Gives up what was typed, but not yet the sheet around it. Beside a table the arrow keys belong to that again.
+            event.stopPropagation();
+            type(null);
+            if (!event.currentTarget.closest('[role=dialog]')) event.currentTarget.blur();
+          }
         }}
       />
       {button(1, 'Eins mehr', <PlusIcon size={18} weight="bold" aria-hidden />)}

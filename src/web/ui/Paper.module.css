@@ -124,3 +124,10 @@
     color: var(--pen);
   }
 }
+@media (forced-colors: active) {
+  .tab[aria-pressed="true"] {
+    --card: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { show } from '../testing.tsx';
-import { useKept } from './screen.ts';
+import { useKept, usePreference } from './screen.ts';
 
 let add: (count: number) => void;
 const Count = () => {
@@ -17,4 +17,22 @@ test('what a field only hands over when its screen is already gone is kept as we
   add(10);
   show(<Count />);
   expect(screen.getByText('12')).toBeTruthy();
+});
+
+const View = () => {
+  const [view, setView] = usePreference<Record<string, string>>('view', { columns: 'usual' });
+  return (
+    <button type="button" onClick={() => setView({ ...view, sort: 'name' })}>
+      {view.columns}
+    </button>
+  );
+};
+
+test('a choice leaves the ones alone that another window has made since', () => {
+  show(<View />);
+  localStorage.setItem('kartei-view', '{"columns":"all"}');
+  // This is how the browser tells every window except the one that has stored something.
+  act(() => void dispatchEvent(new StorageEvent('storage', { key: 'kartei-view' })));
+  act(() => screen.getByRole('button', { name: 'all' }).click());
+  expect(JSON.parse(localStorage.getItem('kartei-view')!)).toEqual({ columns: 'all', sort: 'name' });
 });

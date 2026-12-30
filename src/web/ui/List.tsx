@@ -17,7 +17,7 @@ export interface RowProps {
   to?: string;
   /** Opens a page of somebody else, outside of the app. */
   href?: string;
-  /** Does something else, for example opens a sheet. */
+  /** Does something else, for example opens a sheet. With `to`, it comes before the screen opens. */
   onClick?: () => void;
   /** Shows that the row opens something. On by default for `to`. */
   caret?: boolean;
@@ -58,7 +58,7 @@ export const Row = ({
   return (
     <Item className={cx(css.item, action !== undefined && css.withAction)}>
       {to !== undefined ? (
-        <Link to={to} className={className}>
+        <Link to={to} className={className} onClick={onClick}>
           {content}
         </Link>
       ) : href !== undefined ? (

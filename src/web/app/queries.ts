@@ -1,4 +1,4 @@
-import { QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
+import { focusManager, type Query, QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import type { PersistedClient, Persister, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 import { del, get, set } from 'idb-keyval';
 import { createContext, useContext, useMemo } from 'react';
@@ -27,6 +27,17 @@ export const queryClient = new QueryClient({
     queries: { networkMode: 'always', retry: false, staleTime: 60_000, gcTime: 15 * 60_000 },
     mutations: { networkMode: 'always', retry: false },
   },
+});
+
+// A window on the desktop is visible all the time. Only the focus says that somebody comes back to it, perhaps from the
+// phone.
+focusManager.setEventListener((look) => {
+  const listen = () => look();
+  const events = ['visibilitychange', 'focus'];
+  for (const event of events) addEventListener(event, listen);
+  return () => {
+    for (const event of events) removeEventListener(event, listen);
+  };
 });
 
 // ---- What survives closing the app ---------------------------------------------------------------------------------
@@ -102,15 +113,27 @@ export const bootstrapQuery = queryOptions({
 
 type StoredCollection = Collection & { etag: string | null };
 
+/** What the server derives from the collection: the number of owned copies and the history of the value. */
+export const isDerived = ({ queryKey }: Query): boolean =>
+  ['print', 'search', 'sets', 'history'].includes(String(queryKey[0]));
+
 export const collectionQuery = queryOptions({
   queryKey: ['collection'],
   queryFn: async ({ signal }): Promise<StoredCollection> => {
     const known = queryClient.getQueryData<StoredCollection>(['collection']);
     const headers = known?.etag ? { 'if-none-match': known.etag } : undefined;
+    const asked = Date.now();
     const response = await send('GET', '/api/collection', { signal, headers, timeout: 60_000 });
     if (response.status === 304 && known) return known;
+    if (headers) {
+      // Changed elsewhere, and with it everything derived that was not asked for in the same moment.
+      const predicate = (query: Query) => isDerived(query) && query.state.dataUpdatedAt < asked;
+      void queryClient.invalidateQueries({ predicate }, { cancelRefetch: false });
+    }
     return { ...((await response.json()) as Collection), etag: response.headers.get('etag') };
   },
+  // Asking whether something has changed elsewhere costs next to nothing. After a change here the answer is everything.
+  staleTime: ({ state }) => (state.data?.etag ? 5_000 : 60_000),
   ...offline,
 });
 

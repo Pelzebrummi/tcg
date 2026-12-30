@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { router, useSheet } from '../app/router.ts';
-import { SearchField } from './fields.tsx';
+import { SearchField, Stepper } from './fields.tsx';
 import { ConfirmSheet, Sheet } from './Sheet.tsx';
 
 const Edit = ({ content }: { content: (data: { name: string }) => string }) => {
@@ -139,6 +139,37 @@ test('the focus returns to where it was, also when a field of the sheet has take
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   expect(document.activeElement).toBe(screen.getByText('Suchen'));
+});
+
+const Count = ({ onChange }: { onChange: (count: number) => void }) => {
+  const sheet = useSheet('count');
+  return (
+    <>
+      <button type="button" onClick={() => sheet.open(undefined)}>
+        Zählen
+      </button>
+      <Sheet sheet={sheet} title="Stückzahl ändern">
+        <Stepper value={3} onChange={onChange} />
+      </Sheet>
+    </>
+  );
+};
+
+test('Escape takes back the number that is being typed, and only the next one closes the sheet', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(<Count onChange={onChange} />);
+  await user.click(screen.getByText('Zählen'));
+  const field = await screen.findByLabelText<HTMLInputElement>('Stückzahl');
+  await user.clear(field);
+  await user.type(field, '7{Escape}');
+  expect(field.value).toBe('3');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  // Without the focus, the tab key would go on behind the sheet in Safari.
+  expect(document.activeElement).toBe(field);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 const Remove = ({ onConfirm }: { onConfirm: (id: number) => void }) => {

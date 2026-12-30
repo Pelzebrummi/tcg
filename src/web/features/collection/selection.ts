@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import type { CollectionRow } from '#shared/card.ts';
 import { router, useSheet } from '../../app/router.ts';
+import { useKept } from '../../app/screen.ts';
 import { createStore, useStore } from '../../app/store.ts';
 import { comingBack, useReturned } from '../../app/unsaved.ts';
 import { holdUpdates } from '../../app/update.ts';
@@ -16,14 +18,21 @@ export interface Bulk {
 }
 
 const createChoosing = (first: ReadonlySet<number>) => {
+  const { key } = router.place();
   const chosen = createStore(first);
   /** The card touched last. A range begins there. */
   let anchor: number | null = null;
+  /** What was chosen before the range one is just making longer or shorter. */
+  let before: ReadonlySet<number> | null = null;
+  const choose = (ids: ReadonlySet<number>) => {
+    before = null;
+    chosen.set(ids);
+  };
   const start = () => {
     if (router.place().sheets.some(({ name }) => name === SELECTION)) return;
     // A message would lie on the bar with the actions.
     dismissToast();
-    chosen.set(NOTHING);
+    choose(NOTHING);
     router.openSheet(SELECTION);
   };
   return {
@@ -31,33 +40,49 @@ const createChoosing = (first: ReadonlySet<number>) => {
     start,
     aim: (id: number) => {
       anchor = id;
+      before = null;
     },
     toggle: (id: number) => {
       start();
       anchor = id;
-      chosen.set(chosen.get().symmetricDifference(new Set([id])));
+      choose(chosen.get().symmetricDifference(new Set([id])));
     },
-    /** Also chooses everything between the card touched last and this one. */
+    /** Also chooses everything between the card touched last and this one, instead of the range that ended elsewhere. */
     extendTo: (id: number, lines: readonly Line[]) => {
       start();
-      chosen.set(chosen.get().union(new Set(cardsBetween(lines, anchor ?? id, id))));
+      anchor ??= id;
+      before ??= chosen.get();
+      chosen.set(before.union(new Set(cardsBetween(lines, anchor, id))));
     },
     set: (ids: Iterable<number>) => {
       start();
-      chosen.set(new Set(ids));
+      choose(new Set(ids));
     },
-    /** Also closes a sheet that lies above the selection. */
-    end: () => {
+    /** Goes on with a choice that has ended without being meant to, unless one is busy with something else by now. */
+    resume: (ids: ReadonlySet<number>) => {
+      const place = router.place();
+      if (place.key !== key || place.sheets.length > 0) return;
+      choose(ids);
+      router.openSheet(SELECTION);
+    },
+    /** Also closes a sheet that lies above the selection. Done as soon as the history has left it. */
+    end: async () => {
       const { sheets } = router.place();
       const at = sheets.findIndex(({ name }) => name === SELECTION);
-      if (at >= 0) router.closeSheet(sheets.length - at);
+      if (at < 0) return;
+      const closed = new Promise((done) => addEventListener('popstate', done, { once: true }));
+      router.closeSheet(sheets.length - at);
+      await closed;
     },
   };
 };
 export type Choosing = ReturnType<typeof createChoosing>;
 
-/** Several cards for one action. Choosing is a step in the history like a sheet, so the back gesture ends it. */
-export const useSelection = () => {
+/**
+ * Several cards for one action. Choosing is a step in the history like a sheet, so the back gesture ends it. A screen
+ * that opens above takes the place of that step, and on return one goes on with the cards that are still there.
+ */
+export const useSelection = (rows: readonly CollectionRow[], isLoaded: boolean) => {
   const { isOpen } = useSheet(SELECTION);
   const again = useReturned<Bulk>('bulk');
   const [choosing] = useState(() => createChoosing(again ? new Set(again.ids) : NOTHING));
@@ -67,5 +92,18 @@ export const useSelection = () => {
     () => comingBack.on(({ form, entered }) => form === 'bulk' && choosing.chosen.set(new Set((entered as Bulk).ids))),
     [choosing],
   );
+
+  const [left, leave] = useKept('chosen', NOTHING);
+  const onLeave = useEffectEvent(() => {
+    if (isOpen) leave(choosing.chosen.get());
+  });
+  useEffect(() => () => onLeave(), []);
+  useEffect(() => {
+    if (!isLoaded || left.size === 0) return;
+    leave(NOTHING);
+    const staying = left.intersection(new Set(rows.map(({ id }) => id)));
+    // The router is still busy with the way back.
+    if (staying.size > 0) queueMicrotask(() => choosing.resume(staying));
+  }, [isLoaded, left, leave, rows, choosing]);
   return { isChoosing: isOpen, chosen: isOpen ? ids : NOTHING, choosing };
 };

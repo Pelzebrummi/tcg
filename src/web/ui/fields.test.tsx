@@ -126,6 +126,29 @@ describe('stepper', () => {
     unmount();
     expect(onChange.mock.calls).toEqual([[12], [7]]);
   });
+
+  test('the arrow keys count on from what was typed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<StepperForm start={3} onChange={onChange} />);
+    await user.clear(number());
+    await user.type(number(), '7{ArrowUp}');
+    expect(number().value).toBe('8');
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await user.tab();
+    expect(number().value).toBe('6');
+    expect(onChange.mock.calls).toEqual([[8], [7], [6]]);
+  });
+
+  test('Escape takes back what was typed, and the arrow keys belong to the page again', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<StepperForm start={3} onChange={onChange} />);
+    await user.clear(number());
+    await user.type(number(), '7{Escape}{ArrowUp}');
+    expect(number().value).toBe('3');
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 test.each([

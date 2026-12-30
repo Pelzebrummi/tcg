@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './kartei.ts';
+import { expect, type Person, test } from './kartei.ts';
 
 const SILVARRO = { printKey: 'pokemon/german/perfect-order/012', variantKey: 'holo' };
 const ZYGARDE = { printKey: 'pokemon/german/perfect-order/120', variantKey: 'holo' };
@@ -61,3 +61,109 @@ test('an entry is opened, its number changed, and the back button leads to the l
   await expect(page.getByRole('heading', { name: 'Sammlung' })).toBeVisible();
   await expect(page.getByText('500,00 €').first()).toBeVisible();
 });
+
+/** More of them than the window has room for, one piece each. */
+const addMany = async (person: Person) => {
+  for (let at = 1; at <= 60; at++) await person.add({ ...SILVARRO, location: `Fach ${at}` });
+};
+/** Has to come before the page is opened. */
+const arrange = (page: Page, arrangement: object) =>
+  page.addInitScript(`localStorage.setItem('kartei-collection', '${JSON.stringify(arrangement)}')`);
+
+test('a double click on a row opens its page, whatever has come below the pointer in between', async ({
+  open,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop shows details beside the table');
+  await addMany(person);
+  const page = await open('/sammlung');
+  await page.getByRole('row').nth(3).click();
+  const details = page.getByRole('complementary', { name: 'Einzelheiten' });
+  // The second one is locked for a single piece.
+  for (const name of ['Eins mehr', 'Eins weniger']) {
+    const { x, y, width, height } = (await details.getByRole('button', { name }).boundingBox())!;
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+    await page.mouse.dblclick(x + width / 2, y + height / 2, { delay: 80 });
+    await expect(page).toHaveURL(/\/sammlung\/\d+$/);
+    await page.goBack();
+    await expect(details).toBeVisible();
+  }
+  const { rows } = await (await page.request.get('/api/collection')).json();
+  expect(rows.filter((row: { quantity: number }) => row.quantity !== 1)).toEqual([]);
+});
+
+test('a table with many columns moves sideways by itself and does not make the page wider', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop has a table');
+  // Its price is an estimate, and only screen readers hear the word for the mark beside it.
+  await person.add({ printKey: 'pokemon/korean/nullifying-zero/012', variantKey: 'holo' });
+  const columns = ['set', 'series', 'number', 'lang', 'rarity', 'variant', 'condition', 'location', 'price', 'value'];
+  await arrange(page, { columns });
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await open('/sammlung');
+  await expect(page.getByRole('grid')).toBeVisible();
+  expect(
+    await page.evaluate(`document.querySelector('tbody').scrollWidth > document.querySelector('tbody').clientWidth`),
+  ).toBe(true);
+  expect(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBe(0);
+});
+
+/** The first card one can see in the middle of a long collection. */
+const cardInTheMiddle = async (page: Page) => {
+  const cards = 'main a[href^="/sammlung/"]';
+  await expect(page.locator(cards).first()).toBeVisible();
+  await page.evaluate('scrollTo(0, 1000)');
+  const address = await page.evaluate<string>(`[...document.querySelectorAll('${cards}')]
+    .find((card) => card.getBoundingClientRect().top > 220).getAttribute('href')`);
+  return page.locator(`main a[href="${address}"]`);
+};
+
+test('a picture stays where it is while the details beside it come and go', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop shows details beside the pictures');
+  await addMany(person);
+  await arrange(page, { view: 'pictures' });
+  await open('/sammlung');
+  const picture = await cardInTheMiddle(page);
+  const top = async () => (await picture.boundingBox())!.y;
+  const before = await top();
+  const details = page.getByRole('complementary', { name: 'Einzelheiten' });
+  // Not with click(), which moves a card into the middle of the window first.
+  await page.mouse.click((await picture.boundingBox())!.x + 50, before + 50);
+  await expect(details).toBeVisible();
+  await expect(picture).toBeInViewport();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(3);
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+  await expect(picture).toBeInViewport();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(3);
+});
+
+for (const view of ['list', 'pictures']) {
+  test(`what one is looking at stays in sight when the window gets another width (${view})`, async ({
+    open,
+    page,
+    person,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'The window of a phone keeps its size');
+    await addMany(person);
+    await arrange(page, { view });
+    await open('/sammlung');
+    const card = await cardInTheMiddle(page);
+    for (const width of [1200, 960, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(card).toBeInViewport();
+    }
+  });
+}

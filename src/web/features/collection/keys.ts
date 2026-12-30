@@ -10,6 +10,8 @@ export interface CardKeysOptions {
   isGrid: boolean;
   active: number | null;
   onActivate: (id: number | null) => void;
+  /** The card to go on from: this one if one can see it, otherwise the first one in sight. */
+  onLook: (id: number | null) => number | null;
   choosing: Choosing;
   isChoosing: boolean;
   onChooseAll: () => void;
@@ -28,22 +30,28 @@ const ARROWS: Record<string, { down?: number; right?: number }> = {
   ArrowLeft: { right: -1 },
 };
 
+/** The cards, the details of one of them and the bar for the chosen ones. */
+const CARDS = '[data-room] :is(table, section, aside)';
+
 /** Keys that belong to something else: a sheet, a field one types into, or a button that has the focus. */
-const isTaken = ({ target, key }: KeyboardEvent): boolean => {
+const isTaken = ({ target, key }: KeyboardEvent, active: number | null): boolean => {
   if (router.place().sheets.some(({ name }) => name !== SELECTION)) return true;
   if (!(target instanceof Element)) return false;
   if (target.matches('input:not([type=checkbox]), select, textarea')) return true;
-  return (key === 'Enter' || key === ' ') && target.matches('a, button, input');
+  if (!target.matches('a, button, input')) return false;
+  // Coming back puts the focus on the link of the card one has opened. That is as good as the card itself.
+  if (key === 'Enter' || key === ' ') return !target.matches(`a[href="/sammlung/${active}"]`);
+  return key === 'Delete' && !target.closest(CARDS);
 };
 
 /** The collection by keyboard, on the desktop. */
 export const useCardKeys = (options: CardKeysOptions): void => {
   const press = useEffectEvent((event: KeyboardEvent) => {
-    const { lines, isGrid, active, onActivate, choosing, search } = options;
+    const { lines, isGrid, active, onActivate, onLook, choosing, search } = options;
     const { key } = event;
     const isSearching = event.target === search.current && search.current !== null;
     if (event.defaultPrevented || event.isComposing || event.altKey) return;
-    if (isTaken(event) && !(isSearching && key === 'ArrowDown')) return;
+    if (isTaken(event, active) && !(isSearching && key === 'ArrowDown')) return;
 
     const act = (action: () => void) => {
       event.preventDefault();
@@ -56,11 +64,14 @@ export const useCardKeys = (options: CardKeysOptions): void => {
     const step = ARROWS[key];
     if (step && (isGrid || step.right === undefined)) {
       act(() => {
-        const next = isSearching ? cardFrom(lines, null, {}) : cardFrom(lines, active, step);
+        const from = isSearching ? null : active;
+        const seen = onLook(from);
+        const next = seen === from ? cardFrom(lines, from, step) : seen;
         options.onFocus();
         if (next === null) return;
+        // Whoever has scrolled on begins anew with what is in sight, and so does a range.
+        if (seen !== from || !event.shiftKey) choosing.aim(next);
         if (event.shiftKey) choosing.extendTo(next, lines);
-        else choosing.aim(next);
         onActivate(next);
       });
     } else if (key === '/') act(() => search.current?.focus());

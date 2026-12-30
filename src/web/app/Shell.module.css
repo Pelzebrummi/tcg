@@ -48,6 +48,9 @@
   user-select: none;
   -webkit-user-select: none;
 }
+.tab:focus-visible {
+  outline-offset: -4px;
+}
 .tabs .tab {
   position: relative;
   display: grid;
@@ -77,9 +80,6 @@
 .tabs .tab:active {
   opacity: 0.6;
 }
-.tabs .tab:focus-visible {
-  outline-offset: -4px;
-}
 
 .offline {
   padding: 5px var(--gutter);
@@ -106,7 +106,7 @@
 
 .wide {
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: max(216px, 8.1 * var(--size-bar)) minmax(0, 1fr);
 }
 .side {
   position: sticky;
@@ -137,6 +137,7 @@
   height: 42px;
   padding-inline: 12px;
   border-radius: 10px 0 0 10px;
+  font-size: var(--size-bar);
   font-weight: 500;
 }
 .side .active {
@@ -180,5 +181,13 @@
 @media (hover: hover) and (pointer: fine) {
   .tab:not(.active):hover {
     color: var(--pen);
+  }
+}
+@media (forced-colors: active) {
+  .active {
+    --page: Highlight;
+    --ink: HighlightText;
+    --pen: HighlightText;
+    forced-color-adjust: none;
   }
 }

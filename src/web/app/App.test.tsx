@@ -4,10 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { get } from 'idb-keyval';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Collection } from '#shared/api.ts';
+import { addDays, dayOf } from '#shared/days.ts';
 import { sampleRow } from '#shared/report/sample.ts';
 import { bootstrap, fakeServer, refusal } from '../testing.tsx';
 import { App } from './App.tsx';
 import { connection } from './api.ts';
+import { applyChange } from './changes.ts';
 import {
   bootstrapQuery,
   collectionQuery,
@@ -91,6 +93,61 @@ describe.each(absences)('while the server is away and %s', (_, away) => {
     await act(() => vi.advanceTimersByTimeAsync(6000));
     expect(screen.queryByText(/^Nicht verbunden/)).toBe(null);
     expect(await screen.findByText('4 Karten', { exact: false })).toBeTruthy();
+  });
+});
+
+describe('a window that gets the focus', () => {
+  const today = dayOf(new Date());
+  const marked = (quantity: number, etag: string) =>
+    Response.json({ rows: [sampleRow({ quantity })] }, { headers: { etag } });
+  const history = (value: number) => ({
+    points: [
+      { day: addDays(today, -1), value: 100 },
+      { day: today, value },
+    ],
+  });
+  const chart = () => screen.getByRole('slider', { name: 'Wert der Sammlung' }).getAttribute('aria-valuetext');
+  /** The app is open, and the owner comes back to its window after some time. */
+  const start = async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const server = fakeServer({
+      ...answers,
+      'GET /api/collection': marked(3, 'W/"a"'),
+      'POST /api/history': history(300),
+    });
+    render(<App />);
+    await screen.findByText('3 Karten', { exact: false });
+    await waitFor(() => expect(chart()).toContain('3,00'));
+    const asked = () => server.sent('GET /api/collection').length;
+    const comeBack = async (seconds: number) => {
+      await act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+      const before = asked();
+      dispatchEvent(new Event('focus'));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      return asked() - before;
+    };
+    return { server, comeBack };
+  };
+
+  test('shows what another device has saved, and does not ask at every change of windows', async () => {
+    const { server, comeBack } = await start();
+    server.on('GET /api/collection', marked(4, 'W/"b"'));
+    server.on('POST /api/history', history(400));
+    expect(await comeBack(1)).toBe(0);
+    expect(await comeBack(10)).toBe(1);
+    expect(screen.getByText('4 Karten', { exact: false })).toBeTruthy();
+    expect(chart()).toContain('4,00');
+    server.on('GET /api/collection', new Response(null, { status: 304 }));
+    expect(await comeBack(10)).toBe(1);
+    expect(screen.getByText('4 Karten', { exact: false })).toBeTruthy();
+  });
+
+  test('does not load the whole collection after every change that was made in it', async () => {
+    const { comeBack } = await start();
+    act(() => void applyChange({ changeId: 1, rows: [sampleRow({ quantity: 5 })], removed: [] }));
+    expect(await comeBack(10)).toBe(0);
+    expect(await comeBack(60)).toBe(1);
   });
 });
 

@@ -50,7 +50,7 @@
 @media (min-width: 1024px) {
   .fact:not(.stacked) {
     display: grid;
-    grid-template-columns: 13em minmax(0, 1fr);
+    grid-template-columns: min(13em, 50%) minmax(0, 1fr);
   }
   .fact dt {
     max-width: none;

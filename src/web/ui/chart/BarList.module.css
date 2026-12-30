@@ -13,6 +13,9 @@
   background: var(--field);
   transition: background 0s 60ms;
 }
+.pressable:focus-visible {
+  outline-offset: -3px;
+}
 .label {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -54,7 +54,7 @@ export const PictureCell = memo((props: PictureCellProps) => {
     </>
   );
   return isChoosing ? (
-    <Tickable isChosen={isChosen} onToggle={() => actions.tick(row)}>
+    <Tickable isChosen={isChosen} onToggle={(keys) => actions.tick(row, keys)}>
       <span className={className}>{content}</span>
     </Tickable>
   ) : (

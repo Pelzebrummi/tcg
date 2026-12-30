@@ -1,6 +1,7 @@
 /*
  * Blocks and grids instead of table boxes: this way head and totals stay in place while the page scrolls. Every part
- * that moves sideways is a grid of its own, and .sizer brings all of them to the same widths.
+ * that moves sideways is a grid of its own, and .sizer brings all of them to the same widths. Words for screen readers
+ * are placed absolutely. They belong to their part, or the page would become as wide as the table.
  */
 /* The margin leaves the line above it in sight when the table gets the focus. */
 .table {
@@ -28,6 +29,7 @@
 .held,
 .body,
 .totals {
+  position: relative;
   display: grid;
   grid-template-columns: var(--columns);
   overflow: auto hidden;
@@ -103,6 +105,9 @@
   height: 16px;
   margin: 0;
   accent-color: var(--pen);
+}
+.card .tick,
+.tick input {
   cursor: pointer;
 }
 .table .name {
@@ -135,7 +140,6 @@
 }
 .labels,
 .ruled {
-  position: relative;
   z-index: 1;
   align-items: end;
   background: var(--page);
@@ -166,6 +170,14 @@
   color: var(--ink-2);
   font: 600 1rem / 1 var(--font-label);
 }
+/* As wide as the cell. The ring for the focus has to find room inside, because its part cuts off what stands out. */
+.headCell button {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+.headCell button:focus-visible {
+  outline-offset: -3px;
+}
 /* Room for the arrow, so that sorting moves nothing. */
 .head {
   padding-right: 15px;
@@ -185,10 +197,10 @@
 /* What head, divider, totals and the actions for chosen cards cover. Neither the arrow keys nor Tab lead behind it. */
 .body,
 .group button {
-  scroll-margin: calc(var(--covered) + 86px) 0 84px;
+  scroll-margin: calc(var(--covered) + 36px + var(--divider)) 0 84px;
 }
 .card {
-  height: 40px;
+  height: var(--row);
   border-bottom: 1px solid var(--ruling);
   background: var(--card);
 }
@@ -214,7 +226,7 @@
 .divider {
   position: relative;
   align-items: end;
-  height: 50px;
+  height: var(--divider);
   padding-bottom: 8px;
   background: var(--page);
 }
@@ -264,8 +276,17 @@
   display: flex;
   max-width: 100%;
 }
+/* Around the tab, which lies above its button. */
+.group button:focus-visible {
+  outline: none;
+}
+.group button:focus-visible > * {
+  outline: 3px solid var(--pen);
+  outline-offset: -3px;
+}
+/* As high as the tab. */
 .divider .cell {
-  line-height: 34px;
+  line-height: max(34px, 1.6rem);
 }
 
 /* Messages stay above the totals. */

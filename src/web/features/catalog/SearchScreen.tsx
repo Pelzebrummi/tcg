@@ -2,7 +2,7 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/PencilSimple';
 import { useEffect, useRef, useState } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { fold } from '#shared/text.ts';
-import { cardPath, router, useSheet } from '../../app/router.ts';
+import { cardPath, useSheet } from '../../app/router.ts';
 import { usePreference, useWide } from '../../app/screen.ts';
 import { useBack } from '../../app/useBack.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -29,10 +29,6 @@ export default function SearchScreen() {
 
   /** Only searches that led to a card are worth remembering. */
   const remember = () => setRecent([text, ...recent.filter((other) => fold(other) !== fold(text))].slice(0, RECENT));
-  const openCard = ({ key }: PrintSummary) => {
-    remember();
-    router.push(cardPath(key));
-  };
   const openForm = ({ key }: PrintSummary) => {
     if (add.isOpen) return;
     remember();
@@ -55,7 +51,8 @@ export default function SearchScreen() {
       search={search}
       field={field}
       start={<SearchStart recent={recent} onSearch={(next) => search.change({ q: next })} />}
-      onPick={openCard}
+      onPick={remember}
+      pathOf={({ key }) => cardPath(key)}
       onAdd={openForm}
       otherwise={
         <Button

@@ -100,6 +100,11 @@
   .wide {
     min-height: 42px;
   }
+  /* There is room for whole words. In large text they would not count for the width of the button otherwise. */
+  .label {
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
   .iconButton {
     width: 36px;
     height: 36px;
@@ -121,5 +126,10 @@
   }
   .iconButton:hover:not(:disabled) {
     background: color-mix(in oklab, var(--pen) 10%, transparent);
+  }
+}
+@media (forced-colors: active) {
+  .button {
+    border: 1px solid ButtonBorder;
   }
 }

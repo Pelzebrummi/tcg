@@ -203,6 +203,21 @@ describe('"Rückgängig"', () => {
     expect(screen.getByRole('alert').textContent).toBe(message);
     expect(screen.queryByRole('button')).toBe(null);
   });
+
+  test.each([
+    ['after deleting several cards', { rows: [], removed: [2, 3] }, 60],
+    ['after deleting one', { rows: [], removed: [2] }, 7],
+    ['after a change that made one entry out of several', { rows: [row(1)], removed: [2, 3] }, 7],
+  ])('is offered %s for a while', (_name, result, seconds) => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    show(null);
+    act(() => toastWithUndo('Erledigt', { changeId: 7, ...result }));
+    act(() => vi.advanceTimersByTime((seconds - 1) * 1000));
+    expect(screen.queryByRole('button')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByRole('button')).toBe(null);
+  });
 });
 
 describe('a refresh of the collection', () => {

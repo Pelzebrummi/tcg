@@ -1,8 +1,9 @@
-import { type RefObject, type UIEvent, useCallback, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { cardsText } from '#shared/counts.ts';
 import type { ReportField, Totals } from '#shared/report/field.ts';
 import { cx } from '../../ui/cx.ts';
+import { useSideways } from '../reports/sideways.ts';
 import type { Sort } from './arrange.ts';
 import css from './CardsTable.module.css';
 import { columnOf } from './columns.ts';
@@ -10,13 +11,13 @@ import { HeldDivider } from './HeldDivider.tsx';
 import type { Line } from './lines.ts';
 import { useListWindow } from './listWindow.ts';
 import type { RowActions } from './rowActions.ts';
+import type { Sight } from './sight.ts';
 import { CardLine, DividerRow, HeadCell, Sizer, Sums } from './TableParts.tsx';
 import { useTracks } from './tracks.ts';
 
-/** As in CardsTable.module.css. */
+/** Heights with letters of 15 pixels. */
 const ROW = 40;
 const DIVIDER = 50;
-const heightOf = ({ kind }: Line) => (kind === 'divider' ? DIVIDER : ROW);
 
 export interface CardsTableProps {
   /** Takes the focus while the arrow keys are used. */
@@ -30,9 +31,12 @@ export interface CardsTableProps {
   fields: readonly ReportField[];
   sort: Sort;
   onSort: (field: ReportField) => void;
+  /** In pixels. The rows grow with them. */
+  letterSize: number;
   folded: ReadonlySet<string>;
   onFold: (id: string) => void;
   active: number | null;
+  sight: RefObject<Sight | null>;
   chosen: ReadonlySet<number>;
   isAllChosen: boolean;
   onChooseAll: (all: boolean) => void;
@@ -52,9 +56,11 @@ export const CardsTable = ({
   fields,
   sort,
   onSort,
+  letterSize,
   folded,
   onFold,
   active,
+  sight,
   chosen,
   isAllChosen,
   onChooseAll,
@@ -64,14 +70,14 @@ export const CardsTable = ({
   const body = useRef<HTMLTableSectionElement>(null);
   const columns = useMemo(() => fields.map((field) => columnOf(field, rows)), [fields, rows]);
   useTracks(ref, columns);
-  const { virtualizer, margin } = useListWindow({ lines, box: body, heightOf, active });
-  const startOf = useCallback((index: number) => virtualizer.measurementsCache[index]?.start ?? 0, [virtualizer]);
+  const align = useSideways(ref, 'Karten');
   const isDivided = lines[0]?.kind === 'divider';
+  const rowHeight = Math.round((ROW * letterSize) / 15);
+  const dividerHeight = isDivided ? Math.round((DIVIDER * letterSize) / 15) : 0;
+  const heightOf = ({ kind }: Line) => (kind === 'divider' ? dividerHeight : rowHeight);
+  const { virtualizer, margin } = useListWindow({ lines, box: body, heightOf, active, sight });
+  const startOf = useCallback((index: number) => virtualizer.measurementsCache[index]?.start ?? 0, [virtualizer]);
 
-  const align = ({ currentTarget: { scrollLeft } }: UIEvent<HTMLElement>) => {
-    for (const part of ref.current!.querySelectorAll('[data-sideways]')) part.scrollLeft = scrollLeft;
-    ref.current!.toggleAttribute('data-moved', scrollLeft > 0);
-  };
   const fold = (id: string) => {
     const above = startOf(lines.findIndex(({ key }) => key === id)) - scrollY - head!.getBoundingClientRect().bottom;
     // A divider that is held below the head stays there when the cards behind it disappear.
@@ -86,6 +92,7 @@ export const CardsTable = ({
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the arrow keys move from card to card
       role="grid"
       className={css.table}
+      style={{ '--row': `${rowHeight}px`, '--divider': `${dividerHeight}px` } as CSSProperties}
       tabIndex={0}
       aria-label="Karten"
       aria-multiselectable
@@ -114,7 +121,7 @@ export const CardsTable = ({
           <HeldDivider
             lines={lines}
             startOf={startOf}
-            height={DIVIDER}
+            height={dividerHeight}
             head={head}
             body={body}
             columns={columns}
@@ -146,13 +153,21 @@ export const CardsTable = ({
           const { group } = line;
           if (line.kind === 'divider') {
             return (
-              <DividerRow key={key} group={group} columns={columns} isFolded={folded.has(group.id)} onFold={onFold} />
+              <DividerRow
+                key={key}
+                index={index}
+                group={group}
+                columns={columns}
+                isFolded={folded.has(group.id)}
+                onFold={onFold}
+              />
             );
           }
           const row = line.rows[0]!;
           return (
             <CardLine
               key={key}
+              index={index}
               row={row}
               columns={columns}
               isActive={row.id === active}

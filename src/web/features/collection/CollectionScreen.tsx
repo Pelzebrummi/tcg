@@ -1,6 +1,6 @@
 import { BooksIcon } from '@phosphor-icons/react/Books';
 import { PlusIcon } from '@phosphor-icons/react/Plus';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { useCollection } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
@@ -29,6 +29,7 @@ import { SelectionBar } from './SelectionBar.tsx';
 import { Summary } from './Summary.tsx';
 import { useSelection } from './selection.ts';
 import { useShownCards } from './shown.ts';
+import type { Sight } from './sight.ts';
 
 const openPage = ({ id }: Pick<CollectionRow, 'id'>) => router.push(`/sammlung/${id}`);
 
@@ -41,11 +42,12 @@ export default function CollectionScreen() {
   const [arrangement, arrange] = useArrangement();
   const isPictures = arrangement.view === 'pictures';
   const [place, setPlace] = useState<HTMLDivElement | null>(null);
-  const grid = usePictureGrid(place);
+  const [room, setRoom] = useState<HTMLDivElement | null>(null);
+  const grid = usePictureGrid(room);
   const cards = useShownCards(rows, arrangement, isPictures ? grid.perLine : 1);
   const { shown, lines, found } = cards;
 
-  const { isChoosing, chosen, choosing } = useSelection();
+  const { isChoosing, chosen, choosing } = useSelection(rows, isLoaded);
   const chosenRows = useMemo(() => rows.filter(({ id }) => chosen.has(id)), [rows, chosen]);
   const isAllChosen = chosen.size > 0 && found.every(({ id }) => chosen.has(id));
   const [active, setActive] = useKept<number | null>('active', null);
@@ -58,6 +60,7 @@ export default function CollectionScreen() {
   const editSheet = useSheet<EditRequest>('edit');
   const search = useRef<HTMLInputElement>(null);
   const table = useRef<HTMLTableElement>(null);
+  const sight = useRef<Sight>(null);
 
   // Another order or other cards begin at the top again.
   const last = useRef(shown);
@@ -69,6 +72,8 @@ export default function CollectionScreen() {
   }, [shown, place]);
 
   const actions = useCardActions(choosing.toggle, remove);
+  /** The card of the last click, until the next one begins. */
+  const pressed = useRef<CollectionRow | null>(null);
   const rowActions = useMemo((): RowActions => {
     const tick: RowActions['tick'] = ({ id }, keys) => {
       if (keys?.shiftKey) choosing.extendTo(id, lines);
@@ -76,12 +81,12 @@ export default function CollectionScreen() {
     };
     return {
       tick,
-      open: openPage,
       press: (row, keys) => {
         if (keys.shiftKey || keys.ctrlKey || keys.metaKey) {
           tick(row, keys);
           return;
         }
+        pressed.current = row;
         choosing.aim(row.id);
         if (hasRoomBeside) setActive(row.id);
         else if (isChoosing) tick(row);
@@ -89,14 +94,30 @@ export default function CollectionScreen() {
       },
     };
   }, [choosing, isChoosing, lines, hasRoomBeside, setActive]);
+  /** The second press of a double click opens the card, whatever the first one has brought below the pointer. */
+  const pressTwice = (event: MouseEvent) => {
+    const row = pressed.current;
+    pressed.current = null;
+    if (!row || event.detail < 2) return;
+    event.preventDefault();
+    // The first one has ticked it.
+    if (isChoosing && !hasRoomBeside) choosing.toggle(row.id);
+    openPage(row);
+  };
   const chooseAll = (isAll: boolean) => choosing.set(isAll ? found.map(({ id }) => id) : []);
-  const removeChosen = () => {
+  const removeChosen = async () => {
     const gone = isChoosing ? chosenRows : activeRow ? [activeRow] : [];
     // Without any hits, nobody sees that cards are still chosen.
     if (gone.length === 0 || lines.length === 0) return;
-    if (active !== null) setActive(cardInstead(lines, active, new Set(gone.map(({ id }) => id))));
-    actions.remove(gone);
-    choosing.end();
+    const ids = new Set(gone.map(({ id }) => id));
+    const next = active !== null && ids.has(active) ? cardInstead(lines, active, ids) : active;
+    setActive(next);
+    const ended = choosing.end();
+    if (await remove(gone)) return;
+    // Trying again has to mean the same cards, unless one has gone on to others.
+    setActive((now) => (now === next ? active : now));
+    await ended;
+    if (isChoosing) choosing.resume(ids);
   };
 
   const hasCards = rows.length > 0;
@@ -106,11 +127,15 @@ export default function CollectionScreen() {
     isGrid: isPictures,
     active: activeRow ? active : null,
     onActivate: setActive,
+    onLook: (id) => sight.current?.look(id)?.id ?? null,
     choosing,
     isChoosing,
     onChooseAll: () => chooseAll(true),
     onOpen: (id) => openPage({ id }),
-    onRemove: removeChosen,
+    onRemove: () => {
+      // Only what one can see: the bar for the chosen cards, the details of the active one or the card itself.
+      if (isChoosing || beside || sight.current?.look(active)?.id === active) removeChosen();
+    },
     search,
     onFocus: () => (table.current ?? place)?.focus({ preventScroll: true }),
   });
@@ -122,8 +147,21 @@ export default function CollectionScreen() {
     content = <NoHits search={shown.search} hasFilters={shown.filters.length > 0} onClear={cards.clear} />;
   } else {
     content = (
-      <div className={cx(css.content, beside && css.split)} data-room>
-        <div ref={setPlace} className={cx(css.cards, isChoosing && css.choosing)} tabIndex={-1}>
+      <div className={cx(css.content, beside && css.split)} data-room onMouseDownCapture={pressTwice}>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: only keeps the browser from marking texts */}
+        <div
+          ref={setPlace}
+          className={cx(css.cards, isChoosing && css.choosing)}
+          tabIndex={-1}
+          onMouseDown={(event) => {
+            if (!event.shiftKey) return;
+            event.preventDefault();
+            getSelection()?.removeAllRanges();
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          }}
+        >
+          {/* As wide as the cards. When details come or go it is a new one, and measured before anything is drawn. */}
+          <div key={beside ? 'beside' : 'alone'} ref={setRoom} />
           <Summary totals={cards.totals} onMissing={cards.findMissing} />
           <Cards
             rows={rows}
@@ -133,6 +171,7 @@ export default function CollectionScreen() {
             grid={grid}
             table={table}
             active={activeRow ? active : null}
+            sight={sight}
             isChoosing={isChoosing}
             chosen={chosen}
             isAllChosen={isAllChosen}

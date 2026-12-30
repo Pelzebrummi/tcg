@@ -8,7 +8,7 @@ import type { ReportConfig } from '#shared/report/config.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { runReport } from '#shared/report/run.ts';
 import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
-import { router } from '../../app/router.ts';
+import { router, usePlace } from '../../app/router.ts';
 import { usePreference } from '../../app/screen.ts';
 import { type Call, fakeServer, refusal, setCollection, show } from '../../testing.tsx';
 import { GRADED_NOTE } from '../../ui/Price.tsx';
@@ -22,6 +22,9 @@ interface Setting {
   arrangement?: Partial<Arrangement>;
 }
 
+/** As in the app: gone while another screen lies above it, and there again after going back. */
+const Place = () => usePlace().path === '/sammlung' && <CollectionScreen />;
+
 /** The screen as it is when one opens it anew, on the desktop if nothing else is said. */
 const open = (rows: CollectionRow[], { width = 1100, arrangement = {} }: Setting = {}) => {
   happyDOM.setViewport({ width, height: 800 });
@@ -30,9 +33,17 @@ const open = (rows: CollectionRow[], { width = 1100, arrangement = {} }: Setting
   const { result } = renderHook(() => usePreference<Partial<Arrangement>>('collection', {}));
   act(() => result.current[1](arrangement));
   setCollection(rows);
-  return show(<CollectionScreen />);
+  return show(<Place />);
 };
 const PHONE = 402;
+/** The details find room beside the table. */
+const WITH_DETAILS = 1440;
+
+/** Back from the page of a card. */
+const goBack = async () => {
+  act(() => router.back('/'));
+  await waitFor(() => expect(router.place().path).toBe('/sammlung'));
+};
 
 const FIELDS = reportFields(SAMPLE_GAMES);
 /** What the report engine makes of the same cards. */
@@ -54,6 +65,11 @@ const summaryOf = ({ totals: { pieces, value, withoutPrice } }: ReturnType<typeo
 const bar = () => screen.getByRole('region', { name: 'Auswahl' });
 const press = (key: string, more: KeyboardEventInit = {}) =>
   fireEvent.keyDown(document.activeElement!, { key, ...more });
+const box = (id: number) => within(row(id)).getByRole('checkbox');
+const activeId = () => Number(screen.getByRole('grid').getAttribute('aria-activedescendant')?.slice(6));
+const details = () => screen.queryByRole('complementary', { name: 'Einzelheiten' });
+const deleting = () =>
+  fakeServer({ 'POST /api/entries/remove': ({ body }: Call) => ({ changeId: 7, rows: [], removed: body.ids }) });
 
 /** Few enough to be drawn all at once, and some of them without a price. */
 const few = sampleRows(24, 3).map((card, at) =>
@@ -162,10 +178,9 @@ describe('several cards', () => {
   test('are chosen one by one, as a range or all together, and the back gesture ends it', async () => {
     open(few);
     const ids = tableIds();
-    const box = (at: number) => within(row(ids[at]!)).getByRole('checkbox');
-    fireEvent.click(box(1));
+    fireEvent.click(box(ids[1]!));
     expect(chosenIds()).toEqual([ids[1]]);
-    fireEvent.click(box(5), { shiftKey: true });
+    fireEvent.click(box(ids[5]!), { shiftKey: true });
     expect(chosenIds()).toEqual(ids.slice(1, 6));
     fireEvent.click(row(ids[3]!), { ctrlKey: true });
     fireEvent.click(row(ids[9]!), { ctrlKey: true });
@@ -178,6 +193,90 @@ describe('several cards', () => {
     act(() => router.back('/'));
     await waitFor(() => expect(chosenIds()).toEqual([]));
     expect(router.place().path).toBe('/sammlung');
+  });
+
+  test('are a range up to the last click, also when that comes nearer again', () => {
+    open(few);
+    const ids = tableIds();
+    fireEvent.click(box(ids[2]!));
+    fireEvent.click(box(ids[4]!));
+    fireEvent.click(row(ids[8]!), { shiftKey: true });
+    expect(chosenIds()).toEqual([ids[2], ...ids.slice(4, 9)]);
+    fireEvent.click(row(ids[5]!), { shiftKey: true });
+    expect(chosenIds()).toEqual([ids[2], ids[4], ids[5]]);
+    // What was chosen before stays so when a range has come and gone over it.
+    fireEvent.click(row(ids[1]!), { shiftKey: true });
+    fireEvent.click(row(ids[3]!), { shiftKey: true });
+    expect(chosenIds()).toEqual([ids[2], ids[3], ids[4]]);
+  });
+
+  test('are a range among the pictures as well', () => {
+    open(few, { width: WITH_DETAILS, arrangement: { view: 'pictures' } });
+    const pictures = screen.getAllByRole('link');
+    fireEvent.click(pictures[2]!);
+    fireEvent.click(pictures[8]!, { shiftKey: true });
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox');
+    const chosen = () => boxes.flatMap(({ checked }, at) => (checked ? at : []));
+    expect(chosen()).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    fireEvent.click(boxes[4]!, { shiftKey: true });
+    expect(chosen()).toEqual([2, 3, 4]);
+    fireEvent.click(boxes[6]!);
+    expect(chosen()).toEqual([2, 3, 4, 6]);
+  });
+
+  test('are ticked by a click anywhere in the cell of their check box, and two quick ones never lead away', async () => {
+    const user = userEvent.setup();
+    open(few);
+    const [first, second] = tableIds();
+    fireEvent.click(box(first!).closest('td')!);
+    expect(chosenIds()).toEqual([first]);
+    fireEvent.click(box(second!).closest('td')!, { shiftKey: true });
+    expect(chosenIds()).toEqual([first, second]);
+    await user.dblClick(box(second!));
+    await user.dblClick(box(second!).closest('td')!);
+    expect(chosenIds()).toEqual([first, second]);
+    expect(router.place().path).toBe('/sammlung');
+  });
+
+  test('are still chosen after a look at the page of a card, except those that were deleted meanwhile', async () => {
+    const user = userEvent.setup();
+    open(few);
+    const [first, second, third, other] = tableIds();
+    for (const id of [first, second, third]) fireEvent.click(box(id!));
+    await user.dblClick(row(other!));
+    expect(router.place().path).toBe(`/sammlung/${other}`);
+    setCollection(few.filter(({ id }) => id !== second));
+    await goBack();
+    await waitFor(() => expect(chosenIds()).toEqual([first, third]));
+    expect(bar()).toBeTruthy();
+    // It is a step of its own again.
+    await goBack();
+    await waitFor(() => expect(chosenIds()).toEqual([]));
+
+    act(() => router.push(`/sammlung/${other}`));
+    await goBack();
+    expect(row(first!)).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(chosenIds()).toEqual([]);
+  });
+
+  test('are chosen again when they cannot be deleted, and trying again means the same ones', async () => {
+    const server = fakeServer({ 'POST /api/entries/remove': refusal(500, 'internal', 'Löschen nicht möglich.') });
+    open(few, { width: WITH_DETAILS });
+    const [first, second, third] = tableIds();
+    fireEvent.click(row(first!));
+    fireEvent.click(box(second!));
+    fireEvent.click(box(third!));
+    press('Delete');
+    expect(tableIds()).not.toContain(second);
+    expect(await screen.findByText('Löschen nicht möglich.')).toBeTruthy();
+    await waitFor(() => expect(chosenIds()).toEqual([second, third]));
+    // Nobody wanted to delete the card beside the table.
+    expect(activeId()).toBe(first);
+    press('Delete');
+    await waitFor(() => expect(server.sent('POST /api/entries/remove')).toHaveLength(2));
+    const [once, again] = server.sent('POST /api/entries/remove');
+    expect(again!.body).toEqual(once!.body);
   });
 
   test('are edited in one go and one step takes it back', async () => {
@@ -332,8 +431,6 @@ describe('without the detour over its page', () => {
 });
 
 describe('by keyboard', () => {
-  const activeId = () => Number(screen.getByRole('grid').getAttribute('aria-activedescendant')?.slice(6));
-
   test('one walks through the cards, chooses, opens and searches', async () => {
     open(few);
     const ids = tableIds();
@@ -361,9 +458,6 @@ describe('by keyboard', () => {
     expect(router.place().path).toBe(`/sammlung/${ids[0]}`);
   });
 
-  const deleting = () =>
-    fakeServer({ 'POST /api/entries/remove': ({ body }: Call) => ({ changeId: 7, rows: [], removed: body.ids }) });
-
   test('deleting goes on with the next card, but never deletes that one because the key is held', async () => {
     const server = deleting();
     open(few);
@@ -390,10 +484,127 @@ describe('by keyboard', () => {
     expect(server.sent('POST /api/entries/remove')).toEqual([]);
   });
 
+  /** Nothing takes any room here, so everything begins at the top of the page. */
+  const scrollTo = async (y: number) => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, -scrollY));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      window.scrollTo(0, 0);
+    });
+    // Until then the list keeps the last card in its place.
+    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+    window.scrollTo(0, y);
+    fireEvent.scroll(window);
+  };
+
+  test('one begins with the first card in sight after scrolling, and does not delete the one that has left it', async () => {
+    const server = deleting();
+    open(few);
+    const ids = tableIds();
+    press('ArrowDown');
+    await scrollTo(600);
+    press('Delete');
+    expect(server.calls).toEqual([]);
+    press('ArrowDown', { shiftKey: true });
+    const at = ids.indexOf(activeId());
+    expect(at).toBeGreaterThan(5);
+    // The way there is not chosen.
+    expect(chosenIds()).toEqual([ids[at]]);
+    press('ArrowDown');
+    expect(activeId()).toBe(ids[at + 1]);
+  });
+
+  test('a card is deleted wherever its row is while one sees its details', async () => {
+    const server = deleting();
+    open(few, { width: WITH_DETAILS });
+    const [first] = tableIds();
+    press('ArrowDown');
+    await scrollTo(600);
+    press('Delete');
+    await waitFor(() => expect(server.sent('POST /api/entries/remove')[0]!.body).toEqual({ ids: [first] }));
+  });
+
+  test('a card is not deleted while a filter or something else outside of the cards has the focus', async () => {
+    const server = deleting();
+    open(few, { width: WITH_DETAILS });
+    press('ArrowDown');
+    const filter = within(screen.getByRole('group', { name: 'Filter' }));
+    const outside = [
+      filter.getByRole('button', { name: 'Sprache' }),
+      screen.getByRole('button', { name: /ohne Preis$/ }),
+      screen.getByRole('button', { name: 'Sets' }),
+    ];
+    for (const button of outside) {
+      button.focus();
+      press('Delete');
+    }
+    expect(server.calls).toEqual([]);
+    within(details()!).getByRole('button', { name: 'Ganze Seite' }).focus();
+    press('Delete');
+    await waitFor(() => expect(server.sent('POST /api/entries/remove')).toHaveLength(1));
+  });
+
+  test('a card that cannot be deleted is the active one again, so that trying again means the same card', async () => {
+    const server = fakeServer({ 'POST /api/entries/remove': refusal(500, 'internal', 'Löschen nicht möglich.') });
+    open(few);
+    const [first, second] = tableIds();
+    press('ArrowDown');
+    press('Delete');
+    expect(activeId()).toBe(second);
+    await waitFor(() => expect(activeId()).toBe(first));
+    press('Delete');
+    await waitFor(() => expect(server.sent('POST /api/entries/remove')).toHaveLength(2));
+    expect(server.sent('POST /api/entries/remove')[1]!.body).toEqual({ ids: [first] });
+  });
+
+  test('whoever has gone on to another card meanwhile stays there when one cannot be deleted', async () => {
+    let refuse = () => {};
+    fakeServer({
+      'POST /api/entries/remove': () =>
+        new Promise((done) => {
+          refuse = () => done(refusal(500, 'internal', 'Löschen nicht möglich.'));
+        }),
+    });
+    open(few);
+    const [first, , third] = tableIds();
+    press('ArrowDown');
+    press('Delete');
+    press('ArrowDown');
+    refuse();
+    await waitFor(() => expect(tableIds()).toContain(first));
+    expect(activeId()).toBe(third);
+  });
+
+  test('one goes on with a card after coming back from its page', async () => {
+    open(few, { width: WITH_DETAILS });
+    const [, second] = tableIds();
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+    for (const _ of ['back', 'once more']) {
+      expect(router.place().path).toBe(`/sammlung/${second}`);
+      await goBack();
+      // Going back puts the focus on the link one has followed.
+      await waitFor(() => expect(document.activeElement).toBe(within(row(second!)).getByRole('link')));
+      press('Enter');
+    }
+    await goBack();
+    press(' ');
+    expect(chosenIds()).toEqual([second]);
+  });
+
+  test('the shift key chooses all cards one goes over, and fewer again on the way back', () => {
+    open(few);
+    const ids = tableIds();
+    press('ArrowDown');
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) press(key, { shiftKey: true });
+    expect(chosenIds()).toEqual(ids.slice(0, 3));
+  });
+
   test('a deleted card needs no number any more that was just tapped', async () => {
     const user = userEvent.setup();
     const server = deleting();
-    open(few, { width: 1440 });
+    open(few, { width: WITH_DETAILS });
     fireEvent.click(row(tableIds()[0]!));
     await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
     press('Delete');
@@ -410,6 +621,83 @@ test('a click opens the page of a card, and its details beside the table when th
   expect(router.place().path).toBe(`/sammlung/${first}`);
 });
 
+test('a double click opens the page of a card, also when the details have come below the pointer in between', () => {
+  open(few, { width: WITH_DETAILS });
+  const [first] = tableIds();
+  fireEvent.mouseDown(row(first!), { detail: 1 });
+  fireEvent.click(row(first!), { detail: 1 });
+  fireEvent.mouseDown(within(details()!).getByRole('button', { name: 'Eins mehr' }), { detail: 2 });
+  expect(router.place().path).toBe(`/sammlung/${first}`);
+});
+
+test('a double click on a button of the details is two clicks on that button', async () => {
+  const user = userEvent.setup();
+  fakeServer();
+  open([sampleRow({ quantity: 2 })], { width: WITH_DETAILS });
+  fireEvent.click(row(1));
+  await user.dblClick(within(details()!).getByRole('button', { name: 'Eins mehr' }));
+  expect(within(details()!).getByRole<HTMLInputElement>('textbox', { name: 'Stückzahl' }).value).toBe('4');
+  expect(router.place().path).toBe('/sammlung');
+});
+
+test('a text in the table can be marked without opening its card', () => {
+  open(few);
+  const [first] = tableIds();
+  const number = row(first!).querySelector('td:last-child')!;
+  getSelection()!.selectAllChildren(number);
+  fireEvent.click(number);
+  expect(router.place().path).toBe('/sammlung');
+  getSelection()!.removeAllRanges();
+  fireEvent.click(number);
+  expect(router.place().path).toBe(`/sammlung/${first}`);
+});
+
+test('a click with the shift key marks no text, and the keys belong to the cards again', () => {
+  open(few);
+  const [first, second] = tableIds();
+  screen.getByRole('searchbox').focus();
+  expect(fireEvent.mouseDown(row(second!), { shiftKey: true })).toBe(false);
+  // On the table it would look as if one had used the keys to get there.
+  expect(document.activeElement).toBe(document.body);
+  press('ArrowDown');
+  expect(activeId()).toBe(first);
+});
+
+test('every row has its number, because only a part of a long table exists', () => {
+  open(few);
+  const table = screen.getByRole('grid');
+  const numbers = within(table)
+    .getAllByRole('row')
+    .flatMap((line) => line.getAttribute('aria-rowindex') ?? []);
+  expect(numbers).toEqual(
+    Array.from({ length: Number(table.getAttribute('aria-rowcount')) - 1 }, (_, at) => `${at + 2}`),
+  );
+});
+
+test('rows and dividers are higher with larger letters, so that no figure lies on another one', () => {
+  const heightWith = (letters: string) => {
+    document.documentElement.style.fontSize = letters;
+    const { unmount } = open(few);
+    const height = Number.parseFloat(screen.getByRole('grid').querySelector('tbody')!.style.height);
+    unmount();
+    return height;
+  };
+  onTestFinished(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  expect(heightWith('30px')).toBe(2 * heightWith('15px'));
+});
+
+test('a table that was scrolled sideways is like that again after coming back', async () => {
+  open(few);
+  const parts = () => [...screen.getByRole('grid').querySelectorAll('[data-sideways]')];
+  parts().at(-1)!.scrollLeft = 300;
+  fireEvent.scroll(parts().at(-1)!);
+  act(() => router.push('/sammlung/1'));
+  await goBack();
+  expect(parts().map(({ scrollLeft }) => scrollLeft)).toEqual(parts().map(() => 300));
+});
+
 test('while cards are being chosen, a click never leads away from them', () => {
   open(few);
   const [first, second] = tableIds();
@@ -420,12 +708,11 @@ test('while cards are being chosen, a click never leads away from them', () => {
 });
 
 test('with room beside the table a click shows the details there', () => {
-  open(few, { width: 1440 });
+  open(few, { width: WITH_DETAILS });
   const [first] = tableIds();
   fireEvent.click(row(first!));
   expect(router.place().path).toBe('/sammlung');
-  const details = screen.getByRole('complementary', { name: 'Einzelheiten' });
-  expect(within(details).getByRole('heading').textContent).toBe(few.find(({ id }) => id === first)!.name);
-  fireEvent.click(within(details).getByRole('button', { name: 'Ganze Seite' }));
+  expect(within(details()!).getByRole('heading').textContent).toBe(few.find(({ id }) => id === first)!.name);
+  fireEvent.click(within(details()!).getByRole('button', { name: 'Ganze Seite' }));
   expect(router.place().path).toBe(`/sammlung/${first}`);
 });

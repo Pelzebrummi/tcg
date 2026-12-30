@@ -29,6 +29,8 @@ const ownedText = (owned: number) => (owned === 1 ? 'eine im Besitz' : `${owned}
 export interface SearchResultsProps {
   search: CardSearch;
   onPick: (print: PrintSummary) => void;
+  /** The screen a hit leads to. It is a link then, which also opens in a new tab. */
+  pathOf?: (print: PrintSummary) => string;
   /** Puts a plus at the end of every row that adds the card without opening it. */
   onAdd?: (print: PrintSummary) => void;
   /** Shown below the text when nothing was found, for example a button to enter the card by hand. */
@@ -36,7 +38,7 @@ export interface SearchResultsProps {
 }
 
 /** Results of a card search. A tap picks a card. */
-export const SearchResults = ({ search, onPick, onAdd, otherwise }: SearchResultsProps) => {
+export const SearchResults = ({ search, onPick, pathOf, onAdd, otherwise }: SearchResultsProps) => {
   const { wish, prints, isStale, error, retry, more, moreError } = search;
   if (error && !prints) return <ErrorState error={error} onRetry={retry} />;
   // An empty result of the text before says nothing about this one.
@@ -73,6 +75,7 @@ export const SearchResults = ({ search, onPick, onAdd, otherwise }: SearchResult
                   </>
                 }
                 value={<WorthOf price={variant.price} />}
+                to={pathOf?.(print)}
                 onClick={() => onPick(print)}
                 action={
                   onAdd && (

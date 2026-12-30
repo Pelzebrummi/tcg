@@ -64,19 +64,23 @@ export const useKept = <T>(
 const preferences = new Map<string, Store<unknown>>();
 const storageKey = (name: string) => `kartei-${name}`;
 
-const preference = <T>(name: string, initial: T): Store<T> => {
-  let store = preferences.get(name);
-  if (!store) {
-    let saved: unknown = initial;
-    try {
-      const text = localStorage.getItem(storageKey(name));
-      if (text !== null) saved = JSON.parse(text);
-    } catch {
-      // Unreadable or forbidden storage: start with the default.
-    }
-    store = createStore<unknown>(saved);
-    preferences.set(name, store);
+const stored = (name: string, initial: unknown): unknown => {
+  try {
+    const text = localStorage.getItem(storageKey(name));
+    return text === null ? initial : JSON.parse(text);
+  } catch {
+    // Unreadable or forbidden storage: start with the default.
+    return initial;
   }
+};
+
+const preference = <T>(name: string, initial: T): Store<T> => {
+  const known = preferences.get(name);
+  if (known) return known as Store<T>;
+  const store = createStore(stored(name, initial));
+  preferences.set(name, store);
+  // Another window has stored something. Without it, the next choice here would undo that one.
+  window.addEventListener('storage', ({ key }) => key === storageKey(name) && store.set(stored(name, initial)));
   return store as Store<T>;
 };
 

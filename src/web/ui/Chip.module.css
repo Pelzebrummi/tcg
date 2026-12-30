@@ -85,3 +85,14 @@
     box-shadow: inset 0 0 0 1px var(--pen);
   }
 }
+@media (forced-colors: active) {
+  .chip {
+    border: 1px solid ButtonBorder;
+  }
+  .active {
+    background: Highlight;
+    box-shadow: none;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

@@ -461,3 +461,13 @@
     inset: 8px;
   }
 }
+@media (forced-colors: active) {
+  .segment input:checked + span {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .switch {
+    --edge: GrayText;
+  }
+}

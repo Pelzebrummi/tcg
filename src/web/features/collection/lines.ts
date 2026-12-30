@@ -38,6 +38,10 @@ export const linesOf = (groups: readonly CardGroup[], folded: ReadonlySet<string
     return lines;
   });
 
+/** Index of the line a card stands on, -1 while it is folded away. */
+export const lineOf = (lines: readonly Line[], id: number | null): number =>
+  lines.findIndex((line) => line.kind === 'cards' && line.rows.some((row) => row.id === id));
+
 const cardLines = (lines: readonly Line[]) => lines.flatMap((line) => (line.kind === 'cards' ? [line.rows] : []));
 const within = (at: number, length: number) => Math.max(0, Math.min(length - 1, at));
 
