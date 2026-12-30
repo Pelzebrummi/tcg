@@ -20,7 +20,7 @@ export interface Basis {
   key: string;
   since: number;
   /** How it was until the day it changed. */
-  before?: Omit<Basis, 'before'>;
+  before?: Basis;
 }
 
 /** Content of entry.facts. */

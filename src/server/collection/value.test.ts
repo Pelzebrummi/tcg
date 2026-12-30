@@ -4,6 +4,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import { addDays, type Day, dayNumber } from '#shared/days.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
+import { undoChange } from './changes.ts';
 import { valueHistory } from './history.ts';
 import { addEntry, listCollection, patchEntry, removeEntries } from './service.ts';
 import { snapshotDay } from './snapshot.ts';
@@ -331,6 +332,44 @@ describe('history', () => {
     expect(sums.get(GUEST.id)).toBe(0);
   });
 
+  test('a night with a clock that was ahead leaves no trace', async () => {
+    const curve = async () => (await history()).map(({ day, value }) => [day, value]);
+    add();
+    const sold = add({ printKey: ZYGARDE });
+    night('2026-12-30');
+    night('2027-02-28');
+    // Whoever opens the app in the morning has everything up to then added up.
+    today = '2027-03-01';
+    await history();
+    today = '2026-12-31';
+    expect((await curve()).map(([day]) => day)).toEqual([TODAY, '2026-12-30', '2026-12-31']);
+    night('2026-12-31');
+    removeEntries(ctx, OWNER.id, { ids: [sold.id] });
+    night('2027-01-01');
+    const real = [
+      [TODAY, 25450],
+      ['2026-12-30', 25450],
+      ['2026-12-31', 450],
+      ['2027-01-01', 450],
+    ];
+    expect(await curve()).toEqual(real);
+    // On the day it showed then, the card that was sold does not come back either.
+    night('2027-02-28');
+    today = '2027-03-01';
+    expect(await curve()).toEqual([...real, ['2027-02-28', 450], ['2027-03-01', 450]]);
+  });
+
+  test('a day that was added up too early counts as it ended', async () => {
+    add();
+    today = '2026-12-31';
+    await history();
+    today = TODAY;
+    add({ printKey: ZYGARDE });
+    today = '2026-12-31';
+    expect((await history()).map(({ value }) => value)).toEqual([25450, 25450]);
+    expect(await valueChange(ctx, OWNER.id, TODAY)).toEqual({ byPrices: 0, byPieces: 0, byEdits: 0 });
+  });
+
   test('a change is told apart into what prices did and what came or went', async () => {
     add({ quantity: 2 });
     const fewer = add({ printKey: SPINARAK, quantity: 3 });
@@ -444,6 +483,60 @@ describe('history', () => {
     });
   });
 
+  test('two entries are only tied by the pieces that moved between them', async () => {
+    published(1012, TODAY, 450);
+    const rare = add({ printKey: ZYGARDE, quantity: 3 });
+    const cheap = add();
+    night('2026-12-30');
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    // A tap on the wrong card, taken back at once.
+    undoChange(ctx, OWNER.id, patch(rare.id, { printKey: DECIDUEYE, count: 1 }).changeId);
+    today = '2027-01-10';
+    patch(rare.id, { quantity: 2 });
+    patch(cheap.id, { quantity: 2 });
+    expect(await change()).toEqual({ byPrices: 0, byPieces: 450 - 25000, byEdits: 0 });
+
+    // One piece really is the other card. Another one is sold and another one bought.
+    patch(rare.id, { printKey: DECIDUEYE, count: 1 });
+    expect(await change()).toEqual({ byPrices: 0, byPieces: 450 - 25000, byEdits: 450 - 25000 });
+    removeEntries(ctx, OWNER.id, { ids: [rare.id] });
+    patch(cheap.id, { quantity: 4 });
+    expect(await change()).toEqual({ byPrices: 0, byPieces: 2 * (450 - 25000), byEdits: 450 - 25000 });
+  });
+
+  test('a piece that moves twice is still one piece', async () => {
+    const pair = add({ printKey: ZYGARDE, quantity: 2 });
+    const album = add({ printKey: ZYGARDE, location: 'Ordner' });
+    night('2026-12-30');
+    night('2027-01-10', { 1120: 26000 });
+    const [box] = patch(pair.id, { location: 'Box', count: 1 }).rows.filter(({ id }) => id !== pair.id);
+    expect(patch(box!.id, { location: 'Ordner' }).rows).toMatchObject([{ id: album.id, quantity: 2 }]);
+    // The other one is sold, and one more is bought.
+    removeEntries(ctx, OWNER.id, { ids: [pair.id] });
+    patch(album.id, { quantity: 3 });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 2 * 1000, byPieces: 1000, byEdits: 0 });
+  });
+
+  test('pieces that move back on a later day neither come nor go', async () => {
+    const [one, two] = ['Box 1', 'Box 2'].map((location) => add({ printKey: ZYGARDE, location }));
+    const pair = add({ quantity: 2 });
+    night('2026-12-30');
+    const joined = patch(two!.id, { location: 'Box 1' });
+    const split = patch(pair.id, { location: 'Vitrine', count: 1 });
+    today = '2026-12-31';
+    const parted = undoChange(ctx, OWNER.id, joined.changeId);
+    undoChange(ctx, OWNER.id, split.changeId);
+    expect([row(one!.id), row(two!.id), row(pair.id)].map(({ quantity }) => quantity)).toEqual([1, 1, 2]);
+    night('2027-01-10', { 1012: 500, 1120: 26000 });
+    const byPrices = 2 * 1000 + 2 * 50;
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+    // And once more, by taking back that they were taken back.
+    undoChange(ctx, OWNER.id, parted.changeId);
+    expect(row(one!.id).quantity).toBe(2);
+    for (const from of [TODAY, '2026-12-30', '2026-12-31'])
+      expect(await valueChange(ctx, OWNER.id, from)).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+  });
+
   test('what is changed and changed back leaves no trace', async () => {
     const { id } = add({ condition: 'EX', quantity: 2 });
     // The published history has only noticeable changes, so it is not exactly what was recorded.
@@ -469,6 +562,41 @@ describe('history', () => {
     night('2027-01-08');
     switched(false);
     expect(await change()).toEqual(prices);
+  });
+
+  test('nor does it for a card whose earlier price was never published', async () => {
+    const { id } = add({ condition: 'EX', quantity: 2 });
+    night('2026-12-30');
+    night('2027-01-06', { 1012: 500 });
+    const prices = { byPrices: 2 * 50, byPieces: 0, byEdits: 0 };
+    const switched = (on: boolean) => {
+      factors(on, { EX: 50 });
+      snapshotDay(ctx, today);
+    };
+    for (const day of ['2027-01-06', '2027-01-08']) {
+      night(day);
+      switched(true);
+      night(addDays(day, 1));
+      switched(false);
+      expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(prices);
+    }
+    // Also when it was a mistake that is taken back on a later day.
+    const { changeId } = patch(id, { ownPrice: 100 });
+    night('2027-01-10');
+    undoChange(ctx, OWNER.id, changeId);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(prices);
+    expect(await valueChange(ctx, OWNER.id, '2027-01-09')).toEqual({ byPrices: 0, byPieces: 0, byEdits: 800 });
+  });
+
+  test('a print the source has renamed is still the same card', async () => {
+    const { id } = add({ quantity: 2 });
+    night('2026-12-30');
+    forget(`UPDATE print SET key = 'pokemon/new' WHERE key = '${DECIDUEYE}'`);
+    forget(`INSERT INTO moved VALUES ('${DECIDUEYE}', 'pokemon/new', 'pokemon')`);
+    night('2027-01-06', { 1012: 500 });
+    expect(row(id)).toMatchObject({ printKey: 'pokemon/new', change7: 50 });
+    const prices = { byPrices: 2 * 50, byPieces: 0, byEdits: 0 };
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(prices);
   });
 
   test('a price that comes from another source is still a price', async () => {

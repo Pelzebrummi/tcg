@@ -61,10 +61,12 @@ const SIMPLIFIED = /[宝梦对这伤张战于个将区选择库则弃给点备�
 const TRADITIONAL = /[寶夢對這傷隻戰將從點擇庫鬥數棄規區備於並為丟擊擲獎幣賞與氣獲絕過給]/g;
 
 /**
- * So many of them make a text Chinese. The reader knows no Korean letters and answers with Chinese characters instead,
- * among them up to two of these. Real Chinese text on a card has at least three.
+ * So many of them make a text Chinese, and so do so many Chinese characters of any kind. The reader knows no Korean
+ * letters and answers with Chinese characters instead: at most 28 on a card, among them two of these. Chinese cards have
+ * at least 41, but without an effect only three of these, and a slightly blurred picture loses even those.
  */
-const FEWEST_TYPICAL = 3;
+const FEWEST_TYPICAL = 5;
+const FEWEST_CHINESE = 35;
 
 /** "SVI DE", also read as SVIDE. */
 const CORNER = /(?<![\p{L}\p{N}])[A-Z0-9]{3} ?(EN|DE|IT|FR|ES|PT)(?![\p{L}\p{N}])/u;
@@ -105,7 +107,7 @@ export const languageOf = (lines: readonly string[]): PrintedLanguage | null => 
   else if (run >= 4) {
     const simplified = count(text, SIMPLIFIED);
     const traditional = count(text, TRADITIONAL);
-    if (Math.max(simplified, traditional) >= FEWEST_TYPICAL)
+    if (simplified + traditional >= FEWEST_TYPICAL || count(text, /[\u4e00-\u9fff]/g) >= FEWEST_CHINESE)
       add(simplified > traditional ? 'zh-Hans' : simplified < traditional ? 'zh-Hant' : 'zh', 3 * run);
   }
 

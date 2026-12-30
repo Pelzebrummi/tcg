@@ -22,7 +22,10 @@ export const openUnreadable = (dir: string, today: Day) => {
   return {
     isDue: (image: string): boolean => {
       const failure = failures[image];
-      return !failure || (failure.tries < MOST_TRIES && daysBetween(failure.day, today) >= 2 ** (failure.tries - 1));
+      if (!failure) return true;
+      const days = daysBetween(failure.day, today);
+      // A failure in the future is from a time when the clock was ahead.
+      return failure.tries < MOST_TRIES && (days < 0 || days >= 2 ** (failure.tries - 1));
     },
     add: (image: string): void => {
       failures[image] = { tries: (failures[image]?.tries ?? 0) + 1, day: today };

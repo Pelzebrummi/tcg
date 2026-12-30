@@ -299,7 +299,7 @@ einzelnen Karten beginnt dann von vorn.
 | --- | --- |
 | `app.db` | Konten, Sammlung, Auswertungen, Wertverlauf |
 | `photos` | deine Fotos zu den Karten |
-| `photos-alt` | Fotos, die keine Karte mehr braucht, noch 30 Tage lang |
+| `photos-alt` | Fotos, zu denen Kartei keine Karte kennt, zum Beispiel nach dem Wiederherstellen einer Sicherung |
 | `scans` | Fotos, die noch auf deine Bestätigung warten, und bestätigte noch bis zu einer Woche |
 | `backups` | tägliche Kopien von `app.db` und Kopien vor einem Update |
 | `catalog.db`, `models`, `cache` | Karten, Preise, Kartenerkennung, Kartenbilder |
@@ -328,8 +328,9 @@ Stimmt der Name nicht, kommt eine Fehlermeldung, und alles bleibt, wie es war. S
 in einem eigenen Ordner, zum Beispiel `app-alt-2026-12-29-183000`. Willst du sie zurück, nimm in der zweiten Zeile
 `app-alt-2026-12-29-183000/app.db` statt der Datei aus `backups`. Sonst kannst du den Ordner löschen.
 
-Fotos, die nun zu keiner Karte gehören, hebt Kartei 30 Tage lang im Ordner `photos-alt` auf. Sie kommen von selbst
-zurück, sobald wieder die passende Datenbank da ist.
+Fotos, die nun zu keiner Karte gehören, legt Kartei in den Ordner `photos-alt`. Sie kommen von selbst zurück, sobald
+wieder die passende Datenbank da ist. Von selbst gelöscht werden sie nie. Brauchst du sie nicht mehr, kannst du den
+Inhalt des Ordners löschen.
 
 ## 7. Passwort vergessen
 

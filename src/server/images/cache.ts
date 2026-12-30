@@ -129,7 +129,8 @@ const loadImage = async (net: Context['net'], url: string | null, file: string):
   if (known) return known;
   const missing = `${file}.missing`;
   const missingFor = await ageOf(missing);
-  if (!url || (missingFor !== null && missingFor < MISSING_FOR)) throw notFound(NO_PICTURE);
+  // Far below zero it is from a time when the clock was ahead, and says nothing.
+  if (!url || (missingFor !== null && Math.abs(missingFor) < MISSING_FOR)) throw notFound(NO_PICTURE);
   return limited(() => fetchImage(net, url, file, missing));
 };
 

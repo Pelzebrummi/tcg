@@ -46,7 +46,7 @@ const mergeEqual = (edit: Edit, entry: EntryRow): void => {
   if (!twin) return;
   pour(edit, entry, twin);
   edit.remove(entry);
-  edit.moved(entry, twin);
+  edit.moved(entry.id, twin.id, entry.quantity);
 };
 
 /**
@@ -139,7 +139,7 @@ export const patchEntry = (
       mergeEqual(edit, edit.update(entry, next));
     } else {
       edit.update(entry, { quantity: entry.quantity - count });
-      edit.moved(entry, place(edit, { ...entry, ...next, quantity: count }));
+      edit.moved(entry.id, place(edit, { ...entry, ...next, quantity: count }).id, count);
     }
   };
   const result = runChange(ctx, userId, 'edit', work, requestId);

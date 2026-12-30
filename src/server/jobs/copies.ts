@@ -12,11 +12,13 @@ const UPDATED_URL = 'https://tcgcsv.com/last-updated.txt';
 const DAY_MS = 86_400_000;
 /** The daily run starts at the same minute every day. This much is waited for instead of skipping a day. */
 const PATIENCE_MS = 4 * 60_000;
+/** The source has something new every day. A copy that seems to be so much newer has a wrong time. */
+const TOO_NEW_MS = 2 * DAY_MS;
 
 export interface Copies {
   /** The file, from disk if it was fetched less than 24 hours ago or the source has nothing newer. */
   read(url: string): Promise<{ text: string; day: Day }>;
-  /** What is on disk, however old it is. */
+  /** What is on disk, however old it is. When nobody can say how old, it is as old as can be. */
   stored(url: string): { text: string; at: Date } | null;
 }
 
@@ -45,7 +47,10 @@ export const createCopies = ({ dir, net, now, signal }: Pick<Work, 'dir' | 'net'
     const at = statSync(file).mtimeMs;
     const missing = at + DAY_MS - now().getTime();
     if (missing > PATIENCE_MS && missing <= DAY_MS) return true;
-    if ((await lastUpdated()) <= at) return true;
+    const updated = await lastUpdated();
+    // From a night on which the clock was ahead. When it is behind now instead, the two times still fit together.
+    if (missing > DAY_MS && at > updated + TOO_NEW_MS) return false;
+    if (updated <= at) return true;
     if (missing > 0 && missing <= PATIENCE_MS) await sleep(missing, undefined, { signal });
     return false;
   };
@@ -69,7 +74,9 @@ export const createCopies = ({ dir, net, now, signal }: Pick<Work, 'dir' | 'net'
     },
     stored: (url) => {
       const file = fileOf(url);
-      return existsSync(file) ? { text: readFileSync(file, 'utf8'), at: statSync(file).mtime } : null;
+      if (!existsSync(file)) return null;
+      const { mtime } = statSync(file);
+      return { text: readFileSync(file, 'utf8'), at: mtime > now() ? new Date(0) : mtime };
     },
   };
 };

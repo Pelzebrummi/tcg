@@ -148,7 +148,7 @@ export const createScans = (ctx: AppContext) => {
 
     start: (): void => {
       // First, because it may bring back photos that are waiting for the recognition.
-      tidy(ctx, 'start');
+      tidy(ctx);
       queue.wake();
       // Twice a day, because some servers are stopped every night for a backup.
       tidying = setInterval(() => tidy(ctx), 12 * HOUR).unref();

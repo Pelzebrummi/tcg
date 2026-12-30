@@ -28,8 +28,8 @@ export interface Edit {
   insert(line: EntryDraft): EntryRow;
   update(entry: EntryRow, change: Partial<EntryDraft>): EntryRow;
   remove(entry: EntryRow): void;
-  /** Notes that pieces of one entry are in another one now, so that they do not count as gone and come. */
-  moved(from: EntryRow, to: EntryRow): void;
+  /** Notes that so many pieces of one entry are in another one now, so that they do not count as gone and come. */
+  moved(fromId: number, toId: number, quantity: number): void;
   /** Puts a row back exactly as it was. */
   restore(current: EntryRow, earlier: EntryRow): void;
 }
@@ -90,7 +90,7 @@ export const runChange = (
     const touched = new Set<number>();
     const before: EntryRow[] = [];
     const write = entryWriter(db);
-    const move = db.prepare('INSERT OR REPLACE INTO main.entry_move (from_id, to_id, day) VALUES (?, ?, ?)');
+    const moves: Parameters<Edit['moved']>[] = [];
     const store = (current: EntryRow, next: EntryRow) => {
       if (!touched.has(current.id)) before.push(current);
       touched.add(current.id);
@@ -113,7 +113,7 @@ export const runChange = (
         },
         update: (entry, change) => store(entry, { ...entry, ...change, updated_at: stamp }),
         remove: (entry) => void store(entry, { ...entry, updated_at: stamp, removed_at: stamp }),
-        moved: (from, to) => void move.run(from.id, to.id, dayNumber(today)),
+        moved: (...move) => void moves.push(move),
         restore: (current, earlier) => void store(current, { ...current, ...earlier }),
       },
       today,
@@ -133,12 +133,18 @@ export const runChange = (
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(userId, kind, requestId, JSON.stringify(before), JSON.stringify(anyEntries(db, userId, ids)), stamp);
+    const putMove = db.prepare(
+      'INSERT INTO main.entry_move (change_id, from_id, to_id, quantity, day) VALUES (?, ?, ?, ?, ?)',
+    );
+    for (const move of moves) putMove.run(lastInsertRowid, ...move, dayNumber(today));
     return resultOf(ctx, userId, Number(lastInsertRowid), ids);
   });
 
-/** Entry facts that make the values recorded so far count as not comparable. */
-const withoutBasis = (facts: string): string =>
-  JSON.stringify({ ...(JSON.parse(facts) as StoredFacts), basis: null, piece: null } satisfies StoredFacts);
+/** Earlier entry facts that know what the values recorded since are based on. */
+const continuing = (earlier: string, current: string): string => {
+  const { basis, piece } = JSON.parse(current) as StoredFacts;
+  return JSON.stringify({ ...(JSON.parse(earlier) as StoredFacts), basis, piece } satisfies StoredFacts);
+};
 
 /**
  * A card added from a photo has the request id scan-<id of the photo>, see scan/service.ts. When it is taken back, the
@@ -158,7 +164,7 @@ export const undoChange = (
   changeId: number,
   requestId: string | null = null,
 ): ChangeResult => {
-  const undo = (edit: Edit, today: Day) => {
+  const undo = (edit: Edit) => {
     const change = ctx.db.prepare('SELECT * FROM main.change WHERE id = ? AND user_id = ?').get(changeId, userId) as
       | ChangeRow
       | undefined;
@@ -179,13 +185,13 @@ export const undoChange = (
     if (after.some((row) => current.get(row.id)?.updated_at !== row.updated_at))
       throw conflict('Der Eintrag wurde inzwischen geändert. Deshalb lässt sich das nicht mehr rückgängig machen.');
 
-    // The days since an older change were valued with the state that is now taken back.
-    const sameDay = dayOf(new Date(change.created_at)) === today;
     for (const row of current.values()) {
       const old = earlier.get(row.id);
-      if (old) edit.restore(row, sameDay ? old : { ...old, facts: withoutBasis(old.facts) });
+      if (old) edit.restore(row, { ...old, facts: continuing(old.facts, row.facts) });
       else edit.remove(row);
     }
+    const moves = ctx.db.prepare('SELECT to_id, from_id, quantity FROM main.entry_move WHERE change_id = ?').raw();
+    for (const move of moves.all(changeId) as Parameters<Edit['moved']>[]) edit.moved(...move);
     ctx.db.prepare('UPDATE main.change SET undone_at = ? WHERE id = ?').run(ctx.now().toISOString(), changeId);
     reopenScan(ctx.db, userId, change);
   };

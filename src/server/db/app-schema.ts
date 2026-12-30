@@ -134,13 +134,16 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
   },
   (db) => {
     db.exec(`
-      -- Entries between which pieces were moved, because one was split or two became one, with the last day of that.
+      -- Pieces that a change has moved from one entry to another, because one was split or two became one.
       CREATE TABLE entry_move (
+        change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
         from_id INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
         to_id INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
+        quantity INTEGER NOT NULL,
         day INTEGER NOT NULL,
-        PRIMARY KEY (from_id, to_id)
+        PRIMARY KEY (change_id, from_id, to_id)
       ) STRICT, WITHOUT ROWID;
+      CREATE INDEX entry_move_from ON entry_move(from_id);
       CREATE INDEX entry_move_to ON entry_move(to_id);
     `);
   },

@@ -40,6 +40,23 @@ test('does not fetch again as long as the source has nothing newer', async () =>
   expect(loaded()).toBe(1);
 });
 
+test('a copy from a night with the clock ahead is not kept until that day', async () => {
+  now = new Date('2027-02-26T03:30:10Z');
+  await read();
+  now = new Date('2026-12-29T03:30:10Z');
+  web.pages.set(FILE, '{"results":[2]}');
+  // Whoever asks what has changed since then is told that it may be everything.
+  expect(createCopies(work).stored(FILE)).toEqual({ text: '{"results":[1]}', at: new Date(0) });
+  expect(await read()).toEqual({ text: '{"results":[2]}', day: '2026-12-29' });
+});
+
+test('a clock that is behind does not make every job fetch all files again', async () => {
+  await read();
+  now = new Date('2015-01-01T00:10:00Z');
+  expect(await read()).toEqual({ text: '{"results":[1]}', day: '2026-12-28' });
+  expect(loaded()).toBe(1);
+});
+
 test('waits the few seconds that are missing to a full day, so a daily run is not skipped', async () => {
   await read();
   web.pages.set(UPDATED, '2026-12-28T20:05:28+0000');

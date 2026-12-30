@@ -178,11 +178,16 @@ test.each([403, 404])('remembers for an hour that the source has no picture, ans
   }
   expect(asked).toHaveLength(1);
   const [marker] = readdirSync(path.join(ctx.paths.images, 'pokemon', '240', 'aa'));
-  const earlier = new Date(Date.now() - 61 * 60_000);
-  utimesSync(path.join(ctx.paths.images, 'pokemon', '240', 'aa', marker!), earlier, earlier);
+  const noted = (time: number) =>
+    utimesSync(path.join(ctx.paths.images, 'pokemon', '240', 'aa', marker!), new Date(time), new Date(time));
+  noted(Date.now() - 61 * 60_000);
+  await get('/api/img/pokemon/240/aa01');
+  expect(asked).toHaveLength(2);
+  // The clock of the server was ahead for a while.
+  noted(Date.now() + 60 * 24 * 3_600_000);
   handle = (_request, response) => response.end(AVIF);
   expect((await get('/api/img/pokemon/240/aa01')).statusCode).toBe(200);
-  expect(asked).toHaveLength(2);
+  expect(asked).toHaveLength(3);
 });
 
 test('asks again soon after a temporary failure', async () => {

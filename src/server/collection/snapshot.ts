@@ -6,13 +6,19 @@ import { getSettings } from '../settings/service.ts';
 import { followMoves, livingEntries, writeTransaction } from './entries.ts';
 import { type Basis, type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
 
-const continued = (stored: Basis | null, key: string, today: number): Basis => {
+/** So many states of a piece are remembered. Whoever tries something out and changes it back needs three. */
+const STATES = 20;
+
+const shortened = ({ before, ...basis }: Basis, states: number): Basis =>
+  before && states > 1 ? { ...basis, before: shortened(before, states - 1) } : basis;
+
+const continued = (stored: Basis | null, key: string, today: number, states: number): Basis => {
   if (!stored) return { key, since: today };
   if (stored.key === key) return stored;
   // Only the last state of a day is recorded. What is changed back on the same day has never been different.
-  const before = stored.since < today ? { key: stored.key, since: stored.since } : stored.before;
+  const before = stored.since < today ? stored : stored.before;
   if (before?.key === key) return before;
-  return { key, since: today, ...(before && { before }) };
+  return shortened({ key, since: today, ...(before && { before }) }, states);
 };
 
 /** Stores quantity and value of these entries of a user for the day, together with the current card facts. */
@@ -21,6 +27,8 @@ export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[]
   const created = db.prepare('SELECT created_at FROM main.user WHERE id = ?').pluck().get(userId) as string;
   if (day < dayOf(new Date(created))) return;
   const number = dayNumber(day);
+  // After a clock that was ahead, this day and later ones may already be added up.
+  db.prepare('DELETE FROM main.user_day WHERE user_id = ? AND day >= ?').run(userId, number);
   const putDay = db.prepare(
     'INSERT OR REPLACE INTO main.entry_day (entry_id, day, quantity, value) VALUES (?, ?, ?, ?)',
   );
@@ -32,8 +40,8 @@ export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[]
       finish: v.finish,
       edition: v.edition,
       market: v.market,
-      basis: continued(v.storedBasis, v.basisKey, number),
-      piece: continued(v.storedPiece, v.pieceKey, number),
+      basis: continued(v.storedBasis, v.basisKey, number, 2),
+      piece: continued(v.storedPiece, v.pieceKey, number, STATES),
     };
     const text = JSON.stringify(facts);
     if (text !== v.entry.facts) putFacts.run(text, v.entry.id);
@@ -43,6 +51,11 @@ export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[]
 
 /** Writes the day of a whole collection anew. */
 export const snapshotUser = (db: Db, userId: number, day: Day): void => {
+  // A clock that was ahead may have written it before, with entries that were removed since.
+  db.prepare(
+    `DELETE FROM main.entry_day WHERE day = ?
+     AND entry_id IN (SELECT id FROM main.entry WHERE user_id = ? AND removed_at IS NOT NULL)`,
+  ).run(dayNumber(day), userId);
   const { factors } = getSettings(db, userId);
   writeDay(db, userId, valueEntries(db, livingEntries(db, userId), factors, day), day);
 };

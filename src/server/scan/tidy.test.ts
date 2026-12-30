@@ -40,7 +40,7 @@ const confirm = async (n: number, body: object = { printKey: CARD }) =>
 const undo = async (id: number) =>
   (await server.app.inject({ method: 'POST', url: `/api/changes/${id}/undo` })).json<ChangeResult>();
 
-test('a photo nobody mentions goes 30 days after it was found, a part after an hour, files of others stay', async () => {
+test('a photo nobody mentions is put aside and never deleted, a part goes after an hour, files of others stay', async () => {
   const { scans, photos } = server.ctx.paths;
   await server.put(1);
   write(scans, `${idOf(2)}.jpg`, 5000);
@@ -50,27 +50,9 @@ test('a photo nobody mentions goes 30 days after it was found, a part after an h
   write(photos, 'notiz.txt', 5000);
   tidy(server.ctx);
   expect(folders()).toEqual({ scans: ['1', '4.1a2b3c.part'], photos: ['notiz.txt'], old: ['2', '5'] });
-  tidyIn(29);
+  // Whatever the clock says: after a power cut a server may begin in the year 2015 until the network has told it the time.
+  for (const days of [-4000, 31, 4000]) tidyIn(days);
   expect(folders()).toEqual({ scans: ['1'], photos: ['notiz.txt'], old: ['2', '5'] });
-  tidyIn(31);
-  expect(folders()).toEqual({ scans: ['1'], photos: ['notiz.txt'], old: [] });
-});
-
-test('a wrong clock does not cost a photo that waits for another database', () => {
-  const startAt = (time: Date) => tidy({ ...server.ctx, now: () => time }, 'start');
-  write(server.ctx.paths.photos, `${idOf(1)}.jpg`, 40 * 24);
-  // After a power cut a server may begin in the year 2015 until the network has told it the time.
-  startAt(new Date('2015-01-01T00:00:10Z'));
-  expect(folders()).toEqual({ scans: [], photos: ['1'], old: [] });
-  tidyIn(0);
-  expect(folders().old).toEqual(['1']);
-  // Or far ahead, and more than once.
-  startAt(new Date(Date.now() + 400 * DAY));
-  startAt(new Date(Date.now() + 401 * DAY));
-  tidyIn(29);
-  expect(folders().old).toEqual(['1']);
-  tidyIn(31);
-  expect(folders().old).toEqual([]);
 });
 
 test('another database does not cost a photo: what is missing comes back', async () => {
@@ -132,14 +114,14 @@ test('the server tidies up when it starts', async () => {
   expect(folders()).toEqual({ scans: [], photos: [], old: ['2'] });
 });
 
-test('the photos of a deleted account go with it at once, those that wait for another database stay', async () => {
+test('the photos of a deleted account go with it, also those only undo knows, and nothing else goes', async () => {
   await server.put(1, PHOTO, GUEST);
   await server.put(2, PHOTO, GUEST);
   await server.put(3);
   await server.ended(3);
   await server.ask('POST', 2, '/confirm', { user: GUEST, body: { printKey: CARD } });
+  server.ctx.db.prepare('DELETE FROM main.entry WHERE user_id = ?').run(GUEST.id);
   await confirm(3);
-  write(server.ctx.paths.oldPhotos, `${idOf(4)}.jpg`, 0);
 
   const { ctx } = server;
   const time = ctx.now().toISOString();
@@ -147,9 +129,13 @@ test('the photos of a deleted account go with it at once, those that wait for an
     .prepare('INSERT INTO main.session VALUES (?, ?, ?, ?, ?)')
     .run(hashToken('anna'), OWNER.id, 'Test', time, time);
   const app = await createApp(ctx);
+  await app.ready();
+  // They wait for another database, one of them has not even been found yet.
+  write(ctx.paths.oldPhotos, `${idOf(4)}.jpg`, 0);
+  write(ctx.paths.photos, `${idOf(5)}.jpg`, 0);
   const cookies = { kartei_session: 'anna' };
   const answer = await app.inject({ method: 'DELETE', url: `/api/users/${GUEST.id}`, cookies });
   await app.close();
   expect(answer.statusCode).toBe(204);
-  expect(folders()).toEqual({ scans: ['3'], photos: ['3'], old: ['4'] });
+  expect(folders()).toEqual({ scans: ['3'], photos: ['3', '5'], old: ['4'] });
 });

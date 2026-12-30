@@ -116,6 +116,18 @@ test('a picture that cannot be read stops nobody and is tried again on some late
   expect(known()).toHaveLength(8);
 });
 
+test('a picture that failed while the clock was ahead does not wait for that day', async () => {
+  web.pages.delete(address('aa01'));
+  const start = time;
+  time = start + 60 * DAY;
+  await run();
+  web.pages.set(address('aa01'), 'picture aa01');
+  asked();
+  time = start + DAY;
+  await run();
+  expect(asked()).toEqual(['aa01']);
+});
+
 test('pictures of a whole set that are not there yet do not stop the others', async () => {
   // TCGplayer answers like this for a picture that does not exist.
   const refuse: RequestListener = (_request, response) => void response.writeHead(403).end();

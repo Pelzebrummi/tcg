@@ -35,7 +35,8 @@ const addUp = async (db: Db, ids: number[], from: number, today: number): Promis
 
 /** Nothing changes a past day any more, so the sums over everything are computed once and stored. */
 export const pastOfAll = async (db: Db, userId: number, from: number, today: number): Promise<Sums[]> => {
-  const last = db.prepare('SELECT max(day) FROM main.user_day WHERE user_id = ?').pluck().get(userId) as number | null;
+  const stored = db.prepare('SELECT max(day) FROM main.user_day WHERE user_id = ? AND day < ?').pluck();
+  const last = stored.get(userId, today) as number | null;
   const ids = db.prepare('SELECT id FROM main.entry WHERE user_id = ?').pluck().all(userId) as number[];
   const missing = await addUp(db, ids, (last ?? -1) + 1, today);
   // Another request may have been faster in the meantime.
