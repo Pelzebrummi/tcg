@@ -1,5 +1,6 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { placeOf } from '../../ui/longList.ts';
 import { type Drawn, type Line, lineOf, type Spot, steadyCard } from './lines.ts';
 
 /** What one is looking at. */
@@ -51,12 +52,12 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     return { id: isSeen ? id! : line.rows[0]!.id, below: virtualizer.measurementsCache[at]!.start - upper };
   };
 
-  /** Where the page was in the last picture. As soon as something gets another place, some browsers move it as well. */
-  const seenAt = () => virtualizer.scrollOffset ?? scrollY;
-
   /** What has to stay where it is. */
   const held = useRef<Spot | number | null>(start);
-  const hold = () => held.current ?? ((seenAt() > 0 && look(null, seenAt())) || seenAt());
+  const hold = () => {
+    const y = placeOf(virtualizer);
+    return held.current ?? ((y > 0 && look(null, y)) || y);
+  };
   useImperativeHandle(sight, () => ({ look, hold }));
 
   const correct = useEffectEvent(() => {
@@ -87,7 +88,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
 
   const last = useRef<Drawn & { active: number | null; view: unknown }>(null);
   /** Before the new lines are measured, which already moves the page. */
-  const wasAt = seenAt();
+  const wasAt = placeOf(virtualizer);
   useLayoutEffect(() => {
     const drawn = { active, lines, view, measures: virtualizer.measurementsCache };
     const before = last.current ?? drawn;
@@ -99,7 +100,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
       correct();
       return;
     }
-    let y = seenAt();
+    let y = placeOf(virtualizer);
     const line = virtualizer.measurementsCache[lineOf(lines, active)];
     if (line) {
       const top = line.start - covered();

@@ -116,10 +116,12 @@ test('a table with many columns moves sideways by itself and does not make the p
 });
 
 /** The first card one can see in the middle of a long collection. */
-const cardInTheMiddle = async (page: Page) => {
+const cardInTheMiddle = async (page: Page, top = 1000) => {
   const cards = 'main a[href^="/sammlung/"]';
   await expect(page.locator(cards).first()).toBeVisible();
-  await page.evaluate('scrollTo(0, 1000)');
+  await page.evaluate(`scrollTo(0, ${top})`);
+  // The list hears of it with the next picture. Nobody scrolls and clicks in the same moment.
+  await page.waitForTimeout(300);
   const address = await page.evaluate<string>(`[...document.querySelectorAll('${cards}')]
     .find((card) => card.getBoundingClientRect().top > 220).getAttribute('href')`);
   return page.locator(`main a[href="${address}"]`);
@@ -175,8 +177,6 @@ for (const view of ['list', 'pictures']) {
     await arrange(page, { view });
     await open('/sammlung');
     const card = await cardInTheMiddle(page);
-    // Until the page has come to rest.
-    await page.waitForTimeout(400);
     const before = await card.boundingBox();
     // Worth more than all others, so they come to stand above them: one or more whole lines, whatever the width.
     for (let at = 1; at <= 12; at++) await person.add({ ...ZYGARDE, location: `Fach ${at}` });
@@ -250,6 +250,29 @@ test('what a search finds begins at its first card, however far one has scrolled
   await expect(page.getByText(`${name} 1`, { exact: true }).first()).toBeInViewport();
 });
 
+test('what a search finds begins at its first card, even when the details beside the pictures go with it', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop shows details beside the pictures');
+  await addMany(person);
+  // Worth more, so they are the first ones.
+  for (let at = 1; at <= 40; at++) await person.add({ ...JOHNNY, location: `Fach ${at}` });
+  await arrange(page, { view: 'pictures' });
+  await open('/sammlung');
+  const { x, y } = (await (await cardInTheMiddle(page, 2500)).boundingBox())!;
+  await page.mouse.click(x + 50, y + 50);
+  const details = page.getByRole('complementary', { name: 'Einzelheiten' });
+  await expect(details.getByText('Silvarro ex').first()).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.getByRole('searchbox').fill('silverhand');
+  await expect(details).toBeHidden();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate('scrollY')).toBeLessThan(50);
+});
+
 test('a group that is folded by its held divider leaves the divider where it is', async ({ open, page, person }) => {
   await addMany(person);
   // Worth more, so their group is the first one.
@@ -257,7 +280,6 @@ test('a group that is folded by its held divider leaves the divider where it is'
   await arrange(page, { view: 'pictures', groupBy: 'set' });
   await open('/sammlung');
   await cardInTheMiddle(page);
-  await page.waitForTimeout(300);
   const divider = page.locator('main').getByRole('button', { name: /^Welcome to Night City/ });
   const before = await divider.boundingBox();
   expect(before!.y).toBeLessThan(220);
