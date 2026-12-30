@@ -26,7 +26,8 @@ interface Setting {
 const Place = () => usePlace().path === '/sammlung' && <CollectionScreen />;
 
 const pictures = async (count: number) => {
-  for (let picture = 0; picture < count; picture++) await new Promise(requestAnimationFrame);
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(16 * count);
+  else for (let picture = 0; picture < count; picture++) await new Promise(requestAnimationFrame);
 };
 /** Nothing takes any room here, so everything begins at the top of the page. */
 const scrollTo = async (y: number) => {
@@ -902,7 +903,13 @@ test('another order begins at its first card, but nobody loses the place because
 });
 
 describe('right after cards have arrived, while the list still holds those one is looking at', () => {
+  let clock = 0;
   const arrive = async () => {
+    vi.useFakeTimers();
+    // What somebody has done in the test before is long over.
+    clock += 10_000;
+    vi.advanceTimersByTime(clock);
+    onTestFinished(() => void vi.useRealTimers());
     vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
     const cards = sampleRows(60, 3);
     const [first] = idsOf(report(cards, { groupBy: [] }));
@@ -912,10 +919,11 @@ describe('right after cards have arrived, while the list still holds those one i
     );
     await scrollTo(900);
     // While one scrolls, no card is held.
-    await new Promise((done) => setTimeout(done, 200));
+    await act(() => pictures(20));
     act(() => setCollection(cards));
-    // The page follows the cards, and nobody tells the list of it here.
-    await waitFor(() => expect(scrollY).toBeGreaterThan(900));
+    await act(() => pictures(1));
+    // The page has followed the cards, and nobody has told the list of it.
+    expect(scrollY).toBeGreaterThan(900);
   };
 
   test('another order begins at its first card', async () => {
@@ -925,12 +933,38 @@ describe('right after cards have arrived, while the list still holds those one i
     expect(scrollY).toBe(0);
   });
 
-  test('whoever scrolls gets on', async () => {
+  test('they stay until the list knows where the page is, however late the browser tells it', async () => {
     await arrive();
-    fireEvent.wheel(window);
+    const y = scrollY;
+    await act(() => pictures(6));
+    window.scrollTo(0, 300);
+    await act(() => pictures(2));
+    expect(scrollY).toBe(y);
+  });
+
+  test.each([
+    ['the wheel', new WheelEvent('wheel')],
+    ['a finger', new Event('touchmove')],
+    ['a key', new KeyboardEvent('keydown', { key: 'PageUp' })],
+    ['the scroll bar', new MouseEvent('mousedown', { clientX: 1100 })],
+  ])('whoever scrolls with %s gets on', async (_, event) => {
+    await arrive();
+    fireEvent(window, event);
     window.scrollTo(0, 300);
     await act(() => pictures(8));
     expect(scrollY).toBe(300);
+  });
+
+  test('whoever moves the page in another way is not held for long', async () => {
+    await arrive();
+    fireEvent.scroll(window);
+    await act(() => pictures(1));
+    for (let at = 1; at <= 10; at++) {
+      window.scrollTo(0, 300 + at);
+      fireEvent.scroll(window);
+      await act(() => pictures(1));
+    }
+    expect(scrollY).toBe(310);
   });
 });
 

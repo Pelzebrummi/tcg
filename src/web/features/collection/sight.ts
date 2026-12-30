@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { router } from '../../app/router.ts';
-import { movePage, placeOf } from '../../ui/longList.ts';
+import { isMoving, movePage, onScrolling, placeOf } from '../../ui/longList.ts';
 import { type DrawnLine, type Item, isAmong, type Line, lineOf, linesBetween, type Spot, steadySpot } from './lines.ts';
 
 /** What one is looking at. */
@@ -93,6 +93,8 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
 
   /** What has to stay where it is. */
   const held = useRef<Spot | number | null>(start);
+  /** Whether someone has set about scrolling since something was held. */
+  const isPushed = useRef(false);
   const hold = (height?: number) => {
     const y = placeOf(virtualizer);
     return held.current ?? ((y > 0 && look(null, y, height)) || y);
@@ -121,13 +123,17 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
   /** Keeps it there until the list knows its place, and a few pictures more. */
   const holdOn = useEffectEvent((spot: Spot | number | null) => {
     held.current = spot;
+    isPushed.current = false;
     measure();
     let shown = 0;
     let still = 0;
     const next = () => {
       correct();
+      // Correcting may have replaced this list.
+      if (held.current === null) return;
       shown++;
-      still = isHeard() ? still + 1 : 0;
+      // Once is enough. After that it may be someone who moves the page, for example with the wheel button of the mouse.
+      still = still > 0 || isHeard() ? still + 1 : 0;
       if (still < PICTURES && shown < MOST_PICTURES) frame.current = requestAnimationFrame(next);
       else held.current = null;
     };
@@ -146,6 +152,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
   });
   const leave = useEffectEvent(() => {
     cancelAnimationFrame(frame.current);
+    held.current = null;
     // A search without hits takes the list away as well, but nobody comes back to it then.
     if (router.place().key === key) left.delete(key);
     else left.set(key, drawn);
@@ -171,8 +178,8 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
         return;
       }
       if (held.current !== null) return;
-      // While one scrolls nobody notices, and a finger on the glass would pull the page back. The arrow keys do need it.
-      if (virtualizer.isScrolling && !wasSeen) return;
+      // While one scrolls nobody notices, and it would pull the page back. The arrow keys do need it.
+      if (isMoving() && (isPushed.current || !wasSeen)) return;
       holdOn(steady(was.drawn, wasAt));
       correct();
       if (!isDeleted || !wasSeen) return;
@@ -206,10 +213,10 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     const { signal } = over;
     addEventListener('resize', () => onResize(), { signal });
     // Whoever scrolls goes on to other cards.
-    const letGo = () => {
+    onScrolling(() => {
       held.current = null;
-    };
-    for (const type of ['touchmove', 'wheel']) addEventListener(type, letGo, { signal, passive: true });
+      isPushed.current = true;
+    }, signal);
     return () => over.abort();
   }, []);
 };

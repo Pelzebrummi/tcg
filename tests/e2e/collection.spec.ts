@@ -373,6 +373,63 @@ test('the pictures one looks at stay in sight when the phone is turned', async (
   expect(Math.abs((await card.boundingBox())!.y - 162)).toBeLessThan(2);
 });
 
+test('the End key leads to the last card, whatever the server answers on the way', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'A phone has no such key');
+  await addMany(person);
+  await arrange(page, { groupBy: null });
+  await open('/sammlung');
+  await page.locator('main tbody tr').nth(15).click();
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/entries/remove', async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await page.keyboard.press('Delete');
+  await expect(page.getByText('59 Karten', { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(200);
+  const rest = () => page.evaluate<number>('document.documentElement.scrollHeight - innerHeight - scrollY');
+  const all = await rest();
+  await page.keyboard.press('End');
+  // The page glides, and the active card is still in sight.
+  await expect.poll(rest, { intervals: [5] }).toBeLessThan(all);
+  answer();
+  await expect.poll(rest).toBeLessThan(2);
+});
+
+test('the keys for the end and the start lead there, also past pictures that turn out higher than expected', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'A phone has no such keys');
+  await addMany(person);
+  // Worth less than those, so they come last. Below their pictures it also says that the price is an estimate.
+  const estimated = { printKey: 'pokemon/korean/nullifying-zero/012', variantKey: 'holo' };
+  for (let at = 1; at <= 60; at++) await person.add({ ...estimated, location: `Fach ${at}` });
+  await arrange(page, { view: 'pictures', groupBy: null });
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await open('/sammlung');
+  await expect(page.locator('main a[href^="/sammlung/"]').first()).toBeVisible();
+  for (const [key, rest] of [
+    ['End', 'document.documentElement.scrollHeight - innerHeight - scrollY'],
+    ['Home', 'scrollY'],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(() => page.evaluate(rest), { timeout: 4000 }).toBeLessThan(1);
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(rest)).toBeLessThan(1);
+  }
+});
+
 /** With a finger. While it is on the glass and shortly after, a list on an iPhone moves the page in another way. */
 const tap = async (page: Page, target: Locator) => {
   const { x, y, width, height } = (await target.boundingBox())!;

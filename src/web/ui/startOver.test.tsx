@@ -56,12 +56,14 @@ test('a page that still glides is led to the start again when it stands still, a
 
 test('someone who scrolls on is left where they are', async () => {
   const { again, wait } = setUp();
-  for (const type of ['touchstart', 'wheel']) {
+  const key = new KeyboardEvent('keydown', { key: 'End' });
+  const bar = new MouseEvent('mousedown', { clientX: innerWidth });
+  for (const event of [new Event('touchstart'), new Event('wheel'), key, bar]) {
     glideTo(3000);
     again();
     await wait(80);
     glideTo(40);
-    fireEvent(window, new Event(type));
+    fireEvent(window, event);
     glideTo(700);
     await wait(2000);
     expect(scrollY).toBe(700);
