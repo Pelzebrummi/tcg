@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { router } from '../../app/router.ts';
-import { placeOf } from '../../ui/longList.ts';
+import { movePage, placeOf } from '../../ui/longList.ts';
 import { type DrawnLine, type Item, isAmong, type Line, lineOf, linesBetween, type Spot, steadySpot } from './lines.ts';
 
 /** What one is looking at. */
@@ -38,6 +38,9 @@ export interface SightOptions {
 
 const pixels = (length: string) => Number.parseFloat(length) || 0;
 
+/** How long something is kept where it is. */
+const PICTURES = 4;
+
 /** What lists showed when one went on to another screen, by history entry. */
 const left = new Map<string, readonly DrawnLine[]>();
 
@@ -52,11 +55,16 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
 
   /** Before the new lines are measured, which already moves the page. */
   const wasAt = placeOf(virtualizer);
-  const drawn = virtualizer.getVirtualItems().map(({ index }): DrawnLine => {
-    // The item itself may be drawn elsewhere for a moment, while a finger moves the page.
+  const items = virtualizer.getVirtualItems();
+  const drawn = items.map(({ index }): DrawnLine => {
     const { start, end } = virtualizer.measurementsCache[index]!;
     return { line: lines[index]!, index, start, end };
   });
+  /**
+   * How much further up the lines are drawn than the list counts them: on an iPhone it does not move the page while a
+   * finger is on the glass and shortly after, a tap included. Until then the page lags behind by the same.
+   */
+  const back = items.length > 0 ? drawn[0]!.start - items[0]!.start : 0;
 
   const look = (id: number | null, y = scrollY): Spot<number> | null => {
     const upper = y + covered();
@@ -90,29 +98,34 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     if (spot === null || typeof spot === 'number') return;
     const place = startOf(spot.item);
     if (place === undefined) return;
-    const top = box.current!.getBoundingClientRect().top + place - virtualizer.options.scrollMargin;
-    window.scrollBy(0, Math.round(top - covered() - spot.below));
+    const top = box.current!.getBoundingClientRect().top + place - back - virtualizer.options.scrollMargin;
+    const by = Math.round(top - covered() - spot.below);
+    if (by !== 0) movePage(scrollY + back + by);
   });
   const frame = useRef(0);
-  /** Keeps it there until the next picture. Then everything has its size. */
+  /** Keeps it there for a few pictures. Safari does not always tell with the first one that lines have got another height. */
   const holdOn = useEffectEvent((spot: Spot | number | null) => {
     held.current = spot;
+    let shown = 0;
+    const next = () => {
+      correct();
+      shown++;
+      if (shown < PICTURES) frame.current = requestAnimationFrame(next);
+      else held.current = null;
+    };
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      frame.current = requestAnimationFrame(() => {
-        correct();
-        held.current = null;
-      });
-    });
+    frame.current = requestAnimationFrame(next);
   });
   const stay = () => holdOn(hold());
   useImperativeHandle(sight, () => ({ look, hold, stay }));
 
   const [key] = useState(() => router.place().key);
   const [before] = useState(() => left.get(key));
-  const begin = useEffectEvent(() =>
-    holdOn(typeof start === 'number' && before ? (steady(before, start) ?? start) : start),
-  );
+  const begin = useEffectEvent(() => {
+    // Only for this one. A list that takes its place later on begins where this one is then.
+    left.delete(key);
+    holdOn(typeof start === 'number' && before ? (steady(before, start) ?? start) : start);
+  });
   const leave = useEffectEvent(() => {
     cancelAnimationFrame(frame.current);
     // A search without hits takes the list away as well, but nobody comes back to it then.
@@ -131,27 +144,29 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     const was = last.current ?? now;
     last.current = now;
     if (was.active === active && was.lines === lines) return;
-    const wasSeen = (id: number | null) => isAmong(linesBetween(was.drawn, wasAt + covered(), wasAt + innerHeight), id);
-    // The active card has gone while one was looking at others.
-    const isGone = was.active !== null && lineOf(lines, was.active) < 0 && !wasSeen(was.active);
-    if (was.active === active || isGone) {
+    const wasSeen = isAmong(linesBetween(was.drawn, wasAt + covered(), wasAt + innerHeight), was.active);
+    const isDeleted = was.active !== null && lineOf(lines, was.active) < 0;
+    if (was.active === active || isDeleted) {
       if (was.view !== view || held.current !== null) return;
       // While one scrolls nobody notices, and a finger on the glass would pull the page back. The arrow keys do need it.
-      if (virtualizer.isScrolling && !wasSeen(active)) return;
+      if (virtualizer.isScrolling && !wasSeen) return;
       holdOn(steady(was.drawn, wasAt));
       correct();
-      return;
+      if (!isDeleted || !wasSeen) return;
     }
-    let y = placeOf(virtualizer);
+    const at = placeOf(virtualizer);
+    let y = at;
     const line = virtualizer.measurementsCache[lineOf(lines, active)];
     if (line) {
       const top = line.start - covered();
       const bottom = line.end + pixels(getComputedStyle(box.current!).scrollMarginBottom) - innerHeight;
       y = Math.min(Math.max(y, bottom), top);
     }
-    window.scrollTo(0, y);
+    // The next card normally takes the place of the deleted one.
+    if (isDeleted && y === at) return;
+    movePage(y);
     // Other cards begin at the top.
-    if (was.lines === lines) holdOn(look(active ?? was.active, y));
+    if (was.lines === lines || isDeleted) holdOn(look(active ?? was.active, y));
   });
 
   const width = useRef(innerWidth);

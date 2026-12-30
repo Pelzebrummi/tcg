@@ -677,7 +677,7 @@ describe('by keyboard', () => {
       window.scrollTo(0, 0);
     });
     // Until then the list keeps the last card in its place.
-    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
     window.scrollTo(0, y);
     fireEvent.scroll(window);
   };
