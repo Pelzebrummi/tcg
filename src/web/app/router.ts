@@ -442,26 +442,38 @@ export const isSwiped = (): boolean => document.documentElement.dataset.motion =
 /** On the desktop screens change without travelling across the window. */
 const still = () => matchMedia('(min-width: 1024px), (prefers-reduced-motion: reduce)').matches;
 
-const animate = (motion: Motion, render: () => void, scroll: () => void): void => {
+let movements = 0;
+/** Tells the styles how the page moves until the returned function is called, or until it moves in another way. */
+const move = (motion: Motion): (() => void) => {
   const { dataset } = document.documentElement;
+  const own = ++movements;
+  dataset.motion = motion;
+  return () => {
+    if (own === movements) delete dataset.motion;
+  };
+};
+
+const animate = (motion: Motion, render: () => void, scroll: () => void): void => {
   const apply = () => {
     flushSync(render);
     scroll();
   };
   if (motion === 'swiped') {
-    dataset.motion = motion;
+    const end = move(motion);
     apply();
     // Two pictures later the sheet has reached its end.
-    requestAnimationFrame(() => requestAnimationFrame(() => delete dataset.motion));
+    requestAnimationFrame(() => requestAnimationFrame(end));
     return;
   }
   if (motion === 'none' || !document.startViewTransition || still()) {
     apply();
     return;
   }
-  dataset.motion = motion;
+  const end = move(motion);
   const transition = document.startViewTransition(apply);
-  transition.finished.finally(() => delete dataset.motion);
+  transition.finished.finally(end);
+  // Whoever goes on before the movement is over cuts it short, and browsers report that as an error.
+  transition.ready.catch(() => {});
 };
 
 export const router: Router = createRouter(window, animate, {

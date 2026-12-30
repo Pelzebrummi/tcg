@@ -16,6 +16,24 @@ test('every screen under Mehr opens and leads back', async ({ open }) => {
   }
 });
 
+test('whoever goes back before a screen has come in sees it slide out again', async ({ open, page, isMobile }) => {
+  test.skip(!isMobile, 'On the desktop screens do not travel');
+  await open('/mehr');
+  await expect(page.getByRole('link', { name: /^Einstellungen/ })).toBeVisible();
+  const movements = await page.evaluate(`(async () => {
+    const pictures = async (count) => { while (count--) await new Promise(requestAnimationFrame); };
+    const names = () => document.getAnimations().map(({ animationName }) => animationName);
+    [...document.querySelectorAll('main a')].find((link) => link.textContent.startsWith('Einstellungen')).click();
+    await pictures(6);
+    const forward = names();
+    history.back();
+    await pictures(6);
+    return [forward.includes('slide-in'), names().includes('slide-out')];
+  })()`);
+  expect(movements).toEqual([true, true]);
+  await expect(page.locator('html')).not.toHaveAttribute('data-motion');
+});
+
 test('the way back, the tabs and a reload lead to where one was', async ({ open, person, isMobile }) => {
   for (let box = 1; box <= 40; box++)
     await person.add({ printKey: 'pokemon/german/perfect-order/012', variantKey: 'holo', location: `Kiste ${box}` });

@@ -112,13 +112,14 @@ export const test = base.extend<Fixtures, { server: Server }>({
   ],
   baseURL: ({ server }, use) => use(server.url),
   page: async ({ page }, use) => {
-    // What the content policy of the server forbids is just missing, and only the console says so.
-    const forbidden: string[] = [];
+    // What the content policy of the server forbids is just missing, and only the console tells of that and of errors.
+    const wrong: string[] = [];
     page.on('console', (message) => {
-      if (message.text().includes('Content Security Policy')) forbidden.push(message.text());
+      if (message.text().includes('Content Security Policy')) wrong.push(message.text());
     });
+    page.on('pageerror', (error) => wrong.push(error.stack ?? error.message));
     await use(page);
-    expect(forbidden).toEqual([]);
+    expect(wrong).toEqual([]);
   },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright wants to see which fixtures are used
   freshServer: async ({}, use, { workerIndex }) => {

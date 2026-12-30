@@ -30,6 +30,7 @@ const choosePhotos = async (page: Page, files: Awaited<ReturnType<typeof photo>>
 
 /** The message is where the title of the sheet is, and covers nothing one taps. */
 const liesOnTheTitle = async (page: Page) => {
+  await expect(page.locator('[role="status"] > *').first()).toBeVisible();
   const { covered, ...place } = await page.locator('html').evaluate((root) => {
     const status = root.querySelector('[role="status"]')!;
     const message = status.firstElementChild!.getBoundingClientRect();
