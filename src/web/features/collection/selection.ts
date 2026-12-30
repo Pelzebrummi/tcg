@@ -21,8 +21,9 @@ const createChoosing = (first: ReadonlySet<number>) => {
   const chosen = createStore(first);
   /** The card touched last. A range begins there. */
   let anchor: number | null = null;
-  /** What was chosen before the range one is just making longer or shorter. */
+  /** What was chosen before the range one is just making longer or shorter, and the list that range is in. */
   let before: ReadonlySet<number> | null = null;
+  let among: readonly Line[] | null = null;
   const choose = (ids: ReadonlySet<number>) => {
     before = null;
     chosen.set(ids);
@@ -51,10 +52,9 @@ const createChoosing = (first: ReadonlySet<number>) => {
     extendTo: (id: number, lines: readonly Line[]) => {
       start();
       const seen = new Set(cardsIn(lines));
-      if (anchor === null || !seen.has(anchor)) {
-        anchor = id;
-        before = null;
-      }
+      if (anchor === null || !seen.has(anchor)) anchor = id;
+      if (among !== lines) before = null;
+      among = lines;
       const now = chosen.get();
       before = (before ?? now).union(now.difference(seen));
       chosen.set(before.union(new Set(cardsBetween(lines, anchor, id))));

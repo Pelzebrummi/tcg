@@ -63,6 +63,7 @@ export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }:
     findMissing: () => setFilters(withFilter(config, 'price', { field: 'price', op: 'known', known: false }).filters),
     clear: () => {
       setSearch('');
+      setFoldedHits(OPEN);
       setFilters([]);
     },
   };

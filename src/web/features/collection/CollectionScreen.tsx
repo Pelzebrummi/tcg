@@ -98,7 +98,8 @@ export default function CollectionScreen() {
     if (isChoosing && !hasRoomBeside) choosing.toggle(row.id);
     openPage(row);
   };
-  const chooseAll = (isAll: boolean) => choosing.set(isAll ? found.map(({ id }) => id) : []);
+  // Together with what is chosen and no hit of this search, so that one can collect cards over several searches.
+  const chooseAll = (isAll: boolean) => choosing.set(isAll ? [...chosen, ...found.map(({ id }) => id)] : []);
   const removeChosen = async () => {
     const gone = isChoosing ? chosenRows : activeRow ? [activeRow] : [];
     // Without any hits, nobody sees that cards are still chosen.

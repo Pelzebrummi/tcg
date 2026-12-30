@@ -114,6 +114,23 @@ describe('the cards on screen', () => {
     await waitFor(() => expect(row(first!.rows[0]!.id)).toBeTruthy());
   });
 
+  test('of a search are in sight, also when their group was folded during the last one', async () => {
+    open(few);
+    const lookFor = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+    lookFor(few[0]!.name);
+    await waitFor(() => expect(tableIds().length).toBeLessThan(few.length));
+    const [id] = tableIds();
+    const [divider] = within(screen.getByRole('grid')).getAllByRole('button', { expanded: true });
+    fireEvent.click(divider!);
+    expect(tableIds()).not.toContain(id);
+    lookFor('gibt es nicht');
+    await waitFor(() => expect(tableIds()).toEqual([]));
+    // Not the cross in the field.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Suche leeren' }).at(-1)!);
+    lookFor(few[0]!.name);
+    await waitFor(() => expect(tableIds()).toContain(id));
+  });
+
   test('sort by a click on a head, and the other way round by the next one', () => {
     open(few);
     const head = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) });
@@ -224,6 +241,37 @@ describe('several cards', () => {
     expect(chosenIds()).toEqual(rest.slice(1, 4));
     fireEvent.click(divider!);
     expect(chosenIds()).toEqual([...ids.slice(0, 3), ...rest.slice(1, 4)]);
+  });
+
+  test('stay chosen when the next range is one in another order', () => {
+    open(few);
+    const ids = tableIds();
+    fireEvent.click(box(ids[2]!));
+    fireEvent.click(box(ids[9]!), { shiftKey: true });
+    const before = chosenIds();
+    fireEvent.click(within(screen.getByRole('columnheader', { name: /^Name/ })).getByRole('button'));
+    const other = tableIds();
+    const next = other[other.indexOf(ids[2]!) + 1]!;
+    fireEvent.click(box(next), { shiftKey: true });
+    expect(new Set(chosenIds())).toEqual(new Set([...before, next]));
+  });
+
+  test('of several searches come together', async () => {
+    open(few);
+    const ids = tableIds();
+    fireEvent.click(box(ids[0]!));
+    const other = few.find(({ name }) => name !== few.find(({ id }) => id === ids[0])!.name)!;
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: other.name } });
+    await waitFor(() => expect(tableIds()).not.toContain(ids[0]));
+    const hits = tableIds();
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Alle auswählen' }));
+    fireEvent.change(search, { target: { value: '' } });
+    await waitFor(() => expect(tableIds()).toEqual(ids));
+    expect(chosenIds()).toEqual(ids.filter((id) => id === ids[0] || hits.includes(id)));
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Alle auswählen' }));
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Keine auswählen' }));
+    expect(chosenIds()).toEqual([]);
   });
 
   test('are a range among the pictures as well', () => {
