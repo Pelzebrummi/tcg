@@ -25,6 +25,8 @@ const latestRun = (now: Date): { day: Day; time: string } => {
 
 /** What is missing for the run of a day, in the order it should be fetched. */
 const dueJobs = ({ db, games, paths, jobs, now }: AppContext, day: Day, isStart: boolean): JobId[] => {
+  // What has a later day than this was noted while the clock was ahead, and does not count.
+  const today = dayOf(now());
   const failed = new Set(jobs.states().flatMap(({ id, state }) => (state === 'failed' ? id : [])));
   const catalogs: JobId[] = [];
   const outdated: JobId[] = [];
@@ -38,11 +40,14 @@ const dueJobs = ({ db, games, paths, jobs, now }: AppContext, day: Day, isStart:
     // Another revision: an update of the app makes something else of the same source. Nobody has to ask the source.
     if (!catalog?.version.startsWith(`${source.revision}/`) || countPrints(db, meta.id) === 0) {
       catalogs.push(`catalog:${meta.id}`);
-    } else if (daysBetween(catalog.checked, day) >= CATALOG_DAYS) outdated.push(`catalog:${meta.id}`);
+    } else if (catalog.checked > today || daysBetween(catalog.checked, day) >= CATALOG_DAYS) {
+      outdated.push(`catalog:${meta.id}`);
+    }
     const priceDay = readPricesInfo(db, meta.id)?.day ?? '';
-    if ((prices.cardmarket || prices.tcgplayer) && priceDay < day) values.push(`prices:${meta.id}`);
+    if ((prices.cardmarket || prices.tcgplayer) && (priceDay < day || priceDay > today))
+      values.push(`prices:${meta.id}`);
   }
-  if ((lastBackup(paths, dayOf(now())) ?? '') < day) due.push('backup');
+  if ((lastBackup(paths, today) ?? '') < day) due.push('backup');
   // With catalogue and prices cards can already be searched and added while a new server fetches the big model.
   return [...catalogs, ...values, ...due, ...outdated];
 };

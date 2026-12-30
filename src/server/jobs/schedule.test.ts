@@ -158,6 +158,12 @@ describe('at start', () => {
     expect(log).toEqual(['16:00 assets', '16:00 backup']);
   });
 
+  test('nothing counts that was noted while the clock was ahead', () => {
+    settled('2027-02-28');
+    begin('2026-12-29T14:00:00Z');
+    expect(log).toEqual(['15:00 prices:pokemon', '15:00 assets', '15:00 backup', '15:00 catalog:pokemon']);
+  });
+
   test('skips prices of games without a source', () => {
     ctx.games = [sampleGame()];
     begin('2026-12-29T14:00:00Z');
