@@ -51,7 +51,6 @@ const compareNumbers = (a: number | null, b: number | null, dir: Direction): num
 const sortKeys = (rows: readonly CollectionRow[], field: ReportField): (number | null)[] => {
   if (isNumeric(field)) return rows.map((row) => field.read(row));
   if (field.kind === 'day') {
-    if (field.time) return rows.map(field.time);
     return rows.map((row) => {
       const day = field.read(row);
       return day === null ? null : Number(day.replaceAll('-', ''));
@@ -62,11 +61,17 @@ const sortKeys = (rows: readonly CollectionRow[], field: ReportField): (number |
 };
 
 const sortRows = (rows: CollectionRow[], config: ReportConfig, fields: Fields): CollectionRow[] => {
-  const keys = config.sort.flatMap(({ field: id, dir }) => {
+  const chosen = config.sort.flatMap(({ field: id, dir }) => {
     const field = fields.get(id);
-    return field?.can.sort ? [{ of: sortKeys(rows, field), dir }] : [];
+    return field?.can.sort ? [{ field, dir }] : [];
   });
-  if (keys.length === 0) return rows;
+  if (chosen.length === 0) return rows;
+  const keys = [
+    ...chosen.map(({ field, dir }) => ({ of: sortKeys(rows, field), dir })),
+    ...chosen.flatMap(({ field, dir }) =>
+      field.kind === 'day' && field.time ? [{ of: rows.map(field.time), dir }] : [],
+    ),
+  ];
   const compare = (a: number, b: number) => {
     for (const { of, dir } of keys) {
       const result = compareNumbers(of[a]!, of[b]!, dir);

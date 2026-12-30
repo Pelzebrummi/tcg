@@ -200,6 +200,19 @@ describe('sorting', () => {
     expect(by(rows, 'addedAt', 'desc')).toEqual([4, 2, 1, 3]);
     expect(by(rows, 'addedAt', 'asc')).toEqual([3, 1, 2, 4]);
   });
+  test('sorts within a day by the next key first, and only then by the time', () => {
+    const rows = rowsOf(
+      { addedAt: '2026-12-01T18:05:00.000Z', quantity: 1 },
+      { addedAt: '2026-12-01T18:20:00.000Z', quantity: 1 },
+      { addedAt: '2026-12-01T09:00:00.000Z', quantity: 3 },
+      { addedAt: '2026-12-02T07:00:00.000Z', quantity: 2 },
+    );
+    const sort: ReportConfig['sort'] = [
+      { field: 'addedAt', dir: 'desc' },
+      { field: 'quantity', dir: 'desc' },
+    ];
+    expect(ids(run(rows, { sort }).rows)).toEqual([4, 3, 2, 1]);
+  });
   test('sorts scales by rank, not by letters', () => {
     const rows = rowsOf({ condition: 'EX' }, { condition: 'PO' }, { condition: 'MT' });
     expect(by(rows, 'condition', 'asc')).toEqual([3, 1, 2]);
