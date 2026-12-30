@@ -85,7 +85,6 @@ describe('printDetail', () => {
       {
         variantKey: 'holo',
         source: 'cardmarket',
-        currency: 'EUR',
         trend: 450,
         avg7: 450,
         avg30: 450,
@@ -95,14 +94,14 @@ describe('printDetail', () => {
     ]);
     expect(detail.links).toEqual([{ label: 'Shop', url: 'https://shop.test/Silvarro ex' }]);
   });
-  test('shows figures per variant and in their currency', () => {
+  test('shows figures per variant and marketplace', () => {
     const published = (key: string) =>
-      printDetail(ctx, OWNER.id, key)!.published.map((p) => [p.variantKey, p.source, p.currency, p.trend]);
+      printDetail(ctx, OWNER.id, key)!.published.map((p) => [p.variantKey, p.source, p.trend]);
     expect(published(`${DE}/001`)).toEqual([
-      ['non-holo', 'cardmarket', 'EUR', 5],
-      ['reverse-holo', 'cardmarket', 'EUR', 20],
+      ['non-holo', 'cardmarket', 5],
+      ['reverse-holo', 'cardmarket', 20],
     ]);
-    expect(published('cyberpunk/MS01-WNC/retail/168')).toEqual([['foil', 'tcgplayer', 'USD', 160000]]);
+    expect(published('cyberpunk/MS01-WNC/retail/168')).toEqual([['foil', 'tcgplayer', 160000]]);
   });
   test('works for a renamed key, for a card without relatives and text, and not for an unknown one', () => {
     expect(printDetail(ctx, OWNER.id, `${DE}-old/012`)).toMatchObject({ key: `${DE}/012`, text: { facts: [{}] } });

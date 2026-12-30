@@ -91,10 +91,10 @@ export interface CardTextBlock {
   text: string | null;
 }
 
+/** What a marketplace says, dollars already converted to euros. */
 export interface PublishedPrice {
   variantKey: string;
   source: 'cardmarket' | 'tcgplayer';
-  currency: 'EUR' | 'USD';
   trend: Cents | null;
   avg7: Cents | null;
   avg30: Cents | null;

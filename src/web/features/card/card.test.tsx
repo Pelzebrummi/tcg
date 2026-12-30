@@ -17,7 +17,7 @@ const print = samplePrint({
   variants: [normal!, { ...reverse!, image: 'bild-reverse' }],
   published: [
     {
-      ...{ variantKey: 'normal', source: 'cardmarket', currency: 'EUR' },
+      ...{ variantKey: 'normal', source: 'cardmarket' },
       ...{ trend: 460, avg7: 450, avg30: 431, avg: 422, low: 150 },
     },
   ],
@@ -87,14 +87,15 @@ describe('prices', () => {
     expect(paper.textContent!.match(/Schätzung/g)).toHaveLength(1);
   });
 
-  test('figures from the USA stay in dollars', async () => {
+  test('a figure from the USA is in euros like all the others, and says so', async () => {
     const american = {
-      ...{ variantKey: 'normal', source: 'tcgplayer' as const, currency: 'USD' as const },
+      ...{ variantKey: 'normal', source: 'tcgplayer' as const },
       ...{ trend: 161, avg7: null, avg30: null, avg: null, low: 70 },
     };
     server({ ...print, published: [...print.published, american] });
     open();
-    expect((await screen.findByText('Marktpreis bei TCGplayer')).nextSibling?.textContent).toBe('1,61\u00a0$');
+    expect((await screen.findByText('Marktpreis bei TCGplayer')).nextSibling?.textContent).toBe('1,61\u00a0€');
+    expect(screen.getByText(/TCGplayer ist in Euro umgerechnet/)).toBeTruthy();
   });
 });
 

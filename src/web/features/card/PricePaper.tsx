@@ -1,15 +1,14 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut';
 import type { PrintDetail, PublishedPrice, VariantInfo } from '#shared/card.ts';
-import type { Cents } from '#shared/money.ts';
+import { type Cents, formatMoney } from '#shared/money.ts';
 import { Paper } from '../../ui/Paper.tsx';
 import { PriceNote } from '../../ui/Price.tsx';
 import { type Fact, Facts } from './Facts.tsx';
 import css from './PricePaper.module.css';
 import { ValueHead } from './ValueHead.tsx';
 
-const figuresOf = ({ source, currency, trend, avg7, avg30, avg, low }: PublishedPrice): Fact[] => {
-  const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency });
-  const amount = (cents: Cents | null) => cents !== null && money.format(cents / 100);
+const figuresOf = ({ source, trend, avg7, avg30, avg, low }: PublishedPrice): Fact[] => {
+  const amount = (cents: Cents | null) => cents !== null && formatMoney(cents);
   if (source === 'tcgplayer') return [{ label: 'Marktpreis bei TCGplayer', value: amount(trend) }];
   return [
     { label: 'Trend', value: amount(trend) },
@@ -21,15 +20,24 @@ const figuresOf = ({ source, currency, trend, avg7, avg30, avg, low }: Published
 };
 
 /** What the figures mean and what they do not tell. */
-const Explanation = ({ origin, figures }: { origin: VariantInfo['price']['origin']; figures: readonly Fact[] }) => {
+const Explanation = ({
+  origin,
+  published,
+}: {
+  origin: VariantInfo['price']['origin'];
+  published: readonly PublishedPrice[];
+}) => {
   if (origin === 'tcgplayer') {
     return <p>TCGplayer ist ein Marktplatz in den USA. Der Marktpreis von dort ist in Euro umgerechnet.</p>;
   }
-  const isMedian = figures.slice(0, 3).every(({ value }) => value);
+  const isMedian = published.some((from) => from.source === 'cardmarket' && from.trend && from.avg7 && from.avg30);
   return (
     <>
       {isMedian && <p>Der Marktwert ist der mittlere von Trend, 7-Tage- und 30-Tage-Schnitt.</p>}
       <p>Cardmarket unterscheidet bei diesen Preisen weder den Zustand noch die westlichen Sprachen.</p>
+      {published.some(({ source }) => source === 'tcgplayer') && (
+        <p>Der Marktpreis bei TCGplayer ist in Euro umgerechnet.</p>
+      )}
     </>
   );
 };
@@ -42,7 +50,8 @@ export interface PricePaperProps {
 
 /** What the chosen variant is worth, and all published figures behind that value. */
 export const PricePaper = ({ variant: { key, price }, detail }: PricePaperProps) => {
-  const figures = (detail?.published ?? []).filter(({ variantKey }) => variantKey === key).flatMap(figuresOf);
+  const published = (detail?.published ?? []).filter(({ variantKey }) => variantKey === key);
+  const figures = published.flatMap(figuresOf);
   const hasFigures = figures.some(({ value }) => value);
   return (
     <Paper>
@@ -56,7 +65,7 @@ export const PricePaper = ({ variant: { key, price }, detail }: PricePaperProps)
       {hasFigures && <Facts facts={figures} />}
       {detail && (hasFigures || detail.links.length > 0) && (
         <div className={css.foot}>
-          {hasFigures && <Explanation origin={price.origin} figures={figures} />}
+          {hasFigures && <Explanation origin={price.origin} published={published} />}
           {detail.links.map(({ label, url }) => (
             <a key={url} href={url} target="_blank" rel="noreferrer">
               Bei {label} ansehen

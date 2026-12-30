@@ -30,8 +30,7 @@ const readSiblings = (db: Db, id: number): PrintDetail['siblings'] => {
 const readPublished = (db: Db, id: number): PublishedPrice[] =>
   db
     .prepare(
-      `SELECT v.key AS variantKey, c.source, CASE c.source WHEN 'tcgplayer' THEN 'USD' ELSE 'EUR' END AS currency,
-         c.trend, c.avg7, c.avg30, c.avg, c.low
+      `SELECT v.key AS variantKey, c.source, c.trend, c.avg7, c.avg30, c.avg, c.low
        FROM cat.variant v JOIN cat.price c
          ON (c.source = 'cardmarket' AND c.product = v.cm_product AND c.sub = v.cm_sub)
          OR (c.source = 'tcgplayer' AND c.product = v.tcg_product AND c.sub = v.tcg_sub)
