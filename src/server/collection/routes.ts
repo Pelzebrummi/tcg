@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { BulkPatch, Collection, EntryPatch, HistoryPoint, NewEntry } from '#shared/api.ts';
+import type { BulkPatch, Collection, EntryPatch, HistoryPoint, NewEntry, ValueChange } from '#shared/api.ts';
 import { dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import { notFound } from '../http.ts';
 import { undoChange } from './changes.ts';
-import { valueHistory } from './history.ts';
-import { historyInput, idInput, read } from './input.ts';
+import { valueChange, valueHistory } from './history.ts';
+import { changeInput, historyInput, idInput, read } from './input.ts';
 import { addEntry, listCollection, patchEntries, patchEntry, removeEntries } from './service.ts';
 
 /**
@@ -50,7 +50,7 @@ export const registerCollection = (app: FastifyInstance, ctx: AppContext): void 
     // Proxies that compress turn the tag into a weak one, which is why it is weak from the start.
     reply.header('etag', `W/${tag}`).header('cache-control', 'private, no-cache');
     if (request.headers['if-none-match']?.includes(tag)) return reply.status(304).send();
-    return reply.send({ day: dayOf(ctx.now()), rows: listCollection(ctx, id) } satisfies Collection);
+    return reply.send({ rows: listCollection(ctx, id) } satisfies Collection);
   });
 
   app.post('/api/entries', async (request) => addEntry(ctx, request.user.id, request.body as NewEntry));
@@ -69,6 +69,10 @@ export const registerCollection = (app: FastifyInstance, ctx: AppContext): void 
     async (request): Promise<{ points: HistoryPoint[] }> => ({
       points: await valueHistory(ctx, request.user.id, read(historyInput, request.body)),
     }),
+  );
+  app.get(
+    '/api/history/change',
+    async (request): Promise<ValueChange> => valueChange(ctx, request.user.id, read(changeInput, request.query).from),
   );
 
   app.get<{ Params: { photo: string } }>('/api/photos/:photo', async (request, reply) => {

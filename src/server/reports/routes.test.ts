@@ -38,12 +38,12 @@ const send = (method: 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object
 const list = async (server = app) => (await server.inject('/api/reports')).json<SavedReport[]>();
 const save = async (name: string) => (await send('POST', '', { name, config })).json<SavedReport>();
 const exported = (changes: Partial<ExportRequest> = {}, server = app) =>
-  send('POST', '/export', { title: 'Mein Bericht', format: 'csv', config, ...changes }, server);
+  send('POST', '/export', { title: 'Meine Auswertung', format: 'csv', config, ...changes }, server);
 
 test('reports are saved, changed, deleted and listed by name', async () => {
   const second = await save('Übersicht 10');
   const first = await save('  U\u0308bersicht 9 ');
-  expect(first).toEqual({ id: expect.any(Number), name: 'Übersicht 9', config, updatedAt: ctx.now().toISOString() });
+  expect(first).toEqual({ id: expect.any(Number), name: 'Übersicht 9', config });
   await save('Alte Karten');
   expect((await list()).map(({ name }) => name)).toEqual(['Alte Karten', 'Übersicht 9', 'Übersicht 10']);
 
@@ -167,7 +167,7 @@ test('both files have the cards and the total of the screen, and nothing of some
   const nothing = readPdf(
     (await exported({ format: 'pdf' }, testServer(ctx, [registerReports], { ...GUEST, id: 3 }))).rawPayload,
   );
-  expect(linesOf(nothing[0]!)).toContain('Zu diesem Bericht gehört keine Karte.');
+  expect(linesOf(nothing[0]!)).toContain('Zu dieser Auswertung gehört keine Karte.');
 });
 
 test('the history in a PDF is the one of its cards', async () => {
@@ -211,7 +211,7 @@ test('a client that goes away stops the work without an error in the log', async
     fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: 'Bericht', format: 'pdf', config }),
+      body: JSON.stringify({ title: 'Auswertung', format: 'pdf', config }),
       signal,
     });
   const print = vi.mocked(printPdf).mockClear();

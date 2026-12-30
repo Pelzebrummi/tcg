@@ -1,11 +1,12 @@
 import { setImmediate as nextTurn } from 'node:timers/promises';
-import type { HistoryPoint, HistoryQuery } from '#shared/api.ts';
+import type { HistoryPoint, HistoryQuery, ValueChange } from '#shared/api.ts';
 import { type Day, dayFromNumber, dayNumber, dayOf } from '#shared/days.ts';
+import type { Cents } from '#shared/money.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { getSettings } from '../settings/service.ts';
 import { livingEntries } from './entries.ts';
-import { valueEntries } from './value.ts';
+import { type ValuedEntry, valueEntries } from './value.ts';
 
 /** Sums of one day. Days are numbers here, see dayNumber. */
 type Sums = Omit<HistoryPoint, 'day'> & { day: number };
@@ -59,10 +60,13 @@ const pastOfSome = (db: Db, userId: number, entryIds: number[], from: number, to
   return addUp(db, own, from, today);
 };
 
+const valuedNow = ({ db }: AppContext, userId: number, entryIds: number[] | null, today: Day): ValuedEntry[] =>
+  valueEntries(db, livingEntries(db, userId, entryIds ?? undefined), getSettings(db, userId).factors, today);
+
 const present = (ctx: AppContext, userId: number, entryIds: number[] | null, today: Day): HistoryPoint | null => {
-  const entries = livingEntries(ctx.db, userId, entryIds ?? undefined);
+  const entries = valuedNow(ctx, userId, entryIds, today);
   const now: HistoryPoint = { day: today, value: 0, quantity: 0, withoutPrice: 0 };
-  for (const { entry, price } of valueEntries(ctx.db, entries, getSettings(ctx.db, userId).factors, today)) {
+  for (const { entry, price } of entries) {
     now.quantity += entry.quantity;
     if (price.value === null) now.withoutPrice += entry.quantity;
     else now.value += price.value * entry.quantity;
@@ -90,4 +94,31 @@ export const valueHistory = async (
   if (now) points.push(now);
   else if (points.length > 0) points.push({ day: today, value: 0, quantity: 0, withoutPrice: 0 });
   return points;
+};
+
+/**
+ * Tells apart what has changed the value of the collection since a day: prices, or pieces that came and went. As in all
+ * totals, an unknown price counts nothing.
+ */
+export const valueChange = async (ctx: AppContext, userId: number, from: Day): Promise<ValueChange> => {
+  const today = dayOf(ctx.now());
+  const past = await pastOfAll(ctx.db, userId, 0, dayNumber(today));
+  // A day that was not recorded is like the last one before it.
+  const start = past.findLast(({ day }) => day <= dayNumber(from));
+  const rows = ctx.db
+    .prepare(
+      `SELECT d.entry_id AS id, d.quantity, d.value FROM main.entry e
+       CROSS JOIN main.entry_day d ON d.entry_id = e.id AND d.day = ? WHERE e.user_id = ? AND e.removed_at IS NULL`,
+    )
+    .all(start?.day, userId) as { id: number; quantity: number; value: Cents | null }[];
+  const before = new Map(rows.map((row) => [row.id, row]));
+  const change: ValueChange = { byPrices: 0, byPieces: 0 - (start?.value ?? 0) };
+  for (const { entry, price } of valuedNow(ctx, userId, null, today)) {
+    const value = price.value ?? 0;
+    const then = before.get(entry.id);
+    const gain = then ? Math.min(then.quantity, entry.quantity) * (value - (then.value ?? 0)) : 0;
+    change.byPrices += gain;
+    change.byPieces += entry.quantity * value - gain;
+  }
+  return change;
 };

@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
+import { DEFAULT_FACTORS } from './conditions.ts';
 import { addDays, berlinTime, dayFromNumber, dayNumber, dayOf, daysBetween, formatDay, isDay } from './days.ts';
 import { centsOf, formatChange, formatMoney, formatPlain, parseMoney } from './money.ts';
 import { cardName, fullCardName, fullSetName, setName } from './names.ts';
 import { fold, numberSort, shortNumber } from './text.ts';
-import { holdBack, marketValue, type RawPrice, type Valued } from './valuation.ts';
+import { holdBack, marketValue, type RawPrice, shareOf, type Valued } from './valuation.ts';
 
 const raw = (r: Partial<RawPrice>): RawPrice => ({ trend: null, avg7: null, avg30: null, avg: null, low: null, ...r });
 
@@ -42,9 +43,10 @@ describe('money', () => {
     ['0,05', 5],
     ['0', 0],
   ])('reads %s', (text, cents) => expect(parseMoney(text)).toBe(cents));
-  test.each(['', 'abc', '-5', '1,234', '12,345', ',', '99999999999'])('refuses %s', (text) => {
-    expect(parseMoney(text)).toBe(null);
-  });
+  test.each(['', 'abc', '-5', '1,234', '12,345', ',', '1,2,3', '1.2.3', '12.34.567', '1.234,5.6', '99999999999'])(
+    'refuses %s',
+    (text) => expect(parseMoney(text)).toBe(null),
+  );
   test('writes German amounts', () => {
     expect(formatMoney(123450)).toBe('1.234,50\u00a0€');
     expect(formatPlain(123450)).toBe('1234,50');
@@ -88,6 +90,26 @@ describe('text', () => {
     ]);
     expect(numberSort(null)).toBeGreaterThan(numberSort('ZZZ999999'));
   });
+  test('finds the number behind the code of a set', () => {
+    expect(['OP01-004', 'BT1-010', 'GD01-001', '2EPD-EN010'].map(shortNumber)).toEqual([
+      'OP01-4',
+      'BT1-10',
+      'GD01-1',
+      '2EPD-EN10',
+    ]);
+    const list = ['OP01-120', 'OP01-025', 'OP01-004', 'OP01-024'];
+    expect(list.toSorted((a, b) => numberSort(a) - numberSort(b))).toEqual([
+      'OP01-004',
+      'OP01-024',
+      'OP01-025',
+      'OP01-120',
+    ]);
+    // The search compares it with what is typed: 4 or 004.
+    expect(numberSort('OP01-004')).toBe(numberSort('004'));
+    // Without a number behind the hyphen, or a digit before it, there is no such code.
+    expect([shortNumber('012-A'), numberSort('012-A')]).toEqual(['12-A', numberSort('12')]);
+    expect([shortNumber('S-P 007'), numberSort('S-P 007')]).toEqual(['S-P 7', numberSort('SP7')]);
+  });
 });
 
 describe('marketValue', () => {
@@ -102,10 +124,25 @@ describe('marketValue', () => {
   test('falls back to the overall average', () => {
     expect(marketValue(raw({ trend: 0, avg: 120 }))).toEqual({ value: 120, flags: [] });
   });
+  test('says so when the card is on offer for next to nothing', () => {
+    const raw = { trend: 12375, avg7: 16803, avg30: 4107, avg: 9692, low: 10 };
+    expect(marketValue(raw)).toEqual({ value: 12375, flags: ['high', 'thin'] });
+    expect(marketValue({ ...raw, low: 248 })).toEqual({ value: 12375, flags: ['thin'] });
+    expect(marketValue({ trend: 499, avg7: 499, avg30: 499, avg: 499, low: 2 }).flags).toEqual([]);
+  });
   test('never takes an asking price for a value', () => {
     expect(marketValue(raw({ low: 1_500_000 }))).toEqual({ value: null, flags: ['offer'] });
     expect(marketValue(raw({}))).toEqual({ value: null, flags: [] });
   });
+});
+
+test('a deduction is only made where the market price counts for an ungraded card', () => {
+  const factors = { on: true, percent: { ...DEFAULT_FACTORS, PL: 40 } };
+  const played = { condition: 'PL', grader: null, ownPrice: null } as const;
+  expect(shareOf(played, factors)).toBe(40);
+  expect(shareOf(played, { ...factors, on: false })).toBe(100);
+  expect(shareOf({ ...played, grader: 'PSA' }, factors)).toBe(100);
+  expect(shareOf({ ...played, ownPrice: 300 }, factors)).toBe(100);
 });
 
 describe('holdBack', () => {

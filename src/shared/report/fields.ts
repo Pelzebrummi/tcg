@@ -169,26 +169,6 @@ const day = (id: string, label: string, read: DayField['read'], extras: Extras<D
 
 // ---- Values --------------------------------------------------------------------------------------------------------
 
-/** Names for the finishes the sources use. Others are shown as stored. */
-const FINISHES: Record<string, string> = {
-  normal: 'Normal',
-  'non-holo': 'Normal',
-  'non-foil': 'Normal',
-  holo: 'Holo',
-  reverse: 'Reverse Holo',
-  'reverse-holo': 'Reverse Holo',
-  foil: 'Foil',
-};
-const EDITIONS: Record<string, string> = {
-  first: '1. Edition',
-  '1st-edition': '1. Edition',
-  unlimited: 'Unlimited',
-};
-const translated = (labels: Record<string, string>, stored: string | null): string | null => {
-  const text = filled(stored);
-  return text && (labels[text.toLowerCase().replace(/[\s_]+/g, '-')] ?? text);
-};
-
 const ORIGINS = { own: 'Eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' };
 
 /** Asking Intl for 10,000 rows is slow. Berlin is one or two hours ahead of UTC, so only late hours need it. */
@@ -259,10 +239,16 @@ const facetField = (game: GameMeta, facet: FacetMeta): ReportField => {
 /** Everything a report can filter, sort, group and show. Build it once per list of games and keep it. */
 export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
   const gameNames = Object.fromEntries(games.map((g) => [g.id, g.name]));
-  const languages = Object.fromEntries(games.flatMap((g) => g.languages.map((l) => [l.code, l.name])));
-  const categories = Object.fromEntries(games.flatMap((g) => Object.entries(g.categories)));
+  // The first game that knows a language names it, so that a further one renames nothing.
+  const languages = Object.fromEntries(games.toReversed().flatMap((g) => g.languages.map((l) => [l.code, l.name])));
+  const categories = new Map(games.map((g) => [g.id, g.categories]));
   const gameOrder = games.map((g) => g.id);
   const languageOf = (row: CollectionRow) => languages[row.lang] ?? row.lang;
+  /** The name and not the key is the value, because two games may use one key for different kinds of cards. */
+  const categoryOf = (row: CollectionRow) => {
+    const key = filled(row.category);
+    return key && (categories.get(row.game)?.[key] ?? key);
+  };
   const onlyGroup = { filter: false, sort: false, group: true, column: false };
   const paidOn = (row: CollectionRow) => row.paidOn;
   const addedAt = (row: CollectionRow) => berlinDay(row.addedAt);
@@ -287,19 +273,19 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
       can: { ...EVERYTHING, group: false },
     }),
     list('option', 'rarity', 'Seltenheit', (row) => filled(row.rarity), { order: (_, row) => row.rarityRank }),
-    list('option', 'category', 'Kartenart', (row) => filled(row.category), { nameOf: listed(categories) }),
+    list('option', 'category', 'Kartenart', categoryOf),
     list('option', 'artist', 'Illustration', (row) => filled(row.artist), {
       missing: 'Illustration unbekannt',
       present: 'Illustration bekannt',
     }),
     list('option', 'variant', 'Variante', (row) => filled(row.variant)),
-    list('option', 'finish', 'Folierung', (row) => translated(FINISHES, row.finish)),
-    list('option', 'edition', 'Edition', (row) => translated(EDITIONS, row.edition)),
+    list('option', 'finish', 'Folierung', (row) => filled(row.finish)),
+    list('option', 'edition', 'Edition', (row) => filled(row.edition)),
     list('option', 'condition', 'Zustand', (row) => row.condition, {
       nameOf: (value) => (isCondition(value) ? CONDITION_NAMES[value] : value),
       order: (value) => (CONDITIONS as readonly string[]).indexOf(value),
     }),
-    list('option', 'grading', 'Bewertung', (row) => filled([row.grader, row.grade].filter(Boolean).join(' ')), {
+    list('option', 'grading', 'Grading', (row) => filled([row.grader, row.grade].filter(Boolean).join(' ')), {
       missing: 'Ungegradet',
       present: 'Gegradet',
     }),

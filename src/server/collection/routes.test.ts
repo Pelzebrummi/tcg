@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { ChangeResult, Collection, HistoryPoint } from '#shared/api.ts';
+import type { ChangeResult, Collection, HistoryPoint, ValueChange } from '#shared/api.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, setPrice, type TestContext, TODAY, testContext, testServer } from '../testing.ts';
 import { registerCollection } from './routes.ts';
@@ -69,11 +69,15 @@ test('add, edit, change many, remove, undo and history work over HTTP', async ()
   const undo = { method: 'POST', url: `/api/changes/${removed.json<ChangeResult>().changeId}/undo` } as const;
   expect((await guest.inject(undo)).statusCode).toBe(404);
   expect((await app.inject(undo)).json<ChangeResult>().rows).toMatchObject([{ id, quantity: 4, location: 'Ordner' }]);
+  // The app takes this answer for done.
+  expect((await app.inject(undo)).json()).toMatchObject({ code: 'already-undone' });
   const history = await app.inject({ method: 'POST', url: '/api/history', payload: { entryIds: null, from: null } });
   expect(history.json<{ points: HistoryPoint[] }>()).toEqual({
     points: [{ day: TODAY, value: 1800, quantity: 4, withoutPrice: 0 }],
   });
-  expect((await collection()).json<Collection>()).toMatchObject({ day: TODAY, rows: [{ id, quantity: 4 }] });
+  const change = await app.inject('/api/history/change?from=2026-12-01');
+  expect(change.json<ValueChange>()).toEqual({ byPrices: 0, byPieces: 1800 });
+  expect((await collection()).json<Collection>()).toMatchObject({ rows: [{ id, quantity: 4 }] });
 });
 
 test('explains bad input in German', async () => {
@@ -85,6 +89,7 @@ test('explains bad input in German', async () => {
     ['POST', '/api/changes/abc/undo', {}],
     ['POST', '/api/history', { entryIds: null, from: 'gestern' }],
     ['POST', '/api/history', null],
+    ['GET', '/api/history/change?from=gestern', undefined],
   ] as const) {
     const answer = await app.inject({ method, url, payload: payload ?? undefined });
     expect([url, answer.statusCode]).toEqual([url, 400]);

@@ -2,6 +2,7 @@ import type { BulkPatch, ChangeResult, EntryPatch, NewEntry } from '#shared/api.
 import type { CollectionRow } from '#shared/card.ts';
 import type { Day } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
+import type { Db } from '../db/open.ts';
 import { badRequest, conflict } from '../http.ts';
 import { loadMissing } from '../prices/wanted.ts';
 import { getSettings } from '../settings/service.ts';
@@ -17,7 +18,7 @@ import {
   read,
 } from './input.ts';
 import { rowsOf } from './rows.ts';
-import { catalogTarget, changedTarget, manualTarget } from './target.ts';
+import { catalogTarget, changedTarget, correctedTarget, manualTarget } from './target.ts';
 
 /** The whole collection of a user. One transaction, so an import finishing meanwhile cannot mix two catalogues. */
 export const listCollection = (ctx: AppContext, userId: number): CollectionRow[] =>
@@ -104,6 +105,13 @@ const patched = (entry: EntryRow, change: EntryChange, today: Day): Partial<Entr
   };
 };
 
+/** Ids of the other entries with the same card, for example in another condition. */
+const othersOfCard = (db: Db, { id, user_id, print_key }: EntryRow): number[] =>
+  db
+    .prepare('SELECT id FROM main.entry WHERE print_key = ? AND user_id = ? AND id <> ? AND removed_at IS NULL')
+    .pluck()
+    .all(print_key, user_id, id) as number[];
+
 export const patchEntry = (ctx: AppContext, userId: number, id: number, input: EntryPatch): ChangeResult => {
   const { seen, count, ...change } = read(entryPatchInput, input);
   const result = runChange(ctx, userId, 'edit', (edit, today) => {
@@ -112,10 +120,12 @@ export const patchEntry = (ctx: AppContext, userId: number, id: number, input: E
       throw conflict('Der Eintrag wurde inzwischen geändert. Bitte sieh ihn dir noch einmal an.');
     if (count !== undefined && count > entry.quantity)
       throw badRequest(`Von dieser Karte sind nur ${entry.quantity} Stück eingetragen.`);
-    const next = {
-      ...changedTarget(ctx, userId, entry, change, getSettings(ctx.db, userId)),
-      ...patched(entry, change, today),
-    };
+    const settings = getSettings(ctx.db, userId);
+    const next = { ...changedTarget(ctx, userId, entry, change, settings), ...patched(entry, change, today) };
+    const { manual, lang } = change;
+    if (manual)
+      for (const other of edit.get(othersOfCard(ctx.db, entry)))
+        edit.update(other, correctedTarget(ctx, other, manual, lang, settings));
     if (count === undefined || count === entry.quantity) {
       mergeEqual(edit, edit.update(entry, next));
     } else {

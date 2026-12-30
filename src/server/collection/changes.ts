@@ -2,7 +2,7 @@ import type { ChangeResult } from '#shared/api.ts';
 import { type Day, dayNumber, dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
-import { conflict, notFound } from '../http.ts';
+import { conflict, HttpError, notFound } from '../http.ts';
 import { getSettings } from '../settings/service.ts';
 import {
   anyEntries,
@@ -34,6 +34,7 @@ export interface Edit {
 
 interface ChangeRow {
   id: number;
+  request_id: string | null;
   rows_before: string;
   rows_after: string;
   created_at: string;
@@ -98,8 +99,7 @@ export const runChange = (
         get: (ids) => {
           const unique = [...new Set(ids)];
           const entries = livingEntries(db, userId, unique);
-          if (entries.length < unique.length)
-            throw notFound('Der Eintrag ist nicht mehr in deiner Sammlung. Bitte aktualisieren.');
+          if (entries.length < unique.length) throw notFound('Der Eintrag ist nicht mehr in deiner Sammlung.');
           return entries;
         },
         twin: twinFinder(db, userId),
@@ -134,6 +134,17 @@ export const runChange = (
 const withoutBasis = (facts: string): string =>
   JSON.stringify({ ...(JSON.parse(facts) as StoredFacts), basis: null } satisfies StoredFacts);
 
+/**
+ * A card added from a photo has the request id scan-<id of the photo>, see scan/service.ts. When it is taken back, the
+ * photo waits for a confirmation again, and the next one must not count as a repetition of this one.
+ */
+const reopenScan = (db: Db, userId: number, change: ChangeRow): void => {
+  const scan = change.request_id?.match(/^scan-(.+)$/)?.[1];
+  if (!scan) return;
+  db.prepare('UPDATE main.scan SET closed_at = NULL WHERE id = ? AND user_id = ?').run(scan, userId);
+  db.prepare('UPDATE main.change SET request_id = NULL WHERE id = ?').run(change.id);
+};
+
 /** Puts all entries of a change back into the state before it. Is itself a change that can be undone. */
 export const undoChange = (ctx: AppContext, userId: number, changeId: number): ChangeResult =>
   runChange(ctx, userId, 'undo', (edit, today) => {
@@ -141,7 +152,9 @@ export const undoChange = (ctx: AppContext, userId: number, changeId: number): C
       | ChangeRow
       | undefined;
     if (!change) throw notFound('Diese Änderung gibt es nicht.');
-    if (change.undone_at !== null) throw conflict('Diese Änderung wurde bereits rückgängig gemacht.');
+    // A code of its own: whoever asks again because an answer got lost takes this one for a yes.
+    if (change.undone_at !== null)
+      throw new HttpError(409, 'already-undone', 'Diese Änderung wurde bereits rückgängig gemacht.');
 
     const after = JSON.parse(change.rows_after) as EntryRow[];
     const earlier = new Map((JSON.parse(change.rows_before) as EntryRow[]).map((row) => [row.id, row]));
@@ -163,4 +176,5 @@ export const undoChange = (ctx: AppContext, userId: number, changeId: number): C
       else edit.remove(row);
     }
     ctx.db.prepare('UPDATE main.change SET undone_at = ? WHERE id = ?').run(ctx.now().toISOString(), changeId);
+    reopenScan(ctx.db, userId, change);
   });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { EntryPatch, JobState, NewEntry } from '#shared/api.ts';
 import type { HttpError } from '../http.ts';
 import { GUEST, NOW, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
+import { undoChange } from './changes.ts';
 import { addEntry, listCollection, patchEntries, patchEntry, removeEntries } from './service.ts';
 
 const DE = 'pokemon/german/perfect-order';
@@ -62,7 +63,6 @@ describe('adding', () => {
         code: 'POR',
         series: 'Mega-Entwicklung',
         released: '2026-03-27',
-        total: 88,
       },
       rarity: 'Common',
       rarityRank: 1,
@@ -340,6 +340,31 @@ describe('editing', () => {
     ]);
   });
 
+  test('corrects a card typed by hand in all its entries, and nothing else about them', () => {
+    const typed = { game: 'pokemon', name: 'Pikatschu', setName: 'Promos', number: '7', rarity: null };
+    const { id, printKey } = added({ manual: typed, quantity: 3, ownPrice: 500, location: 'Ordner 2' }, 'photo.jpg');
+    const [, split] = patch(id, { count: 1, condition: 'LP' }).rows;
+    const other = added({ manual: typed });
+    const before = list();
+    const right = { game: 'pokemon', name: 'Pikachu', setName: '', number: '025', rarity: 'Promo' };
+    const { rows, changeId } = patch(split!.id, { manual: right, lang: 'ja' });
+    const card = { printKey, name: 'Pikachu', number: '025', rarity: 'Promo', lang: 'ja', set: { name: 'Ohne Set' } };
+    expect(rows).toHaveLength(2);
+    expect(rows).toMatchObject([
+      { ...card, id, quantity: 2, condition: 'NM', location: 'Ordner 2', photo: 'photo.jpg', price: { value: 500 } },
+      { ...card, id: split!.id, quantity: 1, condition: 'LP', location: 'Ordner 2' },
+    ]);
+    expect(row(other.id).name).toBe('Pikatschu');
+    undoChange(ctx, OWNER.id, changeId);
+    expect(list()).toEqual(before);
+  });
+
+  test('a card of the catalogue is not corrected by hand', () => {
+    const { id } = added();
+    const manual = { game: 'pokemon', name: 'Anders', setName: '', number: null, rarity: null };
+    expect(failure(() => patch(id, { manual })).message).toContain('von Hand');
+  });
+
   test('a card without a catalogue entry stays editable', () => {
     const { id } = added({ printKey: SPINARAK });
     ctx.db.exec("DELETE FROM cat.print WHERE game = 'pokemon'");
@@ -373,6 +398,13 @@ describe('editing', () => {
     ['language of another print', { lang: 'ja' }],
     ['unknown print', { printKey: 'pokemon/nothing' }],
     ['card typed by hand of someone', { printKey: 'manual/123' }],
+    [
+      'another card and a correction of this one',
+      {
+        printKey: SPINARAK,
+        manual: { game: 'pokemon', name: 'A', setName: '', number: null, rarity: null },
+      },
+    ],
     ['misspelled field', { qantity: 3 } as never],
     ['quantity 0', { quantity: 0 }],
   ])('refuses: %s', (_name, change) => {

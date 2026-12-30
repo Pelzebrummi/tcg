@@ -57,7 +57,7 @@ export const writePdf = async (task: PdfTask): Promise<Buffer> => {
 
   paper.turn();
   writeTitle(paper, task);
-  if (report.rows.length === 0) paper.flow('Zu diesem Bericht gehört keine Karte.', STYLES.text);
+  if (report.rows.length === 0) paper.flow('Zu dieser Auswertung gehört keine Karte.', STYLES.text);
   else {
     writeSummary(paper, report, task, plan.landscape);
     const addPages = report.groups.length > 0 ? writeOverview(paper, report) : null;

@@ -97,7 +97,6 @@ export const manualTarget = (
       code: null,
       series: null,
       released: null,
-      total: null,
     },
     rarity: manual.rarity,
     rarityRank: 0,
@@ -115,6 +114,25 @@ export const manualTarget = (
   };
 };
 
+/** The same card, typed by hand, with other facts. */
+export const correctedTarget = (
+  ctx: AppContext,
+  { print_key, lang, facts }: EntryRow,
+  manual: ManualInput,
+  wantedLang: string | undefined,
+  settings: Settings,
+): Target => {
+  if (!print_key.startsWith(MANUAL)) throw badRequest('Nur eine von Hand eingetragene Karte lässt sich so ändern.');
+  const target = manualTarget(ctx, manual, { lang: wantedLang ?? lang }, settings);
+  // It is worth what it was, so the values recorded so far stay comparable.
+  const { basis } = JSON.parse(facts) as StoredFacts;
+  return {
+    ...target,
+    print_key,
+    facts: JSON.stringify({ ...(JSON.parse(target.facts) as StoredFacts), basis } satisfies StoredFacts),
+  };
+};
+
 /** The card an entry is about after a change. What stays the same is accepted even if the catalogue lost it. */
 export const changedTarget = (
   ctx: AppContext,
@@ -124,6 +142,7 @@ export const changedTarget = (
   settings: Settings,
 ): Target => {
   const { game, print_key, variant_key, facts } = entry;
+  if (change.manual) return correctedTarget(ctx, entry, change.manual, change.lang, settings);
   const moves = change.printKey !== undefined && change.printKey !== print_key;
   const wantedVariant = change.variantKey ?? variant_key;
   const newVariant = wantedVariant !== variant_key;

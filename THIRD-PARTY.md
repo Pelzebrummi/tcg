@@ -39,13 +39,13 @@ CardCorpus Scanner: Copyright 2026 The CardCorpus Authors, <https://cardcorpus.c
 
 ## Schriften und Symbole
 
-| Was                      | Wo                   | Lizenz und Hinweis                                                                                                     |
-| ------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Phosphor Icons           | Symbole der App      | MIT License, Copyright (c) 2020 Phosphor Icons                                                                         |
-| Sofia Sans Condensed     | App und PDF-Dateien  | SIL Open Font License 1.1, Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)    |
-| Noto Sans                | PDF-Dateien          | SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic) |
-| Noto Sans Thai           | PDF-Dateien          | SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)                 |
-| Noto Sans JP, KR, SC, TC | PDF-Dateien          | SIL Open Font License 1.1, (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'               |
+| Was                      | Wo                  | Lizenz und Hinweis                                                                                                     |
+| ------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Phosphor Icons           | Symbole der App     | MIT License, Copyright (c) 2020 Phosphor Icons                                                                         |
+| Sofia Sans Condensed     | App und PDF-Dateien | SIL Open Font License 1.1, Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)    |
+| Noto Sans                | PDF-Dateien         | SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic) |
+| Noto Sans Thai           | PDF-Dateien         | SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)                 |
+| Noto Sans JP, KR, SC, TC | PDF-Dateien         | SIL Open Font License 1.1, (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'               |
 
 Die Schriften der PDF-Dateien sind verändert: auf die benötigten Zeichen verkleinert und zu einer Datei je Schrift
 zusammengefasst. In Sofia Sans Condensed sind dort außerdem alle Ziffern gleich breit. Das Symbol der App ist eine

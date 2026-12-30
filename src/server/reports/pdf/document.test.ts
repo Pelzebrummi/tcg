@@ -26,7 +26,7 @@ const DEFAULT: ReportConfig = {
 const print = async (rows: CollectionRow[], changes: Partial<ReportConfig> = {}, more: Partial<PdfTask> = {}) => {
   const config = { ...DEFAULT, ...changes };
   const file = await writePdf({
-    title: 'Mein Bericht',
+    title: 'Meine Auswertung',
     day: SAMPLE_DAY,
     config,
     phrases: describeReport(config, fields, rows),
@@ -56,7 +56,7 @@ test('the first page has the figures of the report', async () => {
   const { value, pieces, cards, withoutPrice, estimated, paid, paidPieces } = report.totals;
   const text = lines[0]!.join('\n');
   expect(lines[0]!.slice(0, 5)).toEqual([
-    'Mein Bericht',
+    'Meine Auswertung',
     'Stand 29.12.2026',
     'Die ganze Sammlung.',
     'Gruppiert nach Spiel, Set. Sortiert nach Wert (absteigend).',
@@ -106,7 +106,7 @@ describe('pages', () => {
     for (const page of lines.slice(first, last + 1)) expect(page).toContain(HEAD);
     const labels = new Set(allGroups(report.groups).map(({ label }) => label));
     for (const page of lines.slice(first + 1, last + 1)) {
-      expect(page[0]).toBe('Mein Bericht');
+      expect(page[0]).toBe('Meine Auswertung');
       if (page[1] !== HEAD) for (const label of page[1]!.split(', ')) expect(labels).toContain(label);
     }
     for (const [i, page] of pages.entries()) {
@@ -288,11 +288,11 @@ test('a report without a card says so', async () => {
   const { lines } = await print([], { groupBy: ['set'], search: 'Glurak' });
   expect(lines).toEqual([
     [
-      'Mein Bericht',
+      'Meine Auswertung',
       'Stand 29.12.2026',
       'Ein Teil der Sammlung. Suche: „Glurak“.',
       'Gruppiert nach Set. Sortiert nach Wert (absteigend).',
-      'Zu diesem Bericht gehört keine Karte.',
+      'Zu dieser Auswertung gehört keine Karte.',
       'Stand 29.12.2026.\tSeite 1 von 1',
     ],
   ]);

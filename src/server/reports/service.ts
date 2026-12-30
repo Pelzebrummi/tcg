@@ -16,7 +16,7 @@ const byName = new Intl.Collator('de', { numeric: true });
  * them, and the app can tell that a filter is gone.
  */
 export const createSavedReports = ({ db, now }: AppContext) => {
-  const columns = 'id, name, config, updated_at AS updatedAt';
+  const columns = 'id, name, config';
   const all = db.prepare(`SELECT ${columns} FROM main.report WHERE user_id = ?`);
   const one = db.prepare(`SELECT ${columns} FROM main.report WHERE user_id = ? AND id = ?`);
   const insert = db.prepare(

@@ -4,7 +4,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import { addDays, type Day, dayNumber } from '#shared/days.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
-import { valueHistory } from './history.ts';
+import { valueChange, valueHistory } from './history.ts';
 import { addEntry, listCollection, patchEntry, removeEntries } from './service.ts';
 import { snapshotDay } from './snapshot.ts';
 
@@ -66,7 +66,8 @@ describe('price', () => {
     expect(values()).toEqual([450, 450, 5]);
     factors(true, { PL: 35, PO: 1 });
     expect(values()).toEqual([158, 450, 1]);
-    expect(row(played.id).price).toMatchObject({ origin: 'cardmarket', day: TODAY, flags: [] });
+    expect(row(played.id).price).toMatchObject({ origin: 'cardmarket', day: TODAY, flags: [], full: 450 });
+    expect(row(graded.id).price.full).toBeUndefined();
   });
 
   test('is missing, not zero, when nothing is known', () => {
@@ -312,6 +313,30 @@ describe('history', () => {
     const sums = ctx.db.prepare('SELECT count(*) FROM main.user_day WHERE user_id = ?').pluck();
     expect(sums.get(OWNER.id)).toBe(3);
     expect(sums.get(GUEST.id)).toBe(0);
+  });
+
+  test('a change is told apart into what prices did and what came or went', async () => {
+    add({ quantity: 2 });
+    const fewer = add({ printKey: SPINARAK, quantity: 3 });
+    const sold = add({ printKey: ZYGARDE });
+    const unknown = add({ printKey: ENERGY });
+    add({ printKey: ZYGARDE }, GUEST.id);
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500, 1001: 10 });
+    // Bought pieces join the entry that is there already.
+    expect(add({ quantity: 10 }).quantity).toBe(12);
+    add({ printKey: SPINARAK, condition: 'PL' });
+    patch(fewer.id, { quantity: 1 });
+    patch(unknown.id, { ownPrice: 300 });
+    removeEntries(ctx, OWNER.id, { ids: [sold.id] });
+
+    const change = await valueChange(ctx, OWNER.id, '2026-12-30');
+    expect(change).toEqual({ byPrices: 2 * 50 + 5 + 300, byPieces: 10 * 500 + 10 - 2 * 5 - 25000 });
+    const points = await history();
+    expect(change.byPrices + change.byPieces).toBe(points.at(-1)!.value - points[1]!.value);
+    // Between two recorded days the first one lasts. Before all of them there was nothing.
+    expect(await valueChange(ctx, OWNER.id, '2027-01-05')).toEqual(change);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-01')).toEqual({ byPrices: 0, byPieces: points.at(-1)!.value });
   });
 
   test('many entries are read in parts, so other requests get their turn', async () => {

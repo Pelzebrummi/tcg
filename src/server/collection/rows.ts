@@ -1,11 +1,12 @@
 import type { CollectionRow } from '#shared/card.ts';
 import { type Day, dayNumber, dayOf } from '#shared/days.ts';
 import type { Cents } from '#shared/money.ts';
+import { reduce } from '#shared/valuation.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { getSettings } from '../settings/service.ts';
 import { type EntryRow, livingEntries } from './entries.ts';
-import { reduce, type ValuedEntry, valueEntries } from './value.ts';
+import { type ValuedEntry, valueEntries } from './value.ts';
 
 /** A stored value may be this many days older than wanted, for days on which the server was off. */
 const GAP_DAYS = 3;

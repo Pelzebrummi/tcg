@@ -8,8 +8,6 @@ export const NONE = '';
 /** Figures of a set of rows. An amount is null when there are pieces, but none of them has the figure. */
 export interface Totals {
   pieces: number;
-  /** Rows of the collection. */
-  entries: number;
   /** Distinct cards: the same print in two variants or conditions counts once, in two languages twice. */
   cards: number;
   /** Covers all pieces except `withoutPrice`. */

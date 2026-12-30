@@ -15,7 +15,7 @@ const RULES: Record<string, string> = {
   lang: 'Sprache',
   variantKey: 'Variante',
   printKey: 'Karte',
-  grader: 'Bewertungsfirma (höchstens 20 Zeichen)',
+  grader: 'Grading-Firma (höchstens 20 Zeichen)',
   grade: 'Note (höchstens 20 Zeichen)',
   location: 'Lagerort (höchstens 100 Zeichen)',
   note: 'Notiz (höchstens 2000 Zeichen)',
@@ -66,19 +66,19 @@ const shared = {
 };
 const fields = { ...shared, variantKey: key, lang: key };
 
+const manual = z.object({
+  game: key,
+  name: line(200).min(1),
+  setName: line(200),
+  number: optionalLine(50),
+  rarity: optionalLine(100),
+});
+
 export const newEntryInput = z
   .object({
     ...z.object(fields).partial().shape,
     printKey: key.optional(),
-    manual: z
-      .object({
-        game: key,
-        name: line(200).min(1),
-        setName: line(200),
-        number: optionalLine(50),
-        rarity: optionalLine(100),
-      })
-      .optional(),
+    manual: manual.optional(),
     requestId: z.string().min(1).max(100),
   })
   .refine((entry) => (entry.printKey === undefined) !== (entry.manual === undefined), { path: ['printKey'] });
@@ -87,11 +87,13 @@ export const entryPatchInput = z
   .strictObject({
     ...z.object(fields).partial().shape,
     printKey: key.optional(),
+    manual: manual.optional(),
     count: z.int().min(1).max(MAX_QUANTITY).optional(),
     seen: z.string(),
   })
   // It would be unclear whether the quantity is meant for the changed pieces or for the rest.
-  .refine((patch) => patch.count === undefined || patch.quantity === undefined, { path: ['count'] });
+  .refine((patch) => patch.count === undefined || patch.quantity === undefined, { path: ['count'] })
+  .refine((patch) => !patch.manual || (patch.printKey === undefined && patch.count === undefined));
 
 const ids = z.array(z.int().min(1)).min(1).max(MAX_IDS);
 export const idsInput = z.object({ ids });
@@ -101,6 +103,7 @@ export const bulkPatchInput = z.strictObject({ ids, patch: z.strictObject(shared
 export const idInput = z.object({ id: z.coerce.number().int().min(1) });
 
 export const historyInput = z.object({ entryIds: z.array(z.int()).max(100_000).nullable(), from: day.nullable() });
+export const changeInput = z.object({ from: day });
 
 export type EntryChange = Omit<z.output<typeof entryPatchInput>, 'seen' | 'count'>;
-export type ManualInput = NonNullable<z.output<typeof newEntryInput>['manual']>;
+export type ManualInput = z.output<typeof manual>;

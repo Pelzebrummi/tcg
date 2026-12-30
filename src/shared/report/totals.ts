@@ -47,7 +47,6 @@ export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
   const known = (sum: Sum) => (sum.pieces === 0 && pieces > 0 ? null : sum.amount);
   return {
     pieces,
-    entries: rows.length,
     cards: distinct,
     value: known(value),
     withoutPrice: pieces - value.pieces,

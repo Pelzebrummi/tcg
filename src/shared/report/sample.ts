@@ -8,17 +8,17 @@ import { numberSort } from '../text.ts';
 
 export const SAMPLE_DAY = '2026-12-29';
 
-const game = (id: string, name: string, short: string): Omit<GameMeta, 'languages' | 'facets' | 'categories'> => ({
+const game = (id: string, name: string): Omit<GameMeta, 'languages' | 'facets' | 'categories'> => ({
   id,
   name,
-  short,
   attribution: [],
+  requests: [],
   notice: '',
 });
 
 export const SAMPLE_GAMES: GameMeta[] = [
   {
-    ...game('pokemon', 'Pokémon', 'PKM'),
+    ...game('pokemon', 'Pokémon'),
     languages: [
       { code: 'de', name: 'Deutsch', short: 'DE' },
       { code: 'en', name: 'Englisch', short: 'EN' },
@@ -37,7 +37,7 @@ export const SAMPLE_GAMES: GameMeta[] = [
     categories: { pokemon: 'Pokémon', trainer: 'Trainer', energy: 'Energie' },
   },
   {
-    ...game('cyberpunk', 'Cyberpunk', 'CP'),
+    ...game('cyberpunk', 'Cyberpunk'),
     languages: [
       { code: 'en', name: 'Englisch', short: 'EN' },
       { code: 'fr', name: 'Französisch', short: 'FR' },
@@ -68,7 +68,6 @@ export const sampleRow = (changes: Partial<CollectionRow> = {}): CollectionRow =
     code: 'TST',
     series: 'Testserie',
     released: '2026-03-27',
-    total: 100,
   },
   rarity: 'Selten',
   rarityRank: 3,
@@ -175,7 +174,6 @@ const samplePrint = (cyber: boolean, lang: string, setIndex: number, card: numbe
         code: `S${setIndex}`,
         series: setIndex < 4 ? 'Erste Serie' : 'Zweite Serie',
         released: addDays('2023-02-01', setIndex * 170),
-        total: 150,
       },
       rarity: RARITIES[rank]!,
       rarityRank: rank + 1,
@@ -188,8 +186,8 @@ const samplePrint = (cyber: boolean, lang: string, setIndex: number, card: numbe
 
 const FINISHES = [
   { variantKey: 'normal', variant: 'Normal', finish: null },
-  { variantKey: 'reverse-holo', variant: 'Reverse Holo', finish: 'reverse' },
-  { variantKey: 'holo', variant: 'Holo', finish: 'holo' },
+  { variantKey: 'reverse-holo', variant: 'Reverse Holo', finish: 'Reverse Holo' },
+  { variantKey: 'holo', variant: 'Holo', finish: 'Holo' },
 ];
 
 /** A mixed collection: several languages and games, missing prices, purchase prices, places and grades. */
@@ -219,7 +217,7 @@ export const sampleRows = (count: number, seed = 1): CollectionRow[] => {
       ...facts,
       ...pick(FINISHES),
       id: index + 1,
-      edition: maybe(0.05, () => 'first'),
+      edition: maybe(0.05, () => '1. Edition'),
       condition: random() < 0.7 ? 'NM' : pick(CONDITIONS),
       grader: graded ? pick(['PSA', 'CGC']) : null,
       grade: graded ? String(6 + below(5)) : null,

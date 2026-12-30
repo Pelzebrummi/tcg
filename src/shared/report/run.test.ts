@@ -223,12 +223,12 @@ describe('totals', () => {
     const { totals, rows, groups } = run([], { groupBy: ['set', 'lang'], sort: [{ field: 'name', dir: 'asc' }] });
     expect(rows).toEqual([]);
     expect(groups).toEqual([]);
-    expect(totals).toMatchObject({ pieces: 0, entries: 0, cards: 0, value: 0, withoutPrice: 0, gainPercent: null });
+    expect(totals).toMatchObject({ pieces: 0, cards: 0, value: 0, withoutPrice: 0, gainPercent: null });
   });
   test('reports pieces without a price instead of counting them as zero', () => {
     const rows = rowsOf({ quantity: 2, price: price(500) }, { quantity: 3, lang: 'ja', price: price(null, ['offer']) });
     const { totals, groups } = run(rows, { groupBy: ['lang'] });
-    expect(totals).toMatchObject({ pieces: 5, entries: 2, value: 1000, withoutPrice: 3 });
+    expect(totals).toMatchObject({ pieces: 5, value: 1000, withoutPrice: 3 });
     expect(groups.map((g) => [g.label, g.totals.value, g.totals.withoutPrice, g.shareOfAll])).toEqual([
       ['Deutsch', 1000, 0, 1],
       ['Japanisch', null, 3, null],
@@ -263,7 +263,7 @@ describe('totals', () => {
   });
   test('counts a card once, whatever its variant and condition, but every language', () => {
     const rows = rowsOf({}, { variantKey: 'holo' }, { condition: 'PO' }, { lang: 'fr' }, { printKey: 'x' });
-    expect(run(rows).totals).toMatchObject({ entries: 5, cards: 3 });
+    expect(run(rows).totals.cards).toBe(3);
   });
 });
 
@@ -423,7 +423,6 @@ describe('random reports', () => {
       if (report.levels.every((f) => f.kind !== 'options')) {
         const ends = leaves(report.groups);
         expect(add(ends, (g) => g.totals.pieces)).toBe(totals.pieces);
-        expect(add(ends, (g) => g.totals.entries)).toBe(totals.entries);
         for (const key of ['value', 'withoutPrice', 'estimated', 'paid', 'gain', 'gainPieces', 'change30'] as const) {
           expect(add(ends, (g) => g.totals[key])).toBe(totals[key] ?? 0);
         }

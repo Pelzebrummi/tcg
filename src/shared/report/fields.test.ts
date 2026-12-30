@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { CollectionRow } from '../card.ts';
+import type { GameMeta } from '../game.ts';
 import { reportFields } from './fields.ts';
 import { SAMPLE_GAMES, sampleRow } from './sample.ts';
+import { indexValues } from './values.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
 const get = (id: string) => {
@@ -58,11 +60,24 @@ describe('reportFields', () => {
     expect(show('lang', { lang: 'ja' })).toBe('Japanisch');
     expect(show('lang', { lang: 'tlh' })).toBe('tlh');
     expect(show('category', { category: 'trainer' })).toBe('Trainer');
-    expect(show('finish', { finish: 'reverse_holo' })).toBe('Reverse Holo');
-    expect(show('finish', { finish: 'Rainbow' })).toBe('Rainbow');
     expect(show('grading', { grader: 'PSA', grade: '10' })).toBe('PSA 10');
     expect(show('photo', { photo: 'x' })).toBe('ja');
     expect(show('cyberpunk.sell', { game: 'cyberpunk', attrs: { sell: false } })).toBe('nein');
+  });
+  test('names card types and languages as before when a further game calls them something else', () => {
+    const further: GameMeta = {
+      ...SAMPLE_GAMES[1]!,
+      id: 'further',
+      languages: [{ code: 'en', name: 'Amerikanisch', short: 'US' }],
+      categories: { unit: 'Truppe' },
+    };
+    const all = reportFields([...SAMPLE_GAMES, further]);
+    const rows = ['cyberpunk', 'further'].map((game) => sampleRow({ game, lang: 'en', category: 'unit' }));
+    const category = all.find((field) => field.id === 'category')!;
+    expect(rows.map(category.show)).toEqual(['Einheit', 'Truppe']);
+    expect(rows.map(category.raw)).toEqual(['Einheit', 'Truppe']);
+    expect(indexValues(rows, category).values.map(({ label }) => label)).toEqual(['Einheit', 'Truppe']);
+    expect(all.find((field) => field.id === 'lang')!.show(rows[0]!)).toBe('Englisch');
   });
   test('reads facets only from cards of their game and only in the declared form', () => {
     expect(show('cyberpunk.cost', { attrs: { cost: 3 } })).toBe('–');

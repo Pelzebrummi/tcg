@@ -32,6 +32,7 @@ export const MARKS: readonly Mark[] = [
   },
   flagged('A', 'old'),
   flagged('P', 'held'),
+  flagged('H', 'high'),
   flagged('G', 'shared'),
 ];
 

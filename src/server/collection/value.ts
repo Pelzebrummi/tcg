@@ -1,7 +1,7 @@
 import type { Settings } from '#shared/api.ts';
 import type { CardFacts, PriceInfo } from '#shared/card.ts';
 import type { Day } from '#shared/days.ts';
-import type { Cents } from '#shared/money.ts';
+import { reduce, shareOf } from '#shared/valuation.ts';
 import {
   FACT_COLUMNS,
   type FactRow,
@@ -86,9 +86,6 @@ const readLive = (db: Db, entries: readonly EntryRow[]): Map<number, LiveRow> =>
   return new Map(rows.map((row) => [row.entry_id, row]));
 };
 
-/** The part of a value that remains after the deduction for the condition. A card is never worth nothing. */
-export const reduce = (value: Cents, percent: number): Cents => Math.max(1, Math.round((value * percent) / 100));
-
 const productOf = (live: LiveRow, price: PriceInfo): Product | null => {
   if (price.origin === 'cardmarket' && live.cm_product !== null)
     return { source: 'cardmarket', product: live.cm_product, sub: live.cm_sub ?? '' };
@@ -118,7 +115,7 @@ export const valueEntries = (
     const current = live && known ? priceOf(live, today) : NO_PRICE;
     const market = current.value !== null ? current : (stored ?? null);
 
-    const percent = entry.grader === null && factors.on ? factors.percent[entry.condition] : 100;
+    const percent = shareOf({ ...entry, ownPrice: entry.own_price }, factors);
     const printKey = live?.print_key ?? entry.print_key;
     let price: PriceInfo;
     if (entry.own_price !== null) {
@@ -126,6 +123,7 @@ export const valueEntries = (
     } else if (market?.value != null) {
       const flags = market === current ? market.flags : [...new Set([...market.flags, 'old' as const])];
       price = { ...market, value: reduce(market.value, percent), flags };
+      if (percent < 100) price.full = market.value;
     } else {
       price = current;
     }

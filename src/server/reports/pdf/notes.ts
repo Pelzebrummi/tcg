@@ -24,7 +24,7 @@ const deductions = (rows: readonly CollectionRow[], { on, percent }: PdfTask['fa
     (condition) => on && percent[condition] !== 100 && reduced.some((row) => row.condition === condition),
   ).map((condition) => `${CONDITION_NAMES[condition]} ${percent[condition]}\u00a0%`);
   if (parts.length === 0) return '';
-  return ` Für den Zustand ist in diesem Bericht etwas abgezogen. Vom Marktwert zählen: ${parts.join(', ')}.`;
+  return ` Für den Zustand ist in dieser Auswertung etwas abgezogen. Vom Marktwert zählen: ${parts.join(', ')}.`;
 };
 
 /** The last section: where the values come from and what the signs behind the prices mean. */

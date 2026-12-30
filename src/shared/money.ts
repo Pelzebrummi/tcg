@@ -34,10 +34,13 @@ export const parseMoney = (text: string): Cents | null => {
     const onlyMark = comma < 0 || dot < 0;
     if (repeated || (onlyMark && mark === '.' && t.length - decimal === 4)) decimal = -1;
   }
-  const whole = (decimal < 0 ? t : t.slice(0, decimal)).replace(/[.,]/g, '');
+  const grouped = decimal < 0 ? t : t.slice(0, decimal);
   const part = decimal < 0 ? '' : t.slice(decimal + 1);
+  // "1,2,3" is no amount.
+  if (!/^(\d+|\d{1,3}([.,])\d{3}(\2\d{3})*)$/.test(grouped)) return null;
+  const whole = grouped.replace(/[.,]/g, '');
   if (part.length > 2 || whole.length > 9) return null;
-  return Number(whole || '0') * 100 + Number(part.padEnd(2, '0'));
+  return Number(whole) * 100 + Number(part.padEnd(2, '0'));
 };
 
 /** 19.99 becomes 1999; anything that is not a positive number becomes null. Price files write 0 for "no value". */
