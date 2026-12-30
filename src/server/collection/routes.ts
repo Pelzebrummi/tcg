@@ -7,9 +7,10 @@ import { dayOf } from '#shared/days.ts';
 import type { AppContext } from '../context.ts';
 import { notFound } from '../http.ts';
 import { undoChange } from './changes.ts';
-import { valueChange, valueHistory } from './history.ts';
+import { valueHistory } from './history.ts';
 import { changeInput, historyInput, idInput, read, repeatInput } from './input.ts';
 import { addEntry, listCollection, patchEntries, patchEntry, removeEntries } from './service.ts';
+import { valueChange } from './value-change.ts';
 
 /**
  * A tag that changes with every write to either database, whoever made it. It changes more often than the list does,

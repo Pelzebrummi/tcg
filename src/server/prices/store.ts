@@ -13,6 +13,9 @@ export interface PublishedRow {
   raw: RawPrice;
 }
 
+/** The history leaves out what is not noticeable, so that it stays small. */
+export const isNoticeable = (value: Cents, last: Cents): boolean => Math.abs(value - last) * 100 > last;
+
 /** Stores the prices of a day. The caller wraps it in a transaction. */
 export const writePrices = (db: Db, source: PriceSource, day: Day, rows: Iterable<PublishedRow>): void => {
   const previous = db.prepare('SELECT value, value_day AS day FROM price WHERE source = ? AND product = ? AND sub = ?');
@@ -41,8 +44,7 @@ export const writePrices = (db: Db, source: PriceSource, day: Day, rows: Iterabl
 
     if (!confirmed || value === null) continue;
     const last = lastRecorded.get(source, product, sub) as Cents | undefined;
-    const noticeable = last === undefined || Math.abs(value - last) * 100 > last;
-    if (noticeable && (value >= HISTORY_FROM || (last ?? 0) >= HISTORY_FROM)) {
+    if ((last === undefined || isNoticeable(value, last)) && (value >= HISTORY_FROM || (last ?? 0) >= HISTORY_FROM)) {
       record.run(source, product, sub, number, value);
     }
   }

@@ -25,9 +25,11 @@ export interface Edit {
   get(ids: readonly number[]): EntryRow[];
   /** Another living line for exactly the same cards. */
   twin(line: EntryDraft, exceptId?: number): EntryRow | undefined;
-  insert(line: EntryDraft): void;
+  insert(line: EntryDraft): EntryRow;
   update(entry: EntryRow, change: Partial<EntryDraft>): EntryRow;
   remove(entry: EntryRow): void;
+  /** Notes that pieces of one entry are in another one now, so that they do not count as gone and come. */
+  moved(from: EntryRow, to: EntryRow): void;
   /** Puts a row back exactly as it was. */
   restore(current: EntryRow, earlier: EntryRow): void;
 }
@@ -88,6 +90,7 @@ export const runChange = (
     const touched = new Set<number>();
     const before: EntryRow[] = [];
     const write = entryWriter(db);
+    const move = db.prepare('INSERT OR REPLACE INTO main.entry_move (from_id, to_id, day) VALUES (?, ?, ?)');
     const store = (current: EntryRow, next: EntryRow) => {
       if (!touched.has(current.id)) before.push(current);
       touched.add(current.id);
@@ -104,10 +107,13 @@ export const runChange = (
         },
         twin: twinFinder(db, userId),
         insert: (line) => {
-          touched.add(insertEntry(db, { ...line, user_id: userId, updated_at: stamp, removed_at: null }).id);
+          const entry = insertEntry(db, { ...line, user_id: userId, updated_at: stamp, removed_at: null });
+          touched.add(entry.id);
+          return entry;
         },
         update: (entry, change) => store(entry, { ...entry, ...change, updated_at: stamp }),
         remove: (entry) => void store(entry, { ...entry, updated_at: stamp, removed_at: stamp }),
+        moved: (from, to) => void move.run(from.id, to.id, dayNumber(today)),
         restore: (current, earlier) => void store(current, { ...current, ...earlier }),
       },
       today,

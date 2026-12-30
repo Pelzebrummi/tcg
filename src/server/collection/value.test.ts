@@ -4,9 +4,10 @@ import type { CollectionRow } from '#shared/card.ts';
 import { addDays, type Day, dayNumber } from '#shared/days.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
-import { valueChange, valueHistory } from './history.ts';
+import { valueHistory } from './history.ts';
 import { addEntry, listCollection, patchEntry, removeEntries } from './service.ts';
 import { snapshotDay } from './snapshot.ts';
+import { valueChange } from './value-change.ts';
 
 const DE = 'pokemon/german/perfect-order';
 const SPINARAK = `${DE}/001`;
@@ -391,6 +392,83 @@ describe('history', () => {
     expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
     patch(played.id, { location: 'Ordner' });
     expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+  });
+
+  test('pieces that only move to another entry neither come nor go', async () => {
+    published(1120, TODAY, 25000);
+    const pair = add({ printKey: ZYGARDE, quantity: 2, location: 'Box 1' });
+    add({ quantity: 3, location: 'Box 1' });
+    const other = add({ location: 'Box 2' });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500, 1120: 24000 });
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    const byPrices = 4 * 50 - 2 * 1000;
+    expect(await change()).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+
+    // One of the two is put somewhere else, and two entries become one.
+    const [one] = patch(pair.id, { location: 'Vitrine', count: 1 }).rows.filter(({ id }) => id !== pair.id);
+    expect(patch(other.id, { location: 'Box 1' }).rows).toMatchObject([{ quantity: 4 }]);
+    expect(await change()).toEqual({ byPrices, byPieces: 0, byEdits: 0 });
+    // Only then it is found to be played. The other one is still as it was.
+    factors(true, { EX: 50 });
+    patch(one!.id, { condition: 'EX' });
+    expect(await change()).toEqual({ byPrices: 4 * 50 - 1000 - 500, byPieces: 0, byEdits: -25000 / 2 });
+    // Whoever sells one and buys another one has sold and bought, also when it is the same card.
+    removeEntries(ctx, OWNER.id, { ids: [pair.id] });
+    add({ printKey: ZYGARDE });
+    expect(await change()).toEqual({ byPrices: 4 * 50 - 500, byPieces: -1000, byEdits: -25000 / 2 });
+  });
+
+  test('a piece that turns out to be another card is corrected, not exchanged', async () => {
+    published(1120, TODAY, 25000);
+    const { id } = add({ quantity: 3, condition: 'EX' });
+    add({ printKey: ZYGARDE, location: 'Box' });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500, 1120: 24000 });
+    // It joins the entry this card already has.
+    expect(patch(id, { printKey: ZYGARDE, condition: 'NM', location: 'Box', count: 1 }).rows).toMatchObject([
+      { quantity: 2 },
+      { quantity: 2 },
+    ]);
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    const corrected = { byPrices: 2 * 50 - 2 * 1000, byPieces: 0, byEdits: 25000 - 450 };
+    expect(await change()).toEqual(corrected);
+    // What was moved before the first day has nothing to do with what comes and goes later.
+    night('2027-01-11');
+    removeEntries(ctx, OWNER.id, { ids: [id] });
+    add({ printKey: ZYGARDE, location: 'Box', quantity: 2 });
+    expect(await valueChange(ctx, OWNER.id, '2027-01-11')).toEqual({
+      byPrices: 0,
+      byPieces: 2 * 24000 - 2 * 500,
+      byEdits: 0,
+    });
+  });
+
+  test('what is changed and changed back leaves no trace', async () => {
+    const { id } = add({ condition: 'EX', quantity: 2 });
+    // The published history has only noticeable changes, so it is not exactly what was recorded.
+    published(1012, TODAY, 447);
+    night('2026-12-30');
+    night('2027-01-06', { 1012: 500 });
+    const change = () => valueChange(ctx, OWNER.id, '2026-12-30');
+    const prices = { byPrices: 2 * 50, byPieces: 0, byEdits: 0 };
+    const switched = (on: boolean) => {
+      factors(on, { EX: 50 });
+      snapshotDay(ctx, today);
+    };
+    switched(true);
+    expect(await change()).toMatchObject({ byEdits: 2 * (224 - 450) });
+    patch(id, { ownPrice: 300 });
+    switched(false);
+    patch(id, { ownPrice: null });
+    expect(await change()).toEqual(prices);
+    expect(row(id).change7).toBe(50);
+
+    // Also after some days.
+    switched(true);
+    night('2027-01-08');
+    switched(false);
+    expect(await change()).toEqual(prices);
   });
 
   test('a price that comes from another source is still a price', async () => {

@@ -6,8 +6,14 @@ import { getSettings } from '../settings/service.ts';
 import { followMoves, livingEntries, writeTransaction } from './entries.ts';
 import { type Basis, type StoredFacts, type ValuedEntry, valueEntries } from './value.ts';
 
-const continued = (stored: Basis | null, key: string, today: number): Basis =>
-  stored?.key === key ? stored : { key, since: today };
+const continued = (stored: Basis | null, key: string, today: number): Basis => {
+  if (!stored) return { key, since: today };
+  if (stored.key === key) return stored;
+  // Only the last state of a day is recorded. What is changed back on the same day has never been different.
+  const before = stored.since < today ? { key: stored.key, since: stored.since } : stored.before;
+  if (before?.key === key) return before;
+  return { key, since: today, ...(before && { before }) };
+};
 
 /** Stores quantity and value of these entries of a user for the day, together with the current card facts. */
 export const writeDay = (db: Db, userId: number, entries: readonly ValuedEntry[], day: Day): void => {

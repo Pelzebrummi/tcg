@@ -132,4 +132,16 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
       CREATE INDEX known_browser_user ON known_browser(user_id);
     `);
   },
+  (db) => {
+    db.exec(`
+      -- Entries between which pieces were moved, because one was split or two became one, with the last day of that.
+      CREATE TABLE entry_move (
+        from_id INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
+        to_id INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
+        day INTEGER NOT NULL,
+        PRIMARY KEY (from_id, to_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX entry_move_to ON entry_move(to_id);
+    `);
+  },
 ];

@@ -32,10 +32,12 @@ const pour = (edit: Edit, line: EntryDraft, twin: EntryRow): void => {
   edit.update(twin, { quantity, photo: twin.photo ?? line.photo, own_price_day: days.at(-1) ?? null });
 };
 
-const place = (edit: Edit, line: EntryDraft): void => {
+/** Returns the entry in which the pieces are then. */
+const place = (edit: Edit, line: EntryDraft): EntryRow => {
   const twin = edit.twin(line);
-  if (twin) pour(edit, line, twin);
-  else edit.insert(line);
+  if (!twin) return edit.insert(line);
+  pour(edit, line, twin);
+  return twin;
 };
 
 /** An edited entry that now equals another line joins it. */
@@ -44,6 +46,7 @@ const mergeEqual = (edit: Edit, entry: EntryRow): void => {
   if (!twin) return;
   pour(edit, entry, twin);
   edit.remove(entry);
+  edit.moved(entry, twin);
 };
 
 /**
@@ -136,7 +139,7 @@ export const patchEntry = (
       mergeEqual(edit, edit.update(entry, next));
     } else {
       edit.update(entry, { quantity: entry.quantity - count });
-      place(edit, { ...entry, ...next, quantity: count });
+      edit.moved(entry, place(edit, { ...entry, ...next, quantity: count }));
     }
   };
   const result = runChange(ctx, userId, 'edit', work, requestId);

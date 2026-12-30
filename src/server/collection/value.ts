@@ -19,6 +19,8 @@ import type { EntryRow } from './entries.ts';
 export interface Basis {
   key: string;
   since: number;
+  /** How it was until the day it changed. */
+  before?: Omit<Basis, 'before'>;
 }
 
 /** Content of entry.facts. */
