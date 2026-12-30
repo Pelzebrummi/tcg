@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { EntryFields, ManualCard } from '#shared/api.ts';
-import { useAction } from '../../app/action.ts';
-import { createAdder, toastWithUndo } from '../../app/changes.ts';
+import type { EntryFields } from '#shared/api.ts';
+import { type About, addCard } from '../../app/attempts.ts';
 import { useGame, useGames, useSettings } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { useKept } from '../../app/screen.ts';
-import { useReturned, useUnsaved } from '../../app/unsaved.ts';
+import { useUnsaved } from '../../app/unsaved.ts';
 import { holdUpdates } from '../../app/update.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Field, Fields, MoneyField, Select } from '../../ui/fields.tsx';
@@ -17,39 +16,41 @@ import { emptyManualCard, ManualCardForm } from './ManualCardForm.tsx';
 import css from './ManualCardScreen.module.css';
 import { knownFacts } from './manual.ts';
 
-interface Entered {
-  card: ManualCard;
-  chosen: Partial<EntryFields>;
-}
-
 /** Adds a card the catalogue does not know. */
 export default function ManualCardScreen() {
   const [first] = useGames();
-  const again = useReturned<Entered>('manual');
-  const [start] = useKept('start', () => ({ ...emptyManualCard(first!.id), ...knownFacts() }));
-  const [card, setCard] = useKept('card', again?.card ?? start);
+  const [{ key }] = useState(router.place);
+  const [start, setStart] = useKept('start', () => ({ ...emptyManualCard(first!.id), ...knownFacts() }));
+  const [card, setCard] = useKept('card', start);
   const { languages } = useGame(card.game);
-  const [chosen, setChosen] = useKept<Partial<EntryFields>>('entry', again?.chosen ?? {});
+  const [chosen, setChosen] = useKept<Partial<EntryFields>>('entry', {});
   const [isNamed, setNamed] = useState(false);
   const [isPrice, setPrice] = useState(true);
   const [isValid, setValid] = useState(true);
-  const [isSaving, run] = useAction();
-  const [add] = useState(createAdder);
   useEffect(holdUpdates, []);
-  const isTouched = Object.keys(chosen).length > 0 || JSON.stringify(card) !== JSON.stringify(start);
-  const entered: Entered | null = isTouched && !isSaving ? { card, chosen } : null;
-  const settle = useUnsaved('manual', entered, 'Karte nicht hinzugefügt');
+  const about: About = { card: 'manual', stand: key };
+  const name = card.name.trim();
+  const [isSaving, run] = useUnsaved('manual', {
+    isChanged: Object.keys(chosen).length > 0 || JSON.stringify(card) !== JSON.stringify(start),
+    name,
+    message: 'Karte nicht hinzugefügt',
+    about,
+  });
 
   const langs = languages.map(({ code }) => code);
   const { variantKey: _none, ...entry } = draftOf({ game: card.game, langs, variants: [] }, useSettings(), chosen);
   const change = (changes: Partial<EntryFields>) => setChosen((current) => ({ ...current, ...changes }));
   const save = async () => {
-    const { key } = router.place();
-    const result = await add({ ...entry, manual: card });
-    settle();
-    // Someone who has gone on in the meantime is not called back.
-    if (router.place().key === key) router.replace(`/sammlung/${result.rows[0]!.id}`);
-    toastWithUndo(`${entry.quantity} × ${card.name.trim()} hinzugefügt`, result);
+    const { rows, tell } = await addCard(about, { ...entry, manual: card });
+    if (router.place().key === key) router.replace(`/sammlung/${rows[0]!.id}`);
+    else {
+      // Someone who has gone on in the meantime is not called back. What stays in the tab is for the next card.
+      const next = emptyManualCard(card.game);
+      setStart(next);
+      setCard(next);
+      setChosen({});
+    }
+    tell(name);
   };
   return (
     <Screen title="Selbst eintragen" back={{ to: '/suchen', label: 'Suche' }} width="reading">

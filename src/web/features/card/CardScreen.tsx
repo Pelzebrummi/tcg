@@ -61,7 +61,7 @@ const Card = ({ print, detail, error, reload, isMoved }: CardProps) => {
           />
         }
         actions={
-          <SaveBar market={value}>
+          <SaveBar market={variant.price}>
             <Button kind="primary" wide onClick={() => add.open({ printKey: print.key, variantKey: variant.key })}>
               In die Sammlung
             </Button>

@@ -3,7 +3,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import { cardsText } from '#shared/counts.ts';
 import { cardName } from '#shared/names.ts';
 import { messageOf } from '../../app/api.ts';
-import { changeEntry, removeEntries, toastWithUndo } from '../../app/changes.ts';
+import { changeEntry, isDeleted, removeEntries, toastWithUndo } from '../../app/changes.ts';
 import { toast } from '../../ui/Toaster.tsx';
 import { inParts } from './bulk.ts';
 
@@ -19,8 +19,8 @@ const sayError = (error: unknown) => toast(messageOf(error), { kind: 'error' });
 
 const addOne = ({ id, quantity, ...card }: CollectionRow): void => {
   changeEntry(id, { quantity: quantity + 1 }).then(
-    (result) => toastWithUndo(`Jetzt ${quantity + 1} × ${cardName(card)}`, result),
-    sayError,
+    (result) => isDeleted(id) || toastWithUndo(`Jetzt ${quantity + 1} × ${cardName(card)}`, result),
+    (error: unknown) => isDeleted(id) || sayError(error),
   );
 };
 

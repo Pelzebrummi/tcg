@@ -31,6 +31,8 @@ export interface RequestOptions {
    * of the collection are: the server knows them again by the header idempotency-key.
    */
   repeatable?: boolean;
+  /** What the server knows it by. For something that is sent once more later, see attempts.ts. */
+  requestId?: string;
   /** The browser delivers it even if the page is closed meanwhile. Only for small bodies, 64 KB are the limit. */
   keepalive?: boolean;
   headers?: Record<string, string>;
@@ -69,11 +71,11 @@ const failureOf = async (response: Response): Promise<ApiFailure> => {
 
 /** Sends a request and answers with the response if it is 2xx or 304. */
 export const send = async (method: string, path: string, options: RequestOptions = {}): Promise<Response> => {
-  const { body, signal, timeout = 20_000, repeatable = method === 'GET', keepalive } = options;
+  const { body, signal, timeout = 20_000, repeatable = method === 'GET', requestId, keepalive } = options;
   const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
   const raw = body instanceof Blob;
   if (body !== undefined) headers['content-type'] = raw ? body.type : 'application/json';
-  if (repeatable && method !== 'GET') headers['idempotency-key'] = newRequestId();
+  if (repeatable && method !== 'GET') headers['idempotency-key'] = requestId ?? newRequestId();
   const init: RequestInit = {
     method,
     headers,

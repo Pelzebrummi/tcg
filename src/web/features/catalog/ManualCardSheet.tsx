@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { ManualCard } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
-import { useAction } from '../../app/action.ts';
+import { cardName } from '#shared/names.ts';
+import { isRefused } from '../../app/api.ts';
+import { type About, sendOnce } from '../../app/attempts.ts';
 import { changeEntry, rowOf, toastWithUndo } from '../../app/changes.ts';
 import { useCollection, useGame, useSettings } from '../../app/queries.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
@@ -21,33 +23,38 @@ const typedFacts = ({ game, name, set, number, rarity }: CollectionRow): ManualC
 interface Entered {
   card: ManualCard;
   chosen: string;
+  /** The state of the entry that the form is about. */
+  seen: string;
 }
 
 const CorrectionForm = ({ entry }: { entry: CollectionRow }) => {
   const again = useReturned<Entered>('correction');
   const [card, setCard] = useState(() => again?.card ?? typedFacts(entry));
   const [chosen, setChosen] = useState(again?.chosen ?? entry.lang);
-  /** The state of the entry that the form is about. */
-  const [seen, setSeen] = useState(entry.updatedAt);
+  const [seen, setSeen] = useState(again?.seen ?? entry.updatedAt);
   const [isNamed, setNamed] = useState(true);
-  const [isSaving, run] = useAction();
   const close = useCloseSheet();
-  const isChanged = chosen !== entry.lang || JSON.stringify(card) !== JSON.stringify(typedFacts(entry));
-  const entered: Entered | null = isChanged && !isSaving ? { card, chosen } : null;
-  const settle = useUnsaved('correction', entered, 'Änderungen nicht gespeichert');
+  const about: About = { card: `correction/${entry.id}`, stand: seen };
+  const [isSaving, run] = useUnsaved('correction', {
+    entered: { card, chosen, seen } satisfies Entered,
+    isChanged: chosen !== entry.lang || JSON.stringify(card) !== JSON.stringify(typedFacts(entry)),
+    name: cardName(entry),
+    message: 'Änderungen nicht gespeichert',
+    about,
+  });
   const { rows } = useCollection();
   const { languages } = useGame(card.game);
   const langs = languages.map(({ code }) => code);
   const { lang } = draftOf({ game: card.game, langs, variants: [] }, useSettings(), { lang: chosen });
   const save = async () => {
     try {
-      const result = await changeEntry(entry.id, { manual: card, lang, seen });
-      settle();
+      const change = { manual: card, lang, seen };
+      const result = await sendOnce(about, change, (content, requestId) => changeEntry(entry.id, content, requestId));
       close();
       toastWithUndo('Geändert', result);
     } catch (error) {
       // After the message about a change on another device, saving again is a decision.
-      setSeen(rowOf(entry.id)?.updatedAt ?? seen);
+      if (isRefused(error)) setSeen(rowOf(entry.id)?.updatedAt ?? seen);
       throw error;
     }
   };

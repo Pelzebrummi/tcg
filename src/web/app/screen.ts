@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { remembered } from './memory.ts';
 import { router } from './router.ts';
 import { createStore, type Store, useStore } from './store.ts';
@@ -48,13 +48,14 @@ export const useKept = <T>(
   const [value, setValue] = useState<T>(() =>
     kept.has(id) ? (kept.get(id) as T) : initial instanceof Function ? initial() : initial,
   );
+  const latest = useRef(value);
   const update = useCallback(
-    (next: T | ((current: T) => T)) =>
-      setValue((current) => {
-        const result = next instanceof Function ? next(current) : next;
-        kept.set(id, result);
-        return result;
-      }),
+    (next: T | ((current: T) => T)) => {
+      latest.current = next instanceof Function ? next(latest.current) : next;
+      // Not left to React, which does nothing any more once the screen is gone.
+      kept.set(id, latest.current);
+      setValue(latest.current);
+    },
     [id],
   );
   return [value, update];

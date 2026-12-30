@@ -1,3 +1,11 @@
+.frame,
+.whole {
+  --format: 63 / 88;
+}
+:is(.frame, .whole):has([data-landscape]) {
+  --format: 88 / 63;
+}
+
 /* On the phone the name, the picture and the first facts share the first view. */
 .frame {
   display: block;
@@ -12,6 +20,13 @@
   .empty {
     width: min(150px, 40vw);
   }
+  /* No higher than the others. */
+  .frame:has([data-landscape]) {
+    width: min(100%, 420px, 66svh);
+  }
+}
+.frame:has([data-landscape]) {
+  border-radius: 3.45% / 4.8%;
 }
 .photo {
   width: 100%;
@@ -23,7 +38,7 @@
 
 /* Room for the button that closes it: below the picture on a tall screen, beside it on a wide one. */
 .whole {
-  width: min(100vw - 16px, (100dvh - 152px) * 63 / 88);
+  width: min(100vw - 16px, (100dvh - 152px) * var(--format));
 }
 .wholePhoto {
   max-width: calc(100vw - 16px);
@@ -32,7 +47,7 @@
 }
 @media (min-aspect-ratio: 1) {
   .whole {
-    width: min(100vw - 152px, (100dvh - 32px) * 63 / 88);
+    width: min(100vw - 152px, (100dvh - 32px) * var(--format));
   }
   .wholePhoto {
     max-width: calc(100vw - 152px);
@@ -42,7 +57,7 @@
 
 @media (min-width: 1024px) {
   .frame {
-    width: min(100%, 360px, (100svh - 200px) * 63 / 88);
+    width: min(100%, 360px, (100svh - 200px) * var(--format));
     cursor: zoom-in;
   }
 }

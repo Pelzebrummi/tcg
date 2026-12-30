@@ -88,6 +88,25 @@ const Screens = () => {
   return path === '/suchen/eigene' ? <ManualCardScreen key={key} /> : null;
 };
 
+test('the form is there for the next card once its card was saved while one was in another tab', async () => {
+  const user = userEvent.setup();
+  let finish = (_: unknown) => {};
+  fakeServer({ [ADD]: () => new Promise((resolve) => (finish = resolve)) });
+  setCollection([]);
+  act(() => router.switchTab('/sammlung'));
+  show(<Screens />);
+  act(() => router.push('/suchen/eigene'));
+  await user.type(await screen.findByLabelText('Name'), 'Sonderdruck');
+  await user.click(save());
+  act(() => router.switchTab('/'));
+  await waitFor(() => expect(screen.queryByLabelText('Name')).toBe(null));
+  finish({ changeId: 5, rows: [sampleRow({ id: 9 })], removed: [] });
+  await screen.findByText('1 × Sonderdruck hinzugefügt');
+  act(() => router.switchTab('/sammlung'));
+  expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('');
+  expect(save().disabled).toBe(true);
+});
+
 test('a half-filled form can be brought back after going back, but nothing is said about an empty one', async () => {
   const user = userEvent.setup();
   fakeServer();
@@ -105,10 +124,22 @@ test('a half-filled form can be brought back after going back, but nothing is sa
   act(() => router.push('/suchen/eigene'));
   await user.type(await screen.findByLabelText('Name'), 'Sonderdruck');
   await user.type(screen.getByLabelText('Eigener Preis'), '0,50');
+  // Not taken over yet, as long as the field has the focus.
+  await user.clear(screen.getByLabelText('Stückzahl'));
+  await user.type(screen.getByLabelText('Stückzahl'), '12');
   await leave();
   await user.click(await screen.findByRole('button', { name: 'Zurückholen' }));
-  expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Sonderdruck');
-  expect(screen.getByLabelText<HTMLInputElement>('Eigener Preis').value).toBe('0,50');
+  const isThere = async () => {
+    expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Sonderdruck');
+    expect(screen.getByLabelText<HTMLInputElement>('Eigener Preis').value).toBe('0,50');
+    expect(screen.getByLabelText<HTMLInputElement>('Stückzahl').value).toBe('12');
+  };
+  await isThere();
+  // And stays there, as in a form that was never left.
+  act(() => router.switchTab('/'));
+  await waitFor(() => expect(screen.queryByLabelText('Name')).toBe(null));
+  act(() => router.switchTab('/sammlung'));
+  await isThere();
 });
 
 test('what was typed about a card can be corrected', async () => {

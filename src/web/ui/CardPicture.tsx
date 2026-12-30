@@ -1,4 +1,5 @@
-import type { PointerEvent } from 'react';
+import { type PointerEvent, type SyntheticEvent, useState, useSyncExternalStore } from 'react';
+import { createStore } from '../app/store.ts';
 import css from './CardPicture.module.css';
 import { cx } from './cx.ts';
 import { useImage } from './useImage.ts';
@@ -21,25 +22,71 @@ export interface CardPictureProps {
   eager?: boolean;
 }
 
-/** The front of a card in its real proportions, 63 by 88 millimetres. */
+/** Under which address each picture was loaded last. From there it comes at once, without a connection, too. */
+const loaded = new Map<string, string>();
+/** Pictures that are wider than high. The next place for one of them has the right shape before it is there. */
+const landscapes = createStore<ReadonlySet<string>>(new Set());
+
+/**
+ * The front of a card in its real proportions, 63 by 88 millimetres. A card in landscape format carries data-landscape.
+ * In lists it lies in the middle of a place as high as the others, a large one is as wide as what is around it.
+ */
 export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictureProps) => {
+  const isLarge = width > 240;
+  const key = `${game}/${image}`;
+  const isLandscape = useSyncExternalStore(landscapes.subscribe, () => landscapes.get().has(key));
   const [isShown, onError, hasFailed] = useImage(image);
+  // The small one from the lists lies below a large one until that has arrived, and for good when it never does.
+  const [hasSmall, onSmallError, hasSmallFailed] = useImage(isLarge ? image : null);
+  const [arrived, setArrived] = useState<string | null>(null);
+  const isBlank = (!isShown || hasFailed) && (!hasSmall || hasSmallFailed);
+
+  const onLoad = ({ currentTarget: picture }: SyntheticEvent<HTMLImageElement>) => {
+    loaded.set(key, picture.currentSrc);
+    if (picture.naturalWidth > picture.naturalHeight && !isLandscape)
+      landscapes.set(new Set(landscapes.get()).add(key));
+  };
+  const onLargeLoad = (event: SyntheticEvent<HTMLImageElement>) => {
+    onLoad(event);
+    // Only a decoded picture is painted at once, so that nothing flickers when the small one goes.
+    event.currentTarget.decode().then(
+      () => setArrived(image),
+      () => {},
+    );
+  };
+
   return (
-    <span className={css.card} style={{ width }}>
-      {(!isShown || hasFailed) && <span className={css.blank}>{width >= 90 && <span>{name}</span>}</span>}
-      {image !== null && isShown && (
-        <img
-          src={pictureUrl(game, image, width > 240 ? 480 : 240)}
-          srcSet={`${pictureUrl(game, image, 240)} 240w, ${pictureUrl(game, image, 480)} 480w, ${pictureUrl(game, image, 960)} 960w`}
-          sizes={`${width}px`}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          draggable={false}
-          onError={onError}
-        />
-      )}
-      {isShown && foil && <Foil game={game} mask={foil.mask} />}
+    <span
+      className={cx(css.place, isLandscape && !isLarge && css.upright)}
+      style={{ width: isLandscape && isLarge ? '100%' : width }}
+    >
+      <span className={css.card} data-landscape={isLandscape || undefined}>
+        {isBlank && <span className={css.blank}>{width >= 90 && <span>{name}</span>}</span>}
+        {image !== null && hasSmall && arrived !== image && (
+          <img
+            src={loaded.get(key) ?? pictureUrl(game, image, 240)}
+            alt=""
+            decoding="async"
+            draggable={false}
+            onLoad={onLoad}
+            onError={onSmallError}
+          />
+        )}
+        {image !== null && isShown && (
+          <img
+            src={pictureUrl(game, image, isLarge ? 480 : 240)}
+            srcSet={`${pictureUrl(game, image, 240)} 240w, ${pictureUrl(game, image, 480)} 480w, ${pictureUrl(game, image, 960)} 960w`}
+            sizes={`${width}px`}
+            alt=""
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable={false}
+            onLoad={isLarge ? onLargeLoad : onLoad}
+            onError={onError}
+          />
+        )}
+        {isShown && foil && <Foil game={game} mask={foil.mask} />}
+      </span>
     </span>
   );
 };

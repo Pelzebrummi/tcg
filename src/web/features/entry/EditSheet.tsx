@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ChangeResult, EntryFields } from '#shared/api.ts';
-import type { CollectionRow } from '#shared/card.ts';
-import { useAction } from '../../app/action.ts';
+import type { CollectionRow, PriceInfo } from '#shared/card.ts';
+import { cardName } from '#shared/names.ts';
 import { ApiFailure } from '../../app/api.ts';
+import { type About, sendOnce } from '../../app/attempts.ts';
 import { changeEntry, rowOf, toastWithUndo } from '../../app/changes.ts';
 import { printQuery, useCollection } from '../../app/queries.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
@@ -36,6 +37,8 @@ const FIELDS = [
   'ownPrice',
 ] as const satisfies readonly (keyof EntryFields)[];
 
+const NO_PRICE: PriceInfo = { value: null, origin: null, day: null, flags: [] };
+
 const fieldsOf = (row: CollectionRow): EntryFields =>
   Object.fromEntries(FIELDS.map((field) => [field, row[field]])) as unknown as EntryFields;
 
@@ -60,26 +63,27 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
   const [draft, setDraft] = useState(again?.draft ?? before);
   const [count, setCount] = useState(again?.count ?? before.quantity);
   const [isValid, setValid] = useState(true);
-  const [isSaving, run] = useAction();
   const close = useCloseSheet();
   const { data: print } = useQuery({ ...printQuery(row.printKey), enabled: !row.printKey.startsWith('manual/') });
   const variants = print?.variants ?? [
-    { key: row.variantKey, label: row.variant, stamp: null, tell: null, price: { value: null } },
+    { key: row.variantKey, label: row.variant, stamp: null, tell: null, price: NO_PRICE },
   ];
   const isPart = count < before.quantity;
   const changed = FIELDS.filter((field) => draft[field] !== before[field] && !(isPart && field === 'quantity'));
-  const entered: Entered | null = changed.length > 0 && !isSaving ? { row, draft, count } : null;
-  const settle = useUnsaved('edit', entered, 'Änderungen nicht gespeichert');
+  const about: About = { card: `edit/${row.id}`, stand: row.updatedAt };
+  const [isSaving, run] = useUnsaved('edit', {
+    entered: { row, draft, count } satisfies Entered,
+    isChanged: changed.length > 0,
+    name: cardName(row),
+    message: 'Änderungen nicht gespeichert',
+    about,
+  });
   // An entry may still know a price the catalogue has lost.
   const market =
     draft.variantKey === row.variantKey && row.ownPrice === null
-      ? (row.price.full ?? row.price.value)
-      : variants.find(({ key }) => key === draft.variantKey)?.price.value;
+      ? { ...row.price, value: row.price.full ?? row.price.value }
+      : variants.find(({ key }) => key === draft.variantKey)?.price;
 
-  const finish = () => {
-    settle();
-    close();
-  };
   const save = async () => {
     const saved = rowOf(row.id);
     // The form may have started with a number that was only shown in advance, and saving it has failed since.
@@ -87,13 +91,14 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
     const fields = hasFailed ? new Set([...changed, 'quantity' as const]) : changed;
     const patch = Object.fromEntries(Array.from(fields, (field) => [field, draft[field]])) as Partial<EntryFields>;
     if (Object.keys(patch).length === 0) {
-      finish();
+      close();
       return;
     }
     try {
-      const result = await changeEntry(row.id, { ...patch, ...(isPart && { count }), seen: row.updatedAt });
+      const change = { ...patch, ...(isPart && { count }), seen: row.updatedAt };
+      const result = await sendOnce(about, change, (content, requestId) => changeEntry(row.id, content, requestId));
       onSaved?.(result);
-      finish();
+      close();
       toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
     } catch (error) {
       const now = rowOf(row.id);
@@ -101,17 +106,17 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
       const theirs = fieldsOf(now);
       if (!isPart && changed.every((field) => draft[field] === theirs[field])) {
         // An earlier attempt has arrived after all, only its answer got lost.
-        finish();
+        close();
         toast('Geändert');
         return;
       }
       setRow(now);
       setDraft({ ...theirs, ...patch });
       setCount(isPart ? Math.min(count, now.quantity) : now.quantity);
-      toast(
-        'Dieser Eintrag wurde inzwischen auf einem anderen Gerät geändert. Prüfe deine Angaben und speichere noch einmal.',
-        { kind: 'error' },
-      );
+      const { status, code } = error;
+      const text =
+        'Dieser Eintrag wurde inzwischen auf einem anderen Gerät geändert. Prüfe deine Angaben und speichere noch einmal.';
+      throw new ApiFailure(status, code, text);
     }
   };
   return (

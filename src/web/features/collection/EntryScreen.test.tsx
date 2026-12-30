@@ -163,6 +163,28 @@ describe('deleting', () => {
     expect(sent(PATCH)).toHaveLength(0);
   });
 
+  test('drops a number that still had to wait, and its message stays', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    let answer = (_: unknown) => {};
+    const { sent, on } = server([row]);
+    on(PATCH, () => new Promise((resolve) => (answer = resolve)));
+    on(REMOVE, saved([], [1]));
+    show(<Page />);
+    for (let tap = 1; tap <= 2; tap++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Eins mehr' }));
+      await act(() => vi.advanceTimersByTimeAsync(1200));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    on(PATCH, refusal(404, 'not-found', 'Der Eintrag ist nicht mehr in deiner Sammlung.'));
+    answer(saved([]));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByText('Flammpfote gelöscht')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeTruthy();
+    expect(sent(PATCH)).toHaveLength(1);
+  });
+
   test('leads back only as long as the entry is still on screen, but then with all its sheets', async () => {
     const user = userEvent.setup();
     let answer = (_: unknown) => {};
@@ -217,6 +239,17 @@ describe('value', () => {
     expect(screen.getByText(/\+18,00 €/)).toBeTruthy();
     expect(screen.getByText('4,00 € je Stück')).toBeTruthy();
     expect(screen.getByText('02.05.2026')).toBeTruthy();
+  });
+
+  test('the market price of a graded card says that it is not for those, an own one does not', () => {
+    const graded = { ...row, grader: 'PSA', grade: '9' };
+    server([graded, { ...graded, id: 2, ownPrice: 9000, price: { ...row.price, value: 9000, origin: 'own' } }]);
+    const hint = 'Der Marktpreis gilt für ungegradete Karten, ein eigener Preis hat Vorrang.';
+    show(<Page />);
+    expect(screen.getByText(hint)).toBeTruthy();
+    act(() => router.push('/sammlung/2'));
+    expect(screen.getByText(/^Eigener Preis/)).toBeTruthy();
+    expect(screen.queryByText(hint)).toBe(null);
   });
 
   test('a card without a price has neither value nor gain', () => {

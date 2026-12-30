@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router, useSheet } from '../../app/router.ts';
 import { createStore, useStore } from '../../app/store.ts';
-import { useReturned } from '../../app/unsaved.ts';
+import { comingBack, useReturned } from '../../app/unsaved.ts';
 import { holdUpdates } from '../../app/update.ts';
 import { dismissToast } from '../../ui/Toaster.tsx';
 import { cardsBetween, type Line } from './lines.ts';
@@ -63,5 +63,9 @@ export const useSelection = () => {
   const [choosing] = useState(() => createChoosing(again ? new Set(again.ids) : NOTHING));
   const ids = useStore(choosing.chosen);
   useEffect(() => (isOpen ? holdUpdates() : undefined), [isOpen]);
+  useEffect(
+    () => comingBack.on(({ form, entered }) => form === 'bulk' && choosing.chosen.set(new Set((entered as Bulk).ids))),
+    [choosing],
+  );
   return { isChoosing: isOpen, chosen: isOpen ? ids : NOTHING, choosing };
 };

@@ -17,13 +17,14 @@ import { toast } from '../ui/Toaster.tsx';
 import { useAction } from './action.ts';
 import { connection, signInNeeded } from './api.ts';
 import { forgetScreens } from './memory.ts';
-import { BootstrapContext, forgetEverything, useCollection } from './queries.ts';
+import { BootstrapContext, collectionQuery, forgetEverything, queryClient, useCollection } from './queries.ts';
 import { matchPath, type Params, router, usePlace } from './router.ts';
 import { ROUTES, type Route, RouteScreen } from './routes.tsx';
 import css from './Shell.module.css';
 import { isInstalled, useWide } from './screen.ts';
 import { useStore } from './store.ts';
 import { useSecondTapGuard } from './taps.ts';
+import { offerOpenForm } from './unsaved.ts';
 import { applyUpdate, updateReady } from './update.ts';
 
 const TABS = [
@@ -177,6 +178,14 @@ export const Shell = ({ bootstrap }: { bootstrap: Bootstrap }) => {
   }, []);
 
   useEffect(() => void openOutbox(bootstrap.user.id), [bootstrap.user.id]);
+
+  useEffect(() => {
+    // Without the collection there would be nothing the form can be about.
+    queryClient.ensureQueryData(collectionQuery).then(
+      () => offerOpenForm(bootstrap.user.id),
+      () => {},
+    );
+  }, [bootstrap.user.id]);
 
   const isInSheet = place.sheets.length > 0;
   const isOffered = useRef(false);

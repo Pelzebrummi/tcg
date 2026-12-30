@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import type { SavedReport } from '#shared/api.ts';
 import { defaultConfig } from '#shared/report/defaults.ts';
 import { queryClient, reportsQuery } from '../../app/queries.ts';
@@ -76,6 +76,21 @@ test('every change is visible at once and can be taken back', async () => {
   expect(known()).not.toContain('1 Alte Karten');
   await undo();
   await waitFor(() => expect(known()).toContain('9 Alte Karten'));
+});
+
+test('a new report whose answer got lost is stored once, however often it is sent', async () => {
+  const server = serverWith(old);
+  const store = fetch;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    const answer = await store(path, init);
+    if (init.method !== 'POST') return answer;
+    vi.stubGlobal('fetch', store);
+    throw new TypeError('Load failed');
+  });
+  await expect(createReport({ name: 'Neu', config })).rejects.toThrow('nicht erreichbar');
+  expect(await createReport({ name: 'Neu', config })).toEqual(report(9, 'Neu'));
+  expect(server.sent('POST /api/reports')).toHaveLength(1);
+  expect(known()).toEqual(['1 Alte Karten', '9 Neu']);
 });
 
 test('a refused change leaves everything as it was', async () => {

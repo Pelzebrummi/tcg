@@ -40,7 +40,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-width: 0;
+  min-width: 44px;
   max-width: 44vw;
   height: 44px;
   padding-right: 10px;
@@ -53,6 +53,10 @@
 }
 .back:active {
   opacity: 0.45;
+}
+/* With a word at both ends too little would be left for the title. Then the arrow alone leads back. */
+.bar:has(.actions > button:not([aria-label])) .back span {
+  max-width: clamp(0px, (100vw - 23.5 * var(--size-bar)) * 99, 44vw);
 }
 
 .compactTitle {

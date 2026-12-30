@@ -7,8 +7,8 @@ import { CardRow } from '../../ui/CardRow.tsx';
 import { cx } from '../../ui/cx.ts';
 import { List } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
-import { Amount } from '../../ui/Price.tsx';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
+import { WorthOf } from '../collection/Worth.tsx';
 import { NoCards } from './NoCards.tsx';
 import css from './SearchResults.module.css';
 import type { CardSearch } from './search.ts';
@@ -60,18 +60,19 @@ export const SearchResults = ({ search, onPick, onAdd, otherwise }: SearchResult
       <Paper>
         <List>
           {prints.map((print) => {
-            const variant = print.variants.find(({ isDefault }) => isDefault) ?? print.variants[0];
+            const variant = print.variants.find(({ isDefault }) => isDefault) ?? print.variants[0]!;
             return (
               <CardRow
                 key={print.key}
-                card={print}
+                // With the language that was asked for, when the card is printed in several.
+                card={{ ...print, lang: print.langs.includes(wish.lang) ? wish.lang : print.lang }}
                 detail={
                   <>
                     {setName(print.set)}
                     {print.owned > 0 && <strong className={css.owned}>{`, ${ownedText(print.owned)}`}</strong>}
                   </>
                 }
-                value={<Amount cents={variant?.price.value ?? null} />}
+                value={<WorthOf price={variant.price} />}
                 onClick={() => onPick(print)}
                 action={
                   onAdd && (

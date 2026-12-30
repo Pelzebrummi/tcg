@@ -138,8 +138,7 @@ describe('own reports', () => {
 
   test('a report gets a name and has it from then on', async () => {
     const { server, user } = await openEvaluation(reportPath(report.config), { reports: [saved(2, 'Alt')] });
-    await user.click(await button('Speichern und teilen'));
-    await user.click(await button(/^Speichern/));
+    await user.click(await button('Speichern'));
     const name = await screen.findByLabelText('Name');
     expect((name as HTMLInputElement).value).toBe('Wert nach Set');
     await user.clear(name);
@@ -152,6 +151,24 @@ describe('own reports', () => {
     expect(shownView()).toEqual(viewOf(report.config, 91));
     await waitFor(() => expect(router.place().sheets).toHaveLength(0));
     expect(shownView().saved).toBe(91);
+  });
+
+  test('on the phone, too, only a changed report shows that it can be saved, and none of its groups', async () => {
+    const { server, user } = await openEvaluation(path, { reports: [report] });
+    const save = () => screen.queryByRole('button', { name: 'Speichern' });
+    await button('Speichern und teilen');
+    expect(save()).toBe(null);
+    const changed = viewOf({ ...report.config, groupBy: ['lang'] }, 1);
+    act(() => router.rename(viewPath(changed)));
+    await heading('Meine Karten (geändert)');
+    await user.click(save()!);
+    await heading('Meine Karten');
+    expect(server.sent('PATCH /api/reports/1')[0]!.body.config).toEqual(changed.config);
+    expect(save()).toBe(null);
+    const [group] = runReport(rows, changed.config, fields).groups;
+    act(() => router.push(viewPath(openGroup(changed, group!, 'Meine Karten'))));
+    await heading(group!.label);
+    expect(save()).toBe(null);
   });
 
   test('changes are marked and overwrite the report on demand', async () => {

@@ -39,10 +39,54 @@ test('a picture that fails although the server is there gets one more try', asyn
 
 test('the blank card stays while its picture is tried again', async () => {
   fakeServer({ 'GET /api/health': {} });
-  const pictures = showTwo(300);
+  const pictures = showTwo(100);
   expect(document.body.textContent).toBe('');
   fireEvent.error(pictures()[0]!);
   expect(document.body.textContent).toBe('Pikachu');
   await waitFor(() => expect(pictures()).toHaveLength(2));
   expect(document.body.textContent).toBe('Pikachu');
+});
+
+const showOne = (image: string, width: number) => {
+  const { container } = render(<CardPicture game="pokemon" image={image} name="Pikachu" width={width} />);
+  return () => [...container.querySelectorAll('img')];
+};
+
+test('a large picture shows a small one until it has arrived', async () => {
+  const pictures = showOne('c', 300);
+  const [small, large] = pictures();
+  expect(small!.src).toContain('/api/img/pokemon/240/c');
+  fireEvent.load(small!);
+  expect(pictures()).toEqual([small, large]);
+  fireEvent.load(large!);
+  await waitFor(() => expect(pictures()).toEqual([large]));
+});
+
+test('without a connection a large picture stays the one a list has shown, and is blank only without that', async () => {
+  fakeServer({ 'GET /api/health': new Response(null, { status: 502 }) });
+  const [listed] = showOne('d', 107)();
+  // What an iPhone loads for this width.
+  Object.defineProperty(listed, 'currentSrc', { value: 'http://localhost/api/img/pokemon/480/d' });
+  fireEvent.load(listed!);
+  const pictures = showOne('d', 376);
+  const [small, large] = pictures();
+  expect(small!.src).toBe('http://localhost/api/img/pokemon/480/d');
+  fireEvent.error(large!);
+  expect(pictures()).toEqual([small]);
+  expect(document.body.textContent).toBe('');
+  fireEvent.error(small!);
+  expect(pictures()).toEqual([]);
+  expect(document.body.textContent).toBe('Pikachu');
+});
+
+test('a card whose picture lies sideways has that format, too, and from then on before its picture is there', () => {
+  const cards = () => [...document.querySelectorAll('[data-landscape]')];
+  const [picture] = showOne('e', 46)();
+  Object.defineProperties(picture, { naturalWidth: { value: 240 }, naturalHeight: { value: 172 } });
+  expect(cards()).toHaveLength(0);
+  fireEvent.load(picture!);
+  expect(cards()).toHaveLength(1);
+  showOne('e', 376);
+  showOne('f', 376);
+  expect(cards()).toHaveLength(2);
 });

@@ -10,7 +10,7 @@ import { LangBadge } from '../../ui/LangBadge.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
-import { chosenIn, placeOf, useDraft, variantTitle } from '../entry/draft.ts';
+import { type AddRequest, chosenIn, placeOf, useDraft, variantTitle } from '../entry/draft.ts';
 import { EditionField } from '../entry/EditionField.tsx';
 import { VariantChoice } from '../entry/EntryForm.tsx';
 import { SaveBar } from '../entry/SaveBar.tsx';
@@ -39,13 +39,12 @@ const Side = ({ label, card, lang, image, variant }: SideProps) => (
 );
 
 interface AssignFormProps extends Pick<AssignSheetProps, 'entry' | 'known'> {
-  printKey: string;
+  request: AddRequest;
 }
 
-const AssignForm = ({ entry, known, printKey }: AssignFormProps) => {
+const AssignForm = ({ entry, known, request }: AssignFormProps) => {
   // The results forget which card it was as soon as the sheet slides out.
   const [start] = useState(known);
-  const request = { printKey, variantKey: entry.variantKey, lang: entry.lang };
   const form = useDraft(
     request,
     start,
@@ -90,7 +89,7 @@ const AssignForm = ({ entry, known, printKey }: AssignFormProps) => {
         />
       )}
       <SheetFooter>
-        <SaveBar market={variant?.price.value} entry={entry}>
+        <SaveBar market={variant?.price} entry={entry}>
           <Button kind="primary" wide busy={isSaving} disabled={isSame || isExchanging} onClick={() => run(save)}>
             Zuordnen
           </Button>
@@ -101,8 +100,8 @@ const AssignForm = ({ entry, known, printKey }: AssignFormProps) => {
 };
 
 export interface AssignSheetProps {
-  /** Opened with the key of the new print. */
-  sheet: SheetControl<string>;
+  /** Opened with the new print, and the variant and language it is likely to have. */
+  sheet: SheetControl<AddRequest>;
   entry: CollectionRow;
   /** The new print as the results show it, so that the sheet does not have to wait for its details. */
   known: PrintSummary | undefined;
@@ -111,6 +110,6 @@ export interface AssignSheetProps {
 /** Puts the old and the new card of an entry side by side before anything changes. */
 export const AssignSheet = ({ sheet, entry, known }: AssignSheetProps) => (
   <Sheet sheet={sheet} title="Karte zuordnen" tall>
-    {(printKey) => <AssignForm entry={entry} known={known} printKey={printKey} />}
+    {(request) => <AssignForm entry={entry} known={known} request={request} />}
   </Sheet>
 );

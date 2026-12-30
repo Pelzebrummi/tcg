@@ -3,7 +3,7 @@ import { type Cents, formatMoney } from '#shared/money.ts';
 import { shareOf } from '#shared/valuation.ts';
 import { useSettings } from '../../app/queries.ts';
 import { Paper } from '../../ui/Paper.tsx';
-import { Change, deductionNote, PriceNote } from '../../ui/Price.tsx';
+import { Change, deductionNote, GRADED_NOTE, PriceNote } from '../../ui/Price.tsx';
 import css from './EntryPaper.module.css';
 import { Facts } from './Facts.tsx';
 import { copyFacts } from './facts.ts';
@@ -37,6 +37,7 @@ export const EntryPaper = ({ row, quantity, market }: EntryPaperProps) => {
           <>
             {quantity > 1 && <span>{`${quantity} × ${formatMoney(each)}`}</span>}
             <PriceNote price={{ ...price, flags: [] }} />
+            {row.grader && price.origin !== 'own' && <span>{GRADED_NOTE}</span>}
             {deduction && <span>{deduction}</span>}
             {paid !== null && (
               <span className={css.gain}>

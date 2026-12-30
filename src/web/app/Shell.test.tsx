@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { lazy } from 'react';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { sampleRow } from '#shared/report/sample.ts';
 import { bootstrap, fakeServer, lookAround, setCollection, show } from '../testing.tsx';
 import { dismissToast } from '../ui/Toaster.tsx';
+import { bootstrapQuery, queryClient } from './queries.ts';
 import { router } from './router.ts';
 import { ROUTES } from './routes.tsx';
 import { Shell } from './Shell.tsx';
@@ -205,6 +207,26 @@ test('a tap right after typing is meant, however close to the one before', async
   fireEvent.input(document.body);
   await user.click(screen.getByRole('button', { name: /Mehr/ }));
   await heading('Mehr');
+});
+
+test('what was entered in a form when the page was loaded anew is offered as soon as the collection is there', async () => {
+  const user = userEvent.setup();
+  await open('/sammlung');
+  queryClient.setQueryData(bootstrapQuery.queryKey, bootstrap);
+  act(() => setCollection([sampleRow()]));
+  act(() => router.push('/sammlung/1'));
+  await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+  lookAround();
+  await user.click(await screen.findByRole('radio', { name: 'GD' }));
+  dispatchEvent(new Event('pagehide'));
+  cleanup();
+  router.closeSheet();
+  queryClient.clear();
+
+  fakeServer({ 'GET /api/collection': { rows: [sampleRow()] } });
+  show(<Shell bootstrap={bootstrap} />);
+  await user.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+  expect((await screen.findByRole<HTMLInputElement>('radio', { name: 'GD' })).checked).toBe(true);
 });
 
 test('a new version is offered', async () => {

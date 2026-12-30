@@ -10,7 +10,7 @@ import type { Totals } from '#shared/report/field.ts';
 import { totalsOf } from '#shared/report/totals.ts';
 import { messageOf } from '../../app/api.ts';
 import { pointsSince, RANGES, type Range } from '../../app/history.ts';
-import { historyQuery, valueChangeQuery } from '../../app/queries.ts';
+import { historyQuery, statusQuery, valueChangeQuery } from '../../app/queries.ts';
 import { usePreference } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
 import { HistoryChart } from '../../ui/chart/HistoryChart.tsx';
@@ -20,6 +20,7 @@ import { TabbedPaper } from '../../ui/Paper.tsx';
 import { Change } from '../../ui/Price.tsx';
 import { Waiting } from '../../ui/states.tsx';
 import { reportPath } from '../reports/link.ts';
+import { pricesFrom } from '../settings/when.ts';
 import css from './OverviewScreen.module.css';
 
 const withoutPrice = READY_REPORTS.find(({ id }) => id === 'ohne-preis')!;
@@ -75,19 +76,11 @@ const Since = ({ points, totals, range, from }: SinceProps) => {
 export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
   const [range, setRange] = usePreference<Range>('overview-range', '90');
   const { data: history, error, refetch } = useQuery(historyQuery(null));
+  const { data: status } = useQuery(statusQuery);
   const totals = useMemo(() => totalsOf(rows), [rows]);
   const today = dayOf(new Date());
   const from = range === 'all' ? '0000-01-01' : addDays(today, -Number(range));
   const points = useMemo(() => pointsSince(history ?? [], from), [history, from]);
-  const priceDay = useMemo(
-    () =>
-      rows.reduce<Day | null>(
-        // An own price is from the day it was entered.
-        (latest, { price: { day, origin } }) => (day && origin !== 'own' && day > (latest ?? '') ? day : latest),
-        null,
-      ),
-    [rows],
-  );
 
   return (
     <TabbedPaper tabs={RANGES} active={range} onSelect={setRange} label="Zeitraum">
@@ -124,7 +117,8 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
             </>
           )}
         </span>
-        {priceDay && <span>Preise vom {formatDay(priceDay)}</span>}
+        {/* An empty line keeps the place until the server has answered. */}
+        <span>{(status && pricesFrom(status.games)) ?? '\u00a0'}</span>
       </p>
     </TabbedPaper>
   );

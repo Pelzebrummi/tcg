@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
-import { useAction } from '../../app/action.ts';
-import { createAdder, toastWithUndo } from '../../app/changes.ts';
+import { type About, addCard, collectionStand } from '../../app/attempts.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
 import { fileAway } from '../../ui/fileAway.ts';
@@ -15,6 +14,11 @@ import { EditionField } from './EditionField.tsx';
 import { EntryForm } from './EntryForm.tsx';
 import { SaveBar } from './SaveBar.tsx';
 
+interface Entered {
+  chosen: Chosen;
+  stand: string;
+}
+
 interface AddFormProps extends Omit<AddSheetProps, 'sheet'> {
   request: AddRequest;
 }
@@ -22,25 +26,30 @@ interface AddFormProps extends Omit<AddSheetProps, 'sheet'> {
 const AddForm = ({ request, known, onAdded, autoFocus }: AddFormProps) => {
   // The list forgets which card it was as soon as the sheet slides out.
   const [start] = useState(known);
-  const again = useReturned<Chosen>('add');
-  const [chosen, setChosen] = useState(() => again ?? chosenIn(request));
+  const again = useReturned<Entered>('add');
+  const [chosen, setChosen] = useState(() => again?.chosen ?? chosenIn(request));
+  const [stand] = useState(() => again?.stand ?? collectionStand());
   const form = useDraft(request, start, [chosen, setChosen]);
   const { print, error, isExchanging, reload, editions, draft, isChanged, change, exchange } = form;
   const [isValid, setValid] = useState(true);
-  const [isSaving, run] = useAction();
-  const settle = useUnsaved('add', isChanged && !isSaving ? chosen : null, 'Karte nicht hinzugefügt');
-  const [add] = useState(createAdder);
+  const about: About = { card: `add/${request.printKey}`, stand };
+  const [isSaving, run] = useUnsaved('add', {
+    entered: { chosen, stand } satisfies Entered,
+    isChanged,
+    name: print ? cardName(print) : '',
+    message: 'Karte nicht hinzugefügt',
+    about,
+  });
   const close = useCloseSheet();
   const picture = useRef<HTMLDivElement>(null);
   if (!print || !draft) return error ? <ErrorState error={error} onRetry={reload} /> : <Waiting />;
 
   const variant = print.variants.find(({ key }) => key === draft.variantKey);
   const save = async () => {
-    const result = await add({ ...draft, printKey: print.key });
+    const { tell } = await addCard(about, { ...draft, printKey: print.key });
     fileAway(picture.current);
-    settle();
     close(onAdded);
-    toastWithUndo(`${draft.quantity} × ${cardName(print)} hinzugefügt`, result);
+    tell(cardName(print));
   };
   return (
     <>
@@ -50,7 +59,7 @@ const AddForm = ({ request, known, onAdded, autoFocus }: AddFormProps) => {
         <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
       </div>
       <SheetFooter>
-        <SaveBar market={variant?.price.value} entry={draft}>
+        <SaveBar market={variant?.price} entry={draft}>
           <Button
             kind="primary"
             wide

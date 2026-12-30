@@ -234,7 +234,8 @@ Darauf kommt es an:
   Position in einer Liste. Muss sich ein Schlüssel doch ändern, melde es mit `out.moved(alt, neu)`.
 - **`image` ist der Name des Bildes.** Erlaubt sind A bis Z, a bis z, Ziffern, `-` und `_`, höchstens 100 Zeichen. Sonst
   bricht der Import ab. Kein anderes Spiel darf denselben Namen verwenden, weil die Kartenerkennung ein Bild nur daran
-  wiedererkennt. Produktnummern von TCGplayer passen. Bei anderen Quellen stellst du die `id` des Spiels voran.
+  wiedererkennt. Produktnummern von TCGplayer passen. Bei anderen Quellen stellst du die `id` des Spiels voran. Bilder von
+  Karten im Querformat dürfen quer sein, Kartei zeigt sie ganz.
 - **Lieber kein Preis als ein falscher.** `pairByRank` ordnet nur zu, wenn Anzahl, Namen und Preise zusammenpassen. Sonst
   bleibt die Karte ohne Cardmarket-Preis, und `io.note` zeigt den Grund in der App unter „Daten und Preise“.
 - **Zuordnungen bleiben bestehen.** `knownPairs` liefert die bisherigen. Sie gelten weiter, solange es das Produkt unter

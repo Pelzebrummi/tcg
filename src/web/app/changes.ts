@@ -1,7 +1,7 @@
 import type { BulkPatch, ChangeResult, EntryFields, EntryPatch, NewEntry } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { toast } from '../ui/Toaster.tsx';
-import { ApiFailure, api, isRefused, messageOf, newRequestId } from './api.ts';
+import { ApiFailure, api, isRefused, messageOf } from './api.ts';
 import { collectionQuery, queryClient } from './queries.ts';
 import { showChange, unansweredChanges, withChanges } from './unanswered.ts';
 
@@ -78,16 +78,23 @@ const settle = async (request: Promise<ChangeResult>, forget = () => {}): Promis
   }
 };
 
-export const changeMany = (change: BulkPatch): Promise<ChangeResult> =>
-  settle(api.patch('/api/entries', change, { timeout: 60_000, repeatable: true }));
+export const changeMany = (change: BulkPatch, requestId?: string): Promise<ChangeResult> =>
+  settle(api.patch('/api/entries', change, { timeout: 60_000, repeatable: true, requestId }));
 
 /** Entries that are being deleted. */
 const leaving = new Set<number>();
+/** Entries this device has ever deleted, or tried to. */
+const deleted = new Set<number>();
 /** Whether there is anything to change about an entry: it is neither gone nor about to be. */
 export const isStaying = (id: number): boolean => !leaving.has(id) && rowOf(id) !== undefined;
+/** Whether it was deleted here. Then nobody wants to hear any more what has become of its number. */
+export const isDeleted = (id: number): boolean => deleted.has(id) && !isStaying(id);
 
 export const removeEntries = (ids: number[]): Promise<ChangeResult> => {
-  for (const id of ids) leaving.add(id);
+  for (const id of ids) {
+    leaving.add(id);
+    deleted.add(id);
+  }
   return settle(api.post('/api/entries/remove', { ids }, { timeout: 60_000, repeatable: true }), () => {
     for (const id of ids) leaving.delete(id);
   });
@@ -149,7 +156,7 @@ export interface EntryChange extends Omit<EntryPatch, 'seen'> {
  * Changes one entry. The change is visible at once, and no longer if it fails. Several changes of the same entry are
  * sent one after the other.
  */
-export const changeEntry = (id: number, { seen, ...patch }: EntryChange): Promise<ChangeResult> => {
+export const changeEntry = (id: number, { seen, ...patch }: EntryChange, requestId?: string): Promise<ChangeResult> => {
   const before = rowOf(id);
   const shown = seen ?? before?.updatedAt ?? '';
   // What becomes of an entry when only some of its pieces change, the server decides.
@@ -157,9 +164,14 @@ export const changeEntry = (id: number, { seen, ...patch }: EntryChange): Promis
   const forget = isWhole ? showChange(id, visible(patch)) : undefined;
 
   const run = async () => {
+    if (isDeleted(id)) {
+      // While this one had to wait.
+      forget?.();
+      throw new ApiFailure(404, 'not-found', 'Der Eintrag ist nicht mehr in deiner Sammlung.');
+    }
     const body: EntryPatch = { ...patch, seen: seenBy(id, shown) };
-    const request = api.patch<ChangeResult>(`/api/entries/${id}`, body, { keepalive: true, repeatable: true });
-    const result = await settle(request, forget);
+    const options = { keepalive: true, repeatable: true, requestId };
+    const result = await settle(api.patch(`/api/entries/${id}`, body, options), forget);
     const latest = rowOf(id)?.updatedAt;
     const trail = trails.get(id);
     if (latest) trails.set(id, [...(trail?.at(-1) === body.seen ? trail : [body.seen]), latest]);
@@ -175,28 +187,6 @@ export const changeEntry = (id: number, { seen, ...patch }: EntryChange): Promis
   return result;
 };
 
-/**
- * For a form that adds a card: `const [add] = useState(createAdder)`. However often it is sent, the card counts once.
- *
- * When an answer gets lost, nobody knows whether the card was added. What was sent is therefore kept and sent again
- * exactly like that, which the server counts only once. If the form says something else by then, this first card is
- * taken back, and what the form says now goes out as a request of its own.
- */
-export const createAdder = (): ((card: Omit<NewEntry, 'requestId'>) => Promise<ChangeResult>) => {
-  let sent: NewEntry | null = null;
-  const send = (entry: NewEntry) => settle(api.post('/api/entries', entry, { repeatable: true }));
-  return async (card) => {
-    try {
-      if (sent && JSON.stringify(sent) !== JSON.stringify({ ...card, requestId: sent.requestId })) {
-        const { changeId } = await send(sent);
-        await undoChange(changeId);
-        sent = null;
-      }
-      sent ??= { ...card, requestId: newRequestId() };
-      return await send(sent);
-    } catch (error) {
-      if (isRefused(error)) sent = null;
-      throw error;
-    }
-  };
-};
+/** Forms add a card with addCard in attempts.ts. */
+export const addEntry = (card: Omit<NewEntry, 'requestId'>, requestId: string): Promise<ChangeResult> =>
+  settle(api.post('/api/entries', { ...card, requestId }, { repeatable: true }));

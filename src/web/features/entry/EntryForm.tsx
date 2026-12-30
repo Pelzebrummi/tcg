@@ -1,9 +1,11 @@
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { EntryFields } from '#shared/api.ts';
-import type { PriceInfo, VariantInfo } from '#shared/card.ts';
+import type { VariantInfo } from '#shared/card.ts';
 import { CONDITION_NAMES, CONDITIONS, type Condition, GRADERS } from '#shared/conditions.ts';
 import { dayOf } from '#shared/days.ts';
+import { PRICE_FLAGS } from '#shared/valuation.ts';
 import { useCollection } from '../../app/queries.ts';
 import { Choice, Choices } from '../../ui/Choice.tsx';
 import { cx } from '../../ui/cx.ts';
@@ -18,7 +20,8 @@ import {
   TextArea,
   TextField,
 } from '../../ui/fields.tsx';
-import { Amount } from '../../ui/Price.tsx';
+import { GRADED_NOTE } from '../../ui/Price.tsx';
+import { WorthOf } from '../collection/Worth.tsx';
 import { variantTitle } from './draft.ts';
 import css from './EntryForm.module.css';
 
@@ -33,17 +36,20 @@ const CONDITION_HINTS: Record<Condition, string> = {
 };
 const CONDITION_CODES = CONDITIONS.map((code) => ({ value: code, label: code }));
 
-type Variant = Pick<VariantInfo, 'key' | 'label' | 'stamp' | 'tell'> & { price: Pick<PriceInfo, 'value'> };
+type Variant = Pick<VariantInfo, 'key' | 'label' | 'stamp' | 'tell' | 'price'>;
 
 interface VariantChoiceProps {
   variants: readonly Variant[];
   value: string;
   onChange: (key: string) => void;
+  /** Leaves out that all of them share one price when that is said elsewhere. */
+  withoutNote?: boolean;
 }
 
 /** The versions of a card with how to tell them apart and what each is worth. */
-export const VariantChoice = ({ variants, value, onChange }: VariantChoiceProps) => {
+export const VariantChoice = ({ variants, value, onChange, withoutNote }: VariantChoiceProps) => {
   const name = useId();
+  const isShared = variants.every(({ price }) => price.flags.includes('shared'));
   return (
     <Choices label="Variante">
       {variants.map((variant) => (
@@ -52,11 +58,16 @@ export const VariantChoice = ({ variants, value, onChange }: VariantChoiceProps)
           name={name}
           title={variantTitle(variant)}
           detail={variant.tell}
-          value={<Amount cents={variant.price.value} />}
+          value={<WorthOf price={variant.price} />}
           checked={variant.key === value}
           onChange={() => onChange(variant.key)}
         />
       ))}
+      {isShared && !withoutNote && (
+        <p className={css.note}>
+          <strong>{PRICE_FLAGS.shared.label}.</strong> {PRICE_FLAGS.shared.text}
+        </p>
+      )}
     </Choices>
   );
 };
@@ -94,6 +105,7 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
   const [wrong, setWrong] = useState<readonly string[]>([]);
   const places = usePlaces();
   const more = useId();
+  const details = useRef<HTMLDivElement>(null);
   const report = (field: string) => (isValid: boolean) => {
     const next = isValid ? wrong.filter((name) => name !== field) : [...new Set([...wrong, field])];
     setWrong(next);
@@ -102,6 +114,17 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
   const text = (field: 'grade' | 'location' | 'note' | 'grader') => (typed: string) =>
     onChange({ [field]: typed === '' ? null : typed });
   const graders = [...new Set([...GRADERS, ...(value.grader ? [value.grader] : [])])];
+  const market = variants.find(({ key }) => key === value.variantKey)?.price.value ?? null;
+  // Once said it stays, or the own price would move away under the finger that types it.
+  const [isSaid, setSaid] = useState(false);
+  if (value.grader && value.ownPrice === null && market !== null && !isSaid) setSaid(true);
+  const toggle = () => {
+    // What keeps the form from being saved stays in sight.
+    flushSync(() => setOpen(!isOpen || wrong.length > 0));
+    // Nearest: not at all when they fit already, and never so far that the link above them is gone.
+    const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    details.current!.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'auto' : 'smooth' });
+  };
 
   return (
     <div className={css.form}>
@@ -131,72 +154,67 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
           </Field>
         )}
       </Fields>
-      <button
-        type="button"
-        className={css.more}
-        aria-expanded={isOpen}
-        aria-controls={more}
-        // What keeps the form from being saved stays in sight.
-        onClick={() => setOpen(!isOpen || wrong.length > 0)}
-      >
-        Kaufpreis, Lagerort und mehr
-        <CaretDownIcon className={cx(css.caret, isOpen && css.open)} size={14} weight="bold" aria-hidden />
-      </button>
-      {isOpen && (
-        <div id={more}>
-          <Fields>
-            <Field label="Bezahlt" note="Für ein Stück.">
-              <MoneyField value={value.paid} onChange={(paid) => onChange({ paid })} onValid={report('paid')} />
-            </Field>
-            <Field label="Gekauft am">
-              <DateField value={value.paidOn} max={dayOf(new Date())} onChange={(paidOn) => onChange({ paidOn })} />
-            </Field>
-            <Field label="Lagerort">
-              <TextField
-                value={value.location ?? ''}
-                onChange={text('location')}
-                suggestions={places}
-                placeholder="Zum Beispiel Ordner 1"
-                maxLength={100}
-              />
-            </Field>
-            <Field label="Gegradet von">
-              <Select
-                value={value.grader ?? ''}
-                onChange={(grader) => onChange(grader === '' ? { grader: null, grade: null } : { grader })}
-                options={[
-                  { value: '', label: 'nicht gegradet' },
-                  ...graders.map((name) => ({ value: name, label: name })),
-                ]}
-              />
-            </Field>
-            {value.grader && (
-              <Field label="Note">
+      <div ref={details} className={css.details}>
+        <button type="button" className={css.more} aria-expanded={isOpen} aria-controls={more} onClick={toggle}>
+          Kaufpreis, Lagerort und mehr
+          <CaretDownIcon className={cx(css.caret, isOpen && css.open)} size={14} weight="bold" aria-hidden />
+        </button>
+        {isOpen && (
+          <div id={more}>
+            <Fields>
+              <Field label="Bezahlt" note="Für ein Stück.">
+                <MoneyField value={value.paid} onChange={(paid) => onChange({ paid })} onValid={report('paid')} />
+              </Field>
+              <Field label="Gekauft am">
+                <DateField value={value.paidOn} max={dayOf(new Date())} onChange={(paidOn) => onChange({ paidOn })} />
+              </Field>
+              <Field label="Lagerort">
                 <TextField
-                  value={value.grade ?? ''}
-                  onChange={text('grade')}
-                  inputMode="decimal"
-                  placeholder="Zum Beispiel 9,5"
-                  maxLength={20}
+                  value={value.location ?? ''}
+                  onChange={text('location')}
+                  suggestions={places}
+                  placeholder="Zum Beispiel Ordner 1"
+                  maxLength={100}
                 />
               </Field>
-            )}
-            {!withoutOwnPrice && (
-              <Field label="Eigener Preis" note="Für ein Stück. Zählt statt des Marktpreises.">
-                <MoneyField
-                  withoutZero
-                  value={value.ownPrice}
-                  onChange={(ownPrice) => onChange({ ownPrice })}
-                  onValid={report('ownPrice')}
+              <Field label="Gegradet von" note={value.grader && isSaid && GRADED_NOTE}>
+                <Select
+                  value={value.grader ?? ''}
+                  onChange={(grader) => onChange(grader === '' ? { grader: null, grade: null } : { grader })}
+                  options={[
+                    { value: '', label: 'nicht gegradet' },
+                    ...graders.map((name) => ({ value: name, label: name })),
+                  ]}
                 />
               </Field>
-            )}
-            <Field label="Notiz" stacked>
-              <TextArea value={value.note ?? ''} onChange={text('note')} maxLength={2000} />
-            </Field>
-          </Fields>
-        </div>
-      )}
+              {value.grader && (
+                <Field label="Note">
+                  <TextField
+                    value={value.grade ?? ''}
+                    onChange={text('grade')}
+                    inputMode="decimal"
+                    placeholder="Zum Beispiel 9,5"
+                    maxLength={20}
+                  />
+                </Field>
+              )}
+              {!withoutOwnPrice && (
+                <Field label="Eigener Preis" note="Für ein Stück. Zählt statt des Marktpreises.">
+                  <MoneyField
+                    withoutZero
+                    value={value.ownPrice}
+                    onChange={(ownPrice) => onChange({ ownPrice })}
+                    onValid={report('ownPrice')}
+                  />
+                </Field>
+              )}
+              <Field label="Notiz" stacked>
+                <TextArea value={value.note ?? ''} onChange={text('note')} maxLength={2000} />
+              </Field>
+            </Fields>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

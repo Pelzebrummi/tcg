@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { messageOf } from '../../app/api.ts';
-import { changeEntry, isStaying, toastWithUndo } from '../../app/changes.ts';
+import { changeEntry, isDeleted, isStaying, toastWithUndo } from '../../app/changes.ts';
 import { useOnLeave } from '../../app/screen.ts';
 import { toast } from '../../ui/Toaster.tsx';
 
@@ -28,8 +28,8 @@ export const useQuantity = (row: Pick<CollectionRow, 'id' | 'quantity' | 'update
     drop();
     if (!isStaying(id)) return;
     changeEntry(id, { quantity, seen }).then(
-      (result) => toastWithUndo(`Stückzahl auf ${quantity} geändert`, result),
-      (error: unknown) => toast(messageOf(error), { kind: 'error' }),
+      (result) => isDeleted(id) || toastWithUndo(`Stückzahl auf ${quantity} geändert`, result),
+      (error: unknown) => isDeleted(id) || toast(messageOf(error), { kind: 'error' }),
     );
   }, [id, drop]);
 

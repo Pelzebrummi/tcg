@@ -22,14 +22,10 @@ import { jobsOf } from './jobs.ts';
 import css from './settings.module.css';
 import { signOut } from './signOut.ts';
 import { isBusy, useStatus } from './useStatus.ts';
-import { fromDay } from './when.ts';
+import { pricesFrom } from './when.ts';
 
-/** The oldest prices count, because they are the ones to know about. */
-const priceNews = ({ games, jobs }: Status): string => {
-  if (jobs.some(isBusy)) return 'Wird gerade aktualisiert';
-  const [oldest] = games.flatMap(({ priceDay }) => priceDay ?? []).sort();
-  return oldest ? `Preise ${fromDay(oldest)}` : 'Noch keine Preise';
-};
+const priceNews = ({ games, jobs }: Status): string =>
+  jobs.some(isBusy) ? 'Wird gerade aktualisiert' : (pricesFrom(games) ?? 'Noch keine Preise');
 
 /** How many things the page about data and prices has to say. */
 const hintsOf = (status: Status, metas: readonly GameMeta[]): number => {

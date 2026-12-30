@@ -39,8 +39,8 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `Sheet` | `Sheet`, `SheetFooter`, `useCloseSheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
 | `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage |
 | `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
-| `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte |
-| `Price` | `Amount`, `Change`, `PriceNote` | Beträge, Veränderungen und Herkunft; Namen und Erklärungen der Hinweise stehen in `PRICE_FLAGS` in `src/shared/valuation.ts` |
+| `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte. Ein großes zeigt zuerst das kleine aus der Liste und behält es ohne Verbindung. Eine Karte im Querformat trägt `data-landscape`: In Listen liegt sie in der Mitte ihres Platzes, um eine große nimmt der Platz mit `:has([data-landscape])` ihre Form an |
+| `Price` | `Amount`, `Change`, `PriceNote`, `GRADED_NOTE` | Beträge, Veränderungen und Herkunft, der Satz zu gegradeten Karten; Namen und Erklärungen der Hinweise stehen in `PRICE_FLAGS` in `src/shared/valuation.ts` |
 | `HeroAmount` | `HeroAmount` | Der eine große Betrag einer Karteikarte, wird kleiner statt umzubrechen |
 | `LangBadge` | `LangBadge` | Sprache in zwei Buchstaben |
 | `SwipeRow` | `SwipeRow` | Zusätzliche Wischaktionen, höchstens eine Zeile ist offen. Tastatur und Bildschirmvorleser übergehen sie, deshalb gibt es jede auch auf der Seite dahinter |
@@ -89,8 +89,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
   unten verdeckt.
 - `useKept` behält Filter und Ähnliches, solange die Ansicht im Verlauf liegt, auch wenn iOS die Seite inzwischen neu
-  lädt. Mit einem dritten Wert gehört es zu einer Sache statt zur Ansicht, zum Beispiel zu einem Foto. `usePreference`
-  merkt sich eine Einstellung auf dem Gerät.
+  lädt. Der Wert ist sofort behalten, auch wenn die Ansicht im selben Augenblick verschwindet. Mit einem dritten Wert
+  gehört er zu einer Sache statt zur Ansicht, zum Beispiel zu einem Foto. `usePreference` merkt sich eine Einstellung auf
+  dem Gerät.
 
 ## Daten
 
@@ -99,14 +100,21 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Änderungen nur über `src/web/app/changes.ts`. Danach `toastWithUndo('…', ergebnis)`. Lehnt der Server eine Änderung
   ab, ist die Sammlung schon neu geladen, wenn der Fehler kommt.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
-  fängt Doppeltipps ab und zeigt Fehler an.
+  fängt Doppeltipps ab und zeigt Fehler an. Formulare, in denen etwas verloren gehen kann, nehmen stattdessen
+  `const [isSaving, run] = useUnsaved(…)`.
 - Ein Formular schließt erst nach der Antwort des Servers, mit `useCloseSheet()`. Bis dahin ist es `inert`, und nach
   einem Fehler steht alles noch da. Mit `seen` schickt es den Stand, den es zeigt. So überschreibt es nichts, was
   inzwischen auf einem anderen Gerät gespeichert wurde.
-- Ein Blatt schließt sofort, auch mit Eingaben darin. `useUnsaved` sagt dann, dass nichts gespeichert wurde, und bietet
-  „Zurückholen“ an. Mit `useReturned` beginnt das Formular danach wieder mit dem, was darin stand.
-- Zum Hinzufügen `const [add] = useState(createAdder)`. Damit zählt eine Karte auch dann nur einmal, wenn eine Antwort
-  verloren geht.
+- Ein Blatt schließt sofort, auch mit Eingaben darin und während es speichert. `useUnsaved` sagt dann, dass nichts
+  gespeichert wurde, und bietet „Zurückholen“ an. Scheitert das Speichern erst danach, nennt die Meldung die Karte. Lädt
+  iOS die Seite neu, bietet sie ein offenes Blatt danach einmal mit denselben Worten an. „Zurückholen“ ersetzt das
+  Blatt, das inzwischen offen ist. Mit `useReturned` beginnt das Formular wieder mit dem, was darin stand; eine Ansicht
+  mit einem Formular behält es mit `useKept`.
+- Was ein Formular schickt, geht über `sendOnce(about, …)`, eine neue Karte über `addCard(about, …)`, beide in
+  `src/web/app/attempts.ts`. `about` nennt die Karte und den Stand, den das Formular zeigt. Damit zählt alles nur
+  einmal, auch wenn eine Antwort verloren geht und das Formular neu geöffnet wird. Solange niemand weiß, ob etwas
+  angekommen ist, heißt es „Kartei hat nicht geantwortet“.
+- Was hier gelöscht wurde (`isDeleted`), braucht keine Meldung mehr: Eine wartende Stückzahl dafür fällt einfach weg.
 - Abfragen stehen in `src/web/app/queries.ts`: `collectionQuery`, `historyQuery`, `printQuery`, `scansQuery`,
   `priceHistoryQuery`, `reportsQuery`, `statusQuery`.
 - Namen: `cardName(karte)` in Listen, `fullCardName` mit dem gedruckten Namen in Klammern, wo Platz ist, ebenso
@@ -124,6 +132,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 
 - Tippflächen mindestens 44 × 44 Punkte, Eingaben mindestens 16 Pixel Schrift. Beides bringen die Bausteine mit.
 - Was man antippt, bleibt unter dem Finger. Wächst darüber etwas mit, hilft `Steady`.
+- Was ein Tipp unter sich aufklappt, kommt mit `scrollIntoView({ block: 'nearest' })` in den Blick, und das Angetippte
+  bleibt zu sehen. Ein Feld, das ein Schalter hervorholt, bekommt den Fokus, nur nicht bei `isTouch()`: Dort ginge die
+  Tastatur auf.
 - Liegt eine vergrößerte Tippfläche mit `z-index` über einer Leiste, wird sie beim Drücken über `color` blasser, nie über
   `opacity`: Sonst fällt sie mitten im Tippen hinter die Leiste, und der Tipp geht verloren.
 - `100dvh`, nie `100vh`. Abstand nach unten über `var(--bottom-inset)`.
@@ -174,8 +185,9 @@ sind dichter. Dieselben Ansichten und Adressen, aber mit Tabellen, Mehrfachauswa
 Deutsch, geduzt, kurze Sätze, keine Fachwörter. Ein Knopf sagt, was passiert, und heißt überall gleich: „In die
 Sammlung“, „Speichern“, „Löschen“, „Rückgängig“. Fehler sagen, was los ist und was man tun kann. Leere Listen sagen, wie
 sie sich füllen. Nachgefragt wird nur, wenn sonst etwas verloren ginge. Ein fehlender Preis heißt „kein Preis“ und nie 0
-€. Einen Preis, den man nicht wörtlich nehmen soll, kennzeichnet `WorthOf` überall gleich. Gezählt wird in „Karten“
-(Stücke), verschiedene Karten heißen „verschiedene Karten“.
+€. Einen Preis, den man nicht wörtlich nehmen soll, kennzeichnen `WorthOf` und `SaveBar` überall gleich. Von welchem Tag
+die Preise sind, sagt `pricesFrom`, und es zählt der älteste der Spiele. Gezählt wird in „Karten“ (Stücke), verschiedene
+Karten heißen „verschiedene Karten“.
 
 ## Prüfen
 

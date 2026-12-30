@@ -4,15 +4,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import type { ChangeResult } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { fakeServer, refusal, show } from '../testing.tsx';
-import {
-  applyChange,
-  changeEntry,
-  changeMany,
-  createAdder,
-  removeEntries,
-  toastWithUndo,
-  undoChange,
-} from './changes.ts';
+import { addEntry, applyChange, changeEntry, changeMany, removeEntries, toastWithUndo, undoChange } from './changes.ts';
 import { collectionQuery, queryClient } from './queries.ts';
 import { unansweredChanges, withChanges } from './unanswered.ts';
 
@@ -245,7 +237,7 @@ describe('a refresh of the collection', () => {
 test('adding survives a lost connection without counting twice', async () => {
   fetchMock.mockRejectedValueOnce(new TypeError('Load failed'));
   answers({ rows: [row(9)] });
-  await createAdder()({ printKey: 'pokemon/x/1' });
+  await addEntry({ printKey: 'pokemon/x/1' }, 'a');
   const [first, second] = fetchMock.mock.calls.map(([, init]) => init!.body);
   expect(second).toBe(first);
   expect(rows()[0]!.id).toBe(9);

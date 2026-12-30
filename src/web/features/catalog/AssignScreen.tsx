@@ -9,6 +9,7 @@ import { List } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Screen } from '../../ui/Screen.tsx';
 import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
+import type { AddRequest } from '../entry/draft.ts';
 import { AssignSheet } from './AssignSheet.tsx';
 import { SearchFrame } from './SearchFrame.tsx';
 import { useKeptCardSearch } from './search.ts';
@@ -17,9 +18,9 @@ const TITLE = 'Andere Karte zuordnen';
 
 const Assign = ({ entry }: { entry: CollectionRow }) => {
   const search = useKeptCardSearch({ q: cardName(entry), game: entry.game, lang: entry.lang });
-  const assign = useSheet<string>('assign');
+  const assign = useSheet<AddRequest>('assign');
   const field = useRef<HTMLInputElement>(null);
-  const { set, variant, condition, quantity } = entry;
+  const { set, variant, variantKey, condition, quantity } = entry;
   return (
     <SearchFrame
       title={TITLE}
@@ -37,9 +38,13 @@ const Assign = ({ entry }: { entry: CollectionRow }) => {
         </Paper>
       }
       start={<EmptyState title="Welche Karte ist es?" text="Suche nach dem Namen, dem Set oder der Nummer." />}
-      onPick={({ key }) => assign.open(key)}
+      onPick={({ key }) => assign.open({ printKey: key, variantKey, lang: search.wish.lang || entry.lang })}
     >
-      <AssignSheet sheet={assign} entry={entry} known={search.prints?.find(({ key }) => key === assign.data)} />
+      <AssignSheet
+        sheet={assign}
+        entry={entry}
+        known={search.prints?.find(({ key }) => key === assign.data?.printKey)}
+      />
     </SearchFrame>
   );
 };

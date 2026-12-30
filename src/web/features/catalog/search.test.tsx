@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { JobState, Status } from '#shared/api.ts';
@@ -46,6 +46,14 @@ test('typing asks once for the finished word, not for every letter', async () =>
   expect(onPick.mock.calls[0]![0].key).toBe(samplePrint().key);
 });
 
+test('a price nobody should take at face value is marked in the results as in the collection', async () => {
+  const [normal] = samplePrint().variants;
+  const estimate = { ...normal!, price: { ...normal!.price, flags: ['estimate' as const] } };
+  fakeServer({ [SEARCH]: { prints: [samplePrint({ variants: [estimate] })], next: null } });
+  show(<Search />);
+  expect((await screen.findByText('Schätzung')).parentElement!.textContent).toBe('4,50\u00a0€Schätzung');
+});
+
 test('game and language narrow the results down', async () => {
   const user = userEvent.setup();
   const server = fakeServer({ [SEARCH]: { prints: [samplePrint()], next: null } });
@@ -57,6 +65,20 @@ test('game and language narrow the results down', async () => {
   await user.selectOptions(screen.getByLabelText('Spiel'), 'Pokémon');
   await user.selectOptions(screen.getByLabelText('Sprache'), 'Japanisch');
   await waitFor(() => expect(asked(server.sent(SEARCH).at(-1)!)).toEqual({ offset: '0', game: 'pokemon', lang: 'ja' }));
+});
+
+test('a card printed in several languages carries the one that was chosen', async () => {
+  const user = userEvent.setup();
+  const several = samplePrint({ lang: 'de', langs: ['de', 'ja'] });
+  fakeServer({
+    [SEARCH]: { prints: [several, samplePrint({ key: 'pokemon/german/other/001', name: 'Glut' })], next: null },
+  });
+  show(<Search />);
+  const row = async (name: string) => (await screen.findByText(name)).closest('li')!;
+  expect(within(await row('Flammpfote')).getByText('DE')).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText('Sprache'), 'Japanisch');
+  await waitFor(async () => expect(within(await row('Flammpfote')).getByText('JP')).toBeTruthy());
+  expect(within(await row('Glut')).getByText('DE')).toBeTruthy();
 });
 
 test('without a result there is another way, and a failure can be tried again', async () => {

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 import type { HistoryPoint, JobState, Status, ValueChange } from '#shared/api.ts';
-import { addDays, dayOf, formatDay } from '#shared/days.ts';
+import { addDays, dayOf } from '#shared/days.ts';
 import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
 import { historyQuery, queryClient } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
@@ -28,11 +28,14 @@ test('shows the value of all pieces and names the cards it does not contain', as
   expect(config!.filters).toEqual([{ field: 'price', op: 'known', known: false }]);
 });
 
-test('names the day of the prices from the market, which an own one says nothing about', async () => {
-  fakeServer({ 'POST /api/history': { points: [] } });
-  setCollection([...rows, sampleRow({ id: 4, price: { ...price(700), origin: 'own', day: addDays(SAMPLE_DAY, 3) } })]);
+test('names the day of the oldest prices, as the page "Mehr" does, however new those of single cards are', async () => {
+  const today = dayOf(new Date());
+  const [pokemon, cyberpunk] = firstStart.games.map((game) => ({ ...game, priceDay: today }));
+  const games = [{ ...pokemon!, priceDay: addDays(today, -1) }, cyberpunk!];
+  fakeServer({ 'POST /api/history': { points: [] }, 'GET /api/status': { ...firstStart, games } });
+  setCollection(rows.map((row) => ({ ...row, price: { ...row.price, day: today } })));
   show(<OverviewScreen />);
-  expect(await screen.findByText(`Preise vom ${formatDay(SAMPLE_DAY)}`)).toBeTruthy();
+  expect(await screen.findByText('Preise von gestern')).toBeTruthy();
 });
 
 test('puts the largest movements first, up or down, for all pieces of an entry', async () => {

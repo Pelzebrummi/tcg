@@ -91,7 +91,11 @@ export interface Router {
   holds(key: string): boolean;
   /** Path of the screen that was opened last from this one. */
   openedFrom(place: Place): string | undefined;
-  /** Opens a place again that one has left. When its screen is gone, too, it comes as a new one above the current. */
+  /**
+   * Opens a place again that one has left. Its topmost sheet starts anew; sheets that are open instead close for it.
+   * When its screen is gone, too, it comes back above the current one. A screen that is still open in another tab is
+   * shown there.
+   */
   reopen(was: Place): void;
   openSheet(name: string, data?: unknown): void;
   /** Shows something else on the topmost sheet, or on the one `count` steps back, without a new step. */
@@ -182,6 +186,7 @@ export const createRouter = (
   const remember = () => {
     if (place.sheets.length === 0) scrolls.set(place.key, win.scrollY);
   };
+  const holds = (key: string) => [wayTo(place), ...tabs.values()].some((way) => way.some((step) => step.key === key));
   const correctAddress = (here: Place) => {
     if (here.path !== win.location.pathname) win.history.replaceState(store(here), '', here.path);
   };
@@ -203,10 +208,10 @@ export const createRouter = (
     win.history.pushState(store(next), '', path);
   };
   /** Writes the entry of a new screen above the current one. From a sheet it takes the place of the sheet. */
-  const putAbove = (path: string): Place => {
+  const putAbove = (path: string, key = newKey()): Place => {
     const isFromSheet = place.sheets.length > 0;
     const index = isFromSheet ? place.index : place.index + 1;
-    const next: Place = { path, index, key: newKey(), below: wayTo(place), sheets: [] };
+    const next: Place = { path, index, key, below: wayTo(place), sheets: [] };
     if (isFromSheet) win.history.replaceState(store(next), '', path);
     else addEntry(next, path);
     return next;
@@ -348,18 +353,46 @@ export const createRouter = (
     },
     tab: (path) => changeTab(path, false, true),
     switchTab: (path, anew = false) => changeTab(path, true, anew),
-    holds: (key) => [wayTo(place), ...tabs.values()].some((way) => way.some((step) => step.key === key)),
+    holds,
     openedFrom: ({ key }) => opened.get(key),
     reopen: (was) => {
-      const isHere = place.key === was.key;
-      remember();
-      let next = isHere ? place : putAbove(was.path);
-      const firstGone = was.sheets.findIndex(({ name }, at) => next.sheets[at]?.name !== name);
-      for (const sheet of firstGone < 0 ? [] : was.sheets.slice(firstGone)) {
-        next = { ...next, index: next.index + 1, sheets: [...next.sheets, sheet] };
-        win.history.pushState(store(next), '');
+      const addSheets = (below: Place, sheets: readonly SheetState[]) => {
+        let next = below;
+        for (const sheet of sheets) {
+          next = { ...next, index: next.index + 1, sheets: [...next.sheets, sheet] };
+          win.history.pushState(store(next), '');
+        }
+        return next;
+      };
+      const tab = [...tabs].find(([, way]) => way.at(-1)!.key === was.key)?.[0];
+      if (tab && was.sheets.length === 0) {
+        changeTab(tab, true, false);
+        return;
       }
-      show(next, isHere ? 'none' : 'forward', isHere ? null : 0);
+      remember();
+      if (place.key !== was.key) {
+        // As it was left, with everything its screen remembers.
+        const next = putAbove(was.path, holds(was.key) ? newKey() : was.key);
+        show(addSheets(next, was.sheets), 'forward', scrolls.get(next.key) ?? 0);
+        return;
+      }
+      const isOpen = (at: number) => JSON.stringify(was.sheets[at]) === JSON.stringify(place.sheets[at]);
+      let kept = 0;
+      while (kept < was.sheets.length - 1 && isOpen(kept)) kept++;
+      const lowest = place.index - place.sheets.length + kept;
+      const open = () => {
+        const here = read();
+        if (here.index > lowest) {
+          arrive = open;
+          win.history.go(lowest - here.index);
+          return;
+        }
+        // For a moment without it. Otherwise the form that is open would go on in the sheet of the one that comes back.
+        show(here, 'none', null);
+        show(addSheets(here, was.sheets.slice(kept)), 'none', null);
+      };
+      if (arrive || closing > 0) arrive = open;
+      else open();
     },
     openSheet: (name, data) => {
       remember();

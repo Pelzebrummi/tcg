@@ -21,6 +21,10 @@
 .picture {
   width: min(100%, max(120px, (100dvh - 620px) * 63 / 88));
 }
+/* In landscape format a card reaches as far as the button beside it. */
+.picture:has([data-landscape]) {
+  width: min(100% - 44px, max(168px, 100dvh - 620px) * 88 / 63);
+}
 .facts {
   padding: 5px 16px 8px;
   font-size: var(--size-note);

@@ -34,8 +34,8 @@ export const remembered = <T>(name: string): Map<string, T> => {
 /** The page may be gone in a moment. Last chance to put something into a map. */
 export const beforeSaving = createSignal();
 
-const save = () => {
-  beforeSaving.emit();
+/** Writes the maps down as they are now. */
+export const writeDown = (): void => {
   try {
     const all = Object.fromEntries(Array.from(maps, ([name, map]) => [name, [...map]]));
     sessionStorage.setItem(STORED_AS, JSON.stringify(all, pack));
@@ -43,8 +43,17 @@ const save = () => {
     // Without storage a reload starts with nothing.
   }
 };
+const save = () => {
+  beforeSaving.emit();
+  writeDown();
+};
 addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') return;
+  save();
+  // A number that is still being typed is only taken over in this moment.
+  setTimeout(save);
+});
 
 /** For a new person at the device, and when what is remembered may be the reason for a failure. */
 export const forgetScreens = (): void => {

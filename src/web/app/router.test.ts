@@ -339,17 +339,50 @@ describe('a form that was closed too early', () => {
     expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 1, sheets: [] });
   });
 
-  test('comes with its screen when one is somewhere else by now', () => {
+  test('comes back when a sheet is open again by then, also the same one, which closes for it', () => {
     router.push('/sammlung/7');
+    router.openSheet('list');
+    router.openSheet('edit', { id: 7 });
+    const was = router.place();
+    router.closeSheet();
+    router.openSheet('edit', { id: 7 });
+    router.openSheet('colours');
+    const steps: string[][] = [];
+    router.subscribe(() => steps.push(router.place().sheets.map(({ name }) => name)));
+    router.reopen(was);
+    // Closed in between, so that the form starts anew.
+    expect(steps).toEqual([['list'], ['list', 'edit']]);
+    expect(router.place()).toMatchObject({ index: 3, key: was.key });
+    expect(router.place().sheets[1]).toBe(was.sheets[1]);
+    router.closeSheet(2);
+    expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 1, sheets: [] });
+  });
+
+  test('comes with its screen when one is somewhere else by now, as that was left', () => {
+    router.push('/sammlung/7');
+    win.scrollY = 300;
     router.openSheet('edit', { id: 7 });
     const was = router.place();
     router.tab('/mehr');
     expect(router.holds(was.key)).toBe(false);
     router.reopen(was);
-    expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 2, sheets: was.sheets });
+    expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 2, key: was.key, sheets: was.sheets });
+    expect(win.scrollY).toBe(300);
     router.closeSheet();
     router.back('/');
     expect(router.place().path).toBe('/mehr');
+  });
+
+  test('is shown in its tab when its screen is still open there', () => {
+    router.switchTab('/sammlung');
+    router.push('/suchen/eigene');
+    const was = router.place();
+    router.switchTab('/mehr');
+    router.push('/mehr/daten');
+    router.reopen(was);
+    expect(router.place()).toMatchObject({ path: '/suchen/eigene', index: 1, key: was.key });
+    router.switchTab('/mehr');
+    expect(router.place().path).toBe('/mehr/daten');
   });
 });
 

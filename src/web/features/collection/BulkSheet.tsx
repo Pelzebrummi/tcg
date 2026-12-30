@@ -1,12 +1,14 @@
-import { type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { BulkPatch } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { CONDITION_NAMES, CONDITIONS, GRADERS } from '#shared/conditions.ts';
 import { cardsText } from '#shared/counts.ts';
 import { dayOf } from '#shared/days.ts';
-import { useAction } from '../../app/action.ts';
+import { type About, collectionStand, sendOnce } from '../../app/attempts.ts';
 import { changeMany, toastWithUndo } from '../../app/changes.ts';
 import { useSettings } from '../../app/queries.ts';
+import { isTouch } from '../../app/screen.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
 import {
@@ -21,6 +23,7 @@ import {
   TextArea,
   TextField,
 } from '../../ui/fields.tsx';
+import { GRADED_NOTE } from '../../ui/Price.tsx';
 import { Sheet, type SheetControl, SheetFooter, useCloseSheet } from '../../ui/Sheet.tsx';
 import { usePlaces } from '../entry/EntryForm.tsx';
 import css from './BulkSheet.module.css';
@@ -44,6 +47,7 @@ type Part = keyof typeof PARTS;
 interface Entered extends Bulk {
   on: ReadonlySet<Part>;
   values: Values;
+  stand: string;
 }
 
 /** The value that all chosen entries have in common. */
@@ -69,12 +73,27 @@ const Switched = ({ label, isOn, onSwitch, children }: SwitchedProps) => (
   </>
 );
 
+const FIELDS = 'input:not([type=radio]), input:checked, select, textarea';
+
+/** Goes on to the field that a switch has just brought up, so that one can type at once. A phone keeps its keyboard away. */
+const goOn = ({ target, currentTarget: form }: FormEvent<HTMLElement>) => {
+  if (isTouch() || !(target as Element).matches('[role=switch]:checked')) return;
+  // Only this brings up the field.
+  flushSync(() => {});
+  const fields = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(FIELDS)];
+  const next = fields[fields.indexOf(target as HTMLInputElement) + 1]!;
+  next.focus();
+  // The new entry replaces the one that all cards have in common.
+  if ('select' in next) next.select();
+};
+
 const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: () => void }) => {
   const { defaultCondition } = useSettings();
   const places = usePlaces();
-  const [isSaving, run] = useAction();
   const close = useCloseSheet();
   const again = useReturned<Entered>('bulk');
+  // The cards it was opened for. Others are chosen as soon as it has to give way to a form that comes back.
+  const [{ ids, stand }] = useState(() => again ?? { ids: rows.map(({ id }) => id), stand: collectionStand() });
   const [on, setOn] = useState<ReadonlySet<Part>>(again?.on ?? new Set());
   const [wrong, setWrong] = useState<ReadonlySet<Part>>(new Set());
   const [values, setValues] = useState<Values>(
@@ -91,8 +110,15 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
         quantity: common(rows, 'quantity') ?? 1,
       },
   );
-  const entered: Entered | null = on.size > 0 && !isSaving ? { ids: rows.map(({ id }) => id), on, values } : null;
-  const settle = useUnsaved('bulk', entered, 'Änderungen nicht gespeichert');
+  const cards = cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0));
+  const about: About = { card: `bulk/${ids}`, stand };
+  const [isSaving, run] = useUnsaved('bulk', {
+    entered: { ids, on, values, stand } satisfies Entered,
+    isChanged: on.size > 0,
+    name: cards,
+    message: 'Änderungen nicht gespeichert',
+    about,
+  });
   const change = (changes: Partial<Values>) => setValues((now) => ({ ...now, ...changes }));
   const report = (part: Part) => (isValid: boolean) =>
     setWrong((now) => (isValid ? now.difference(new Set([part])) : now.union(new Set([part]))));
@@ -109,15 +135,14 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
     const patch: BulkPatch['patch'] = Object.fromEntries(fields.map((field) => [field, values[field]]));
     const results = await inParts(
       rows.map(({ id }) => id),
-      (ids) => changeMany({ ids, patch }),
+      (part) => sendOnce(about, { ids: part, patch }, changeMany),
     );
-    settle();
     close(onSaved);
-    toastWithUndo(`${cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0))} geändert`, ...results);
+    toastWithUndo(`${cards} geändert`, ...results);
   };
 
   return (
-    <div className={css.form}>
+    <div className={css.form} inert={isSaving} onChange={goOn}>
       <p className={css.hint}>Geändert wird nur, was du einschaltest. Ein leeres Feld löscht die Angabe.</p>
       <Fields>
         <Switched label="Zustand" {...part('condition')}>
@@ -147,7 +172,7 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
           </Field>
         </Switched>
         <Switched label="Grading" {...part('grading')}>
-          <Field label="Gegradet von">
+          <Field label="Gegradet von" note={values.grader && GRADED_NOTE}>
             <Select
               value={values.grader ?? ''}
               onChange={(grader) => change(grader ? { grader } : { grader: null, grade: null })}

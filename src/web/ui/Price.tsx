@@ -50,6 +50,9 @@ export const formatPercent = (share: number): string => percentFormat.format(sha
 export const deductionNote = (percent: number): string | null =>
   percent < 100 ? `mit ${100 - percent} % Abschlag für den Zustand` : null;
 
+/** What to know about the market price of a graded card. */
+export const GRADED_NOTE = 'Der Marktpreis gilt für ungegradete Karten, ein eigener Preis hat Vorrang.';
+
 const ORIGINS = { own: 'Eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' } as const;
 
 /** Where a price comes from and what to know about it, in one line. */

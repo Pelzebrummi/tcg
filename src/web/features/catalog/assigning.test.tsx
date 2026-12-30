@@ -55,6 +55,26 @@ test('an entry moves to the picked card and merges with the one that is already 
   await waitFor(() => expect(fake.sent('POST /api/changes/5/undo')).toHaveLength(1));
 });
 
+test('the language chosen above the search goes with the card, without a choice the one of the entry stays', async () => {
+  const user = userEvent.setup();
+  const heist = samplePrint({ key: 'cyberpunk/retail/070', game: 'cyberpunk', lang: 'en', langs: ['en', 'fr'] });
+  fakeServer({ 'GET /api/catalog/search': { prints: [heist], next: null }, 'GET /api/catalog/print': heist });
+  const variantKey = heist.variants[0]!.key;
+  setCollection([sampleRow({ id: 7, game: 'cyberpunk', lang: 'en', printKey: heist.key, variantKey })]);
+  start();
+  const pick = async (lang: string) => {
+    await user.selectOptions(screen.getByLabelText('Sprache'), lang);
+    await user.click((await screen.findAllByRole('button', { name: /Flammpfote/ })).at(-1)!);
+    const sheet = within(await screen.findByRole('dialog'));
+    return (await sheet.findByLabelText<HTMLSelectElement>('Sprache')).selectedOptions[0]!.textContent;
+  };
+  expect(await pick('Französisch')).toBe('Französisch');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zuordnen' }).disabled).toBe(false);
+  act(() => router.closeSheet());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  expect(await pick('Alle Sprachen')).toBe('Englisch');
+});
+
 test('a card entered by hand is linked once the catalogue knows it', async () => {
   const user = userEvent.setup();
   const byHand = sampleRow({ id: 7, printKey: 'manual/x', variantKey: 'standard', name: 'Glutschweif', ownPrice: 900 });

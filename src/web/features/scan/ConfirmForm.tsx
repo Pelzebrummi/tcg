@@ -77,7 +77,7 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
       <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
       <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
       <SheetFooter>
-        <SaveBar market={variant?.price.value} entry={draft}>
+        <SaveBar market={variant?.price} entry={draft}>
           <Button kind="primary" wide busy={isSaving} disabled={!isReady} autoFocus={wide} onClick={save}>
             In die Sammlung
           </Button>

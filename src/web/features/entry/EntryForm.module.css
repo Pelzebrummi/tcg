@@ -1,6 +1,17 @@
-.form {
+.form,
+.details {
   display: grid;
   gap: 16px;
+}
+.details {
+  scroll-margin-block: 8px 16px;
+}
+
+.note {
+  padding: 9px 16px 11px;
+  border-top: 1px solid var(--ruling);
+  font-size: var(--size-note);
+  text-wrap: pretty;
 }
 
 .more {

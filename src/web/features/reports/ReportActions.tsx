@@ -24,7 +24,7 @@ import { viewPath } from './link.ts';
 import { contentsOf, suggestedName } from './names.ts';
 import css from './ReportActions.module.css';
 import { SaveForm } from './SaveForm.tsx';
-import { createReport, overwriteReport, removeReport, renameReport } from './savedReports.ts';
+import { createReport, overwriteReport, removeReport, renameReport, useSavedReports } from './savedReports.ts';
 import { type View, viewOf } from './view.ts';
 
 export interface ReportActionsProps {
@@ -54,6 +54,7 @@ export const ReportActions = ({ view, name, saved, isChanged, isEmpty }: ReportA
   const wide = useWide();
   const fields = useReportFields();
   const { rows } = useCollection();
+  const { isLoaded } = useSavedReports();
   const sheet = useSheet<Page>('aktionen');
   const [isRunning, run] = useAction();
   const { config } = view;
@@ -170,17 +171,22 @@ export const ReportActions = ({ view, name, saved, isChanged, isEmpty }: ReportA
       onDone={sheet.close}
     />
   );
+  // An own report is only recognised as one when the list of them has arrived.
+  const save = (saved ? isChanged : isLoaded || view.saved === null) && (
+    <Button
+      kind={wide ? 'secondary' : 'plain'}
+      busy={isRunning}
+      onClick={() => (saved ? void overwrite(saved) : sheet.open('save'))}
+    >
+      Speichern
+    </Button>
+  );
   return (
     <>
       {wide ? (
         <div className={css.buttons}>
           <ExportButtons title={name} config={config} disabled={isEmpty} />
-          {!saved && <Button onClick={() => sheet.open('save')}>Speichern</Button>}
-          {saved && isChanged && (
-            <Button busy={isRunning} onClick={() => void overwrite(saved)}>
-              Speichern
-            </Button>
-          )}
+          {save}
           {saved && (
             <IconButton
               label="Mehr zu dieser Auswertung"
@@ -190,7 +196,11 @@ export const ReportActions = ({ view, name, saved, isChanged, isEmpty }: ReportA
           )}
         </div>
       ) : (
-        <IconButton label="Speichern und teilen" icon={<ExportIcon size={24} />} onClick={() => sheet.open('menu')} />
+        <>
+          {/* A group is part of its report. The menu keeps it as one of its own. */}
+          {view.opened.length === 0 && save}
+          <IconButton label="Speichern und teilen" icon={<ExportIcon size={24} />} onClick={() => sheet.open('menu')} />
+        </>
       )}
       <Sheet sheet={sheet} title={(page) => TITLES[page]} shape="dialog">
         {(page) => pages[page]()}

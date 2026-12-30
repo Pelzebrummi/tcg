@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { ReportChange, ReportInput, SavedReport } from '#shared/api.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { isSame } from '#shared/report/same.ts';
-import { api, messageOf } from '../../app/api.ts';
+import { api, isRefused, messageOf } from '../../app/api.ts';
 import { queryClient, reportsQuery } from '../../app/queries.ts';
 import { toast } from '../../ui/Toaster.tsx';
 
@@ -39,10 +39,27 @@ const toastWithUndo = (text: string, undo: () => Promise<unknown>): void =>
     },
   });
 
+/** A new report that was sent without an answer. Nobody knows whether it is stored. */
+let unanswered: ReportInput | null = null;
+
+const findStored = async (input: ReportInput): Promise<SavedReport | undefined> => {
+  const reports = await queryClient.fetchQuery({ ...reportsQuery, staleTime: 0 });
+  return reports.find(({ name, config }) => isSame({ name, config }, input));
+};
+
 export const createReport = async (input: ReportInput): Promise<SavedReport> => {
-  const created = await api.post<SavedReport>('/api/reports', input);
-  await update((reports) => [...reports, created]);
-  return created;
+  try {
+    const stored = isSame(unanswered, input) ? await findStored(input) : undefined;
+    const created = stored ?? (await api.post<SavedReport>('/api/reports', input));
+    unanswered = null;
+    await update((reports) => [...reports.filter(({ id }) => id !== created.id), created]);
+    return created;
+  } catch (error) {
+    unanswered = isRefused(error) ? null : input;
+    // The form says whether there is a report with this name by now.
+    void queryClient.invalidateQueries({ queryKey: reportsQuery.queryKey });
+    throw error;
+  }
 };
 
 /** What the own reports contained when this device last showed them unchanged, or saved them. */

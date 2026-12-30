@@ -1,6 +1,6 @@
 import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, onTestFinished, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { CollectionRow } from '#shared/card.ts';
 import { cardsText } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
@@ -11,6 +11,7 @@ import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
 import { usePreference } from '../../app/screen.ts';
 import { type Call, fakeServer, refusal, setCollection, show } from '../../testing.tsx';
+import { GRADED_NOTE } from '../../ui/Price.tsx';
 import type { Arrangement } from './arrange.ts';
 import CollectionScreen from './CollectionScreen.tsx';
 
@@ -229,6 +230,58 @@ test('a form for several cards that was closed too early comes back with the sam
   expect((await screen.findByLabelText<HTMLInputElement>('Neuer Lagerort')).value).toBe('Ordner 9');
   expect(screen.getByRole('dialog').textContent).toContain(`${title} bearbeiten`);
   expect(title).toMatch(/^\d+ Karten$/);
+
+  // Also when the form is open for others by then.
+  act(() => router.closeSheet());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  fireEvent.click(within(row(tableIds()[0]!)).getByRole('checkbox'));
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  await screen.findByRole('switch', { name: 'Lagerort' });
+  fireEvent.click(screen.getByRole('button', { name: 'Zurückholen' }));
+  expect((await screen.findByLabelText<HTMLInputElement>('Neuer Lagerort')).value).toBe('Ordner 9');
+  expect(screen.getByRole('dialog').textContent).toContain(`${title} bearbeiten`);
+});
+
+test('a form for several cards cannot be changed while it is saving', async () => {
+  fakeServer({ 'PATCH /api/entries': () => new Promise(() => {}) });
+  open(few);
+  press('a', { ctrlKey: true });
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  const more = await screen.findByRole('switch', { name: 'Notiz' });
+  fireEvent.click(screen.getByRole('switch', { name: 'Lagerort' }));
+  expect(more.closest('[inert]')).toBe(null);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(more.closest('[inert]')).toBeTruthy());
+});
+
+test('whoever marks several cards as graded learns that the market price is not for those', async () => {
+  const user = userEvent.setup();
+  fakeServer();
+  open(few);
+  press('a', { ctrlKey: true });
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  await user.click(await screen.findByRole('switch', { name: 'Grading' }));
+  expect(screen.queryByText(GRADED_NOTE)).toBe(null);
+  await user.selectOptions(screen.getByLabelText('Gegradet von'), 'PSA');
+  expect(screen.getByText(GRADED_NOTE)).toBeTruthy();
+});
+
+test('one types at once into the field a switch has brought up, but a phone keeps its keyboard away', async () => {
+  const user = userEvent.setup();
+  fakeServer();
+  open(few.map((card) => ({ ...card, location: 'Ordner Blau' })));
+  press('a', { ctrlKey: true });
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  await user.click(await screen.findByRole('switch', { name: 'Lagerort' }));
+  await user.keyboard('Ordner Gelb');
+  expect(screen.getByLabelText<HTMLInputElement>('Neuer Lagerort').value).toBe('Ordner Gelb');
+  await user.click(screen.getByRole('switch', { name: 'Zustand' }));
+  expect(document.activeElement).toBe(screen.getByRole('radio', { checked: true }));
+
+  const touch = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+  await user.click(screen.getByRole('switch', { name: 'Notiz' }));
+  expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Notiz' }));
+  touch.mockRestore();
 });
 
 describe('without the detour over its page', () => {

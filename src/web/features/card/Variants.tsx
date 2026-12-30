@@ -21,7 +21,8 @@ export const Variants = ({ variants, value, onChange }: VariantsProps) => {
   const shown = isLong && !isAll ? variants.filter(({ key }, i) => i < FEW || key === value) : variants;
   return (
     <div className={css.variants}>
-      <VariantChoice variants={shown} value={value} onChange={onChange} />
+      {/* The price right below explains itself. */}
+      <VariantChoice variants={shown} value={value} onChange={onChange} withoutNote />
       {isLong && (
         <Button kind="plain" onClick={() => setAll(!isAll)}>
           {isAll ? 'Weniger zeigen' : `Alle ${variants.length} Varianten zeigen`}

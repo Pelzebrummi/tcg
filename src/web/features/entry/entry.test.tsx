@@ -14,6 +14,7 @@ import {
   settings,
   show,
 } from '../../testing.tsx';
+import { GRADED_NOTE } from '../../ui/Price.tsx';
 import { AddSheet } from './AddSheet.tsx';
 import { type AddRequest, draftOf, editionsOf } from './draft.ts';
 import { type EditRequest, EditSheet } from './EditSheet.tsx';
@@ -178,6 +179,28 @@ describe('adding a card', () => {
     expect(changed).not.toBe(first);
   });
 
+  test('counts once as well when its form is opened anew, and nothing is said that nobody knows', async () => {
+    const user = userEvent.setup();
+    const lost = () => new Response('Bad gateway', { status: 502 });
+    const server = fakeServer({ [PRINT]: german, 'POST /api/entries': lost });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await user.click(await openForm('In die Sammlung'));
+    await screen.findByText(/nicht bereit/);
+    act(() => router.closeSheet());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(await screen.findByText('Kartei hat nicht geantwortet')).toBeTruthy();
+    expect(screen.queryByText('Karte nicht hinzugefügt')).toBe(null);
+    // The next refresh shows that it had arrived.
+    act(() => setCollection([sampleRow()]));
+    server.on('POST /api/entries', result([sampleRow()]));
+    lookAround();
+    await user.click(await openForm('In die Sammlung'));
+    expect(await screen.findByText('1 × Flammpfote war schon hinzugefügt')).toBeTruthy();
+    const [first, again] = server.sent('POST /api/entries').map(({ body }) => body);
+    expect(again).toEqual(first);
+  });
+
   test('a form closed too early comes back with card, condition and number', async () => {
     const user = userEvent.setup();
     const japanese = samplePrint({ key: 'pokemon/japanese/testset/005', langs: ['ja'], siblings: [] });
@@ -233,6 +256,62 @@ describe('adding a card', () => {
     await user.click(screen.getByRole('radio', { name: 'PL' }));
     expect(screen.getByText('1,58 €')).toBeTruthy();
     expect(screen.getByText('mit 65 % Abschlag für den Zustand')).toBeTruthy();
+  });
+
+  test('an estimate is marked where it is chosen and beside the button, until an own price counts', async () => {
+    const user = userEvent.setup();
+    const [normal, reverse] = german.variants;
+    const estimate = { ...normal!, price: { ...normal!.price, flags: ['estimate' as const] } };
+    fakeServer({ [PRINT]: samplePrint({ variants: [estimate, reverse!] }) });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await openForm('In die Sammlung');
+    expect(screen.getAllByText('Schätzung')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' }));
+    await user.type(screen.getByLabelText('Eigener Preis'), '5');
+    expect(screen.getAllByText('Schätzung')).toHaveLength(1);
+  });
+
+  test('one price for all editions is said once, below the variants', async () => {
+    const variants = german.variants.map((variant) => ({
+      ...variant,
+      price: { ...variant.price, flags: ['shared' as const] },
+    }));
+    fakeServer({ [PRINT]: samplePrint({ variants }) });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await openForm('In die Sammlung');
+    expect(screen.getByText('Ein Preis für alle Auflagen.').closest('fieldset')).toBeTruthy();
+  });
+
+  test('for a graded card the form says that the market price is not for those, and moves nothing while one types', async () => {
+    const user = userEvent.setup();
+    fakeServer({ [PRINT]: german });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await openForm('In die Sammlung');
+    await user.click(screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' }));
+    expect(screen.queryByText(GRADED_NOTE)).toBe(null);
+    await user.selectOptions(screen.getByLabelText('Gegradet von'), 'PSA');
+    expect(screen.getByText(GRADED_NOTE)).toBeTruthy();
+    await user.type(screen.getByLabelText('Eigener Preis'), '900');
+    expect(screen.getByText(GRADED_NOTE)).toBeTruthy();
+  });
+
+  test('the further fields come into view when they are opened, with the link above them', async () => {
+    const user = userEvent.setup();
+    fakeServer({ [PRINT]: german });
+    setCollection([]);
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    onTestFinished(() => scroll.mockRestore());
+    show(<Add request={{ printKey: german.key }} />);
+    await openForm('In die Sammlung');
+    expect(scroll).not.toHaveBeenCalled();
+    const link = screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' });
+    await user.click(link);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', behavior: 'smooth' });
+    const shown = scroll.mock.contexts[0] as Element;
+    expect([link, screen.getByLabelText('Notiz')].every((part) => shown.contains(part))).toBe(true);
   });
 
   test('another language exchanges the card and keeps the rest', async () => {
@@ -376,6 +455,15 @@ describe('editing an entry', () => {
     expect(screen.queryByText(/Abschlag/)).toBe(null);
   });
 
+  test('with an own price has nothing to say about the market price of a graded card', async () => {
+    fakeServer({ [PRINT]: german });
+    setCollection([{ ...row, grader: 'PSA', grade: '9', ownPrice: 9000 }]);
+    show(<Edit id={7} />);
+    await openForm('Speichern');
+    expect(screen.getByLabelText<HTMLSelectElement>('Gegradet von').value).toBe('PSA');
+    expect(screen.queryByText(GRADED_NOTE)).toBe(null);
+  });
+
   test('of some pieces names their number and hides the quantity', async () => {
     const user = userEvent.setup();
     const server = fakeServer({ [PRINT]: german, 'PATCH /api/entries/7': result([row]) });
@@ -390,6 +478,31 @@ describe('editing an entry', () => {
     await user.click(save);
     await waitFor(() => expect(server.sent('PATCH /api/entries/7')).toHaveLength(1));
     expect(server.sent('PATCH /api/entries/7')[0]!.body).toEqual({ condition: 'PO', count: 3, seen: row.updatedAt });
+  });
+
+  test('of some pieces counts once after a lost answer', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ [PRINT]: german, [PATCH]: () => new Response('Bad gateway', { status: 502 }) });
+    const requests = vi.spyOn(globalThis, 'fetch');
+    setCollection([row]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    const part = screen.getByText('Gilt für').parentElement!;
+    await user.click(within(part).getByRole('button', { name: 'Eins weniger' }));
+    await user.click(screen.getByRole('radio', { name: 'GD' }));
+    await user.click(save);
+    await screen.findByText(/nicht bereit/);
+    // It had arrived. The entry has one piece less by now, and the server would refuse a new change.
+    const stored = [{ ...row, quantity: 1, updatedAt: '2026-12-29T18:00:00.000Z' }, sampleRow({ id: 8, quantity: 3 })];
+    act(() => setCollection(stored));
+    server.on(PATCH, result(stored));
+    lookAround();
+    await user.click(save);
+    expect(await screen.findByText('3 von 4 geändert')).toBeTruthy();
+    const sent = requests.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([, init]) => init!);
+    const [first, again] = sent.map(({ headers, body }) => [new Headers(headers).get('idempotency-key'), body]);
+    expect(first![0]).toBeTruthy();
+    expect(again).toEqual(first);
   });
 
   test('comes back when it was closed before it was saved, but not when nothing was entered', async () => {
