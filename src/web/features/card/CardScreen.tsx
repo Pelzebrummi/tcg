@@ -32,9 +32,10 @@ interface CardProps {
   error: unknown;
   reload: () => void;
   isMoved: boolean;
+  lang: string | null;
 }
 
-const Card = ({ print, detail, error, reload, isMoved }: CardProps) => {
+const Card = ({ print, detail, error, reload, isMoved, lang }: CardProps) => {
   const back = useBack();
   const add = useSheet<AddRequest>('add');
   const [chosen, setChosen] = useKept<string | null>('variant', null);
@@ -62,7 +63,11 @@ const Card = ({ print, detail, error, reload, isMoved }: CardProps) => {
         }
         actions={
           <SaveBar market={variant.price}>
-            <Button kind="primary" wide onClick={() => add.open({ printKey: print.key, variantKey: variant.key })}>
+            <Button
+              kind="primary"
+              wide
+              onClick={() => add.open({ printKey: print.key, variantKey: variant.key, lang })}
+            >
               In die Sammlung
             </Button>
           </SaveBar>
@@ -103,13 +108,19 @@ const Card = ({ print, detail, error, reload, isMoved }: CardProps) => {
   );
 };
 
+export interface CardScreenProps {
+  printKey: string;
+  /** The language one has looked for, see cardPath. */
+  lang?: string;
+}
+
 /** A card of the catalogue: what it looks like, what it is worth, and where it is in the collection. */
-export default function CardScreen({ printKey }: { printKey: string }) {
+export default function CardScreen({ printKey, lang = '' }: CardScreenProps) {
   const { print, detail, error, reload } = useCard(printKey);
   const back = useBack();
   if (print) {
     const isMoved = print.key !== printKey;
-    return <Card print={print} detail={detail} error={error} reload={reload} isMoved={isMoved} />;
+    return <Card print={print} detail={detail} error={error} reload={reload} isMoved={isMoved} lang={lang || null} />;
   }
   return (
     <Screen title="Karte" back={back}>

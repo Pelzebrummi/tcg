@@ -504,8 +504,12 @@ export const matchPath = (pattern: string, path: string): Params | null => {
   return given.length === wanted.length ? params : null;
 };
 
-/** Address of a card in the catalogue. Print keys contain slashes, which stay readable. */
-export const cardPath = (printKey: string): string => `/karte/${printKey.split('/').map(encodeURIComponent).join('/')}`;
+/**
+ * Address of a card in the catalogue. Print keys contain slashes, which stay readable. `lang` is the language one has
+ * looked for, for a card that exists in several.
+ */
+export const cardPath = (printKey: string, lang?: string): string =>
+  `${lang ? `/suchen/karte/${lang}` : '/karte'}/${printKey.split('/').map(encodeURIComponent).join('/')}`;
 
 /** Address of a set. Its key looks like that of a card. */
 export const setPath = (setKey: string): string => `/sets/${setKey.split('/').map(encodeURIComponent).join('/')}`;

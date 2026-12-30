@@ -4,7 +4,8 @@ import { describe, expect, test, vi } from 'vitest';
 import type { PriceInfo, PrintDetail } from '#shared/card.ts';
 import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
 import { queryClient } from '../../app/queries.ts';
-import { cardPath, router } from '../../app/router.ts';
+import { cardPath, matchPath, router } from '../../app/router.ts';
+import { ROUTES, RouteScreen } from '../../app/routes.tsx';
 import { type Call, fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
 import CardScreen from './CardScreen.tsx';
 
@@ -55,6 +56,21 @@ test('choosing a variant changes the picture, the price, its history and what is
   const sheet = await screen.findByRole('dialog', { name: 'Hinzufügen' });
   const chosen = await within(sheet).findByRole<HTMLInputElement>('radio', { name: /Reverse Holo/ });
   expect(chosen.checked).toBe(true);
+});
+
+test('from a search in one language, a card that exists in several is added in that one', async () => {
+  const user = userEvent.setup();
+  server({ ...print, langs: ['de', 'en'], siblings: [] });
+  const path = cardPath(print.key, 'en');
+  router.replace(path);
+  const at = ROUTES.map((route) => ({ route, params: matchPath(route.path, path) })).find(({ params }) => params)!;
+  await act(at.route.load);
+  show(<RouteScreen route={at.route} params={at.params!} />);
+  await user.click(await screen.findByRole('button', { name: 'In die Sammlung' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Hinzufügen' }));
+  expect((await sheet.findByRole<HTMLSelectElement>('combobox', { name: 'Sprache' })).selectedOptions[0]!.text).toBe(
+    'Englisch',
+  );
 });
 
 describe('prices', () => {

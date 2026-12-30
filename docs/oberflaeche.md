@@ -71,7 +71,7 @@ Alles in `src/web/app/router.ts`. Jede Ansicht und jedes Blatt ist ein Schritt i
 die Wischgeste vom linken Rand immer genau das Oberste.
 
 - `<Link to>` und `router.push(path)` öffnen eine Ansicht, `cardPath(key)` baut die Adresse einer Karte,
-  `setPath(key)` die eines Sets.
+  `setPath(key)` die eines Sets. Wer nach einer Sprache gesucht hat, gibt sie mit: `cardPath(key, lang)`.
 - `const edit = useSheet<Daten>('name')`, dazu `<Sheet sheet={edit} title="…">{(daten) => …}</Sheet>` und
   `edit.open(daten)`. Die Daten müssen klein und serialisierbar sein, am besten nur eine Id. Ein zweites `open` auf
   demselben Blatt führt darin eine Seite tiefer, mit Zurück-Knopf; `title` darf deshalb eine Funktion der Daten sein.
@@ -103,6 +103,10 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   hat. Was der Server aus der Sammlung ableitet, wird dann mit neu geladen und steht deshalb in `isDerived`.
 - Änderungen nur über `src/web/app/changes.ts`. Danach `toastWithUndo('…', ergebnis)`. Lehnt der Server eine Änderung
   ab, ist die Sammlung schon neu geladen, wenn der Fehler kommt.
+- Meldungen liegen übereinander, zu sehen ist die neueste. Ist sie weg, kommt eine mit Knopf darunter für den Rest ihrer
+  Zeit wieder; mit `isKept` bleibt ihr dafür eine Minute, weil sonst etwas verloren wäre. Mit `waits` erscheint eine
+  erst, wenn es an den anderen nichts mehr zu tun gibt. Solange jemand auf den Knopf zeigt oder die App im Hintergrund
+  ist, läuft keine Zeit ab.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
   fängt Doppeltipps ab und zeigt Fehler an. Formulare, in denen etwas verloren gehen kann, nehmen stattdessen
   `const [isSaving, run] = useUnsaved(…)`.
@@ -110,15 +114,18 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   einem Fehler steht alles noch da. Mit `seen` schickt es den Stand, den es zeigt. So überschreibt es nichts, was
   inzwischen auf einem anderen Gerät gespeichert wurde.
 - Ein Blatt schließt sofort, auch mit Eingaben darin und während es speichert. `useUnsaved` sagt dann, dass nichts
-  gespeichert wurde, und bietet „Zurückholen“ an. Scheitert das Speichern erst danach, nennt die Meldung die Karte. Lädt
-  iOS die Seite neu, bietet sie ein offenes Blatt danach einmal mit denselben Worten an. „Zurückholen“ ersetzt das
-  Blatt, das inzwischen offen ist. Mit `useReturned` beginnt das Formular wieder mit dem, was darin stand; eine Ansicht
-  mit einem Formular behält es mit `useKept`.
+  gespeichert wurde, nennt die Karte und bietet „Zurückholen“ an. Lädt iOS die Seite neu, kommt danach einmal alles
+  wieder, was gerade angeboten wurde, dazu das Blatt, das offen war. „Zurückholen“ ersetzt das Blatt, das inzwischen
+  offen ist. Mit `useReturned` beginnt das Formular wieder mit dem, was darin stand; eine Ansicht mit einem Formular
+  behält es mit `useKept`.
 - Was ein Formular schickt, geht über `sendOnce(about, …)`, eine neue Karte über `addCard(about, …)`, beide in
-  `src/web/app/attempts.ts`. `about` nennt die Karte und den Stand, den das Formular zeigt. Damit zählt alles nur
-  einmal, auch wenn eine Antwort verloren geht und das Formular neu geöffnet wird. Solange niemand weiß, ob etwas
-  angekommen ist, heißt es „Kartei hat nicht geantwortet“.
-- Was hier gelöscht wurde (`isDeleted`), braucht keine Meldung mehr: Eine wartende Stückzahl dafür fällt einfach weg.
+  `src/web/app/attempts.ts`. `about` nennt die Karte und den Stand, den das Formular zeigt. Ihn hält das Formular fest,
+  wenn es sich öffnet, denn ein neuer Stand macht aus demselben Versuch einen zweiten. So zählt alles nur einmal, auch
+  wenn eine Antwort verloren geht und das Formular neu geöffnet wird. Hat jemand nach einer verlorenen Antwort alles
+  wieder so gestellt, wie es war, nimmt `takeBackLost(about, …)` zurück, was vielleicht doch angekommen ist. Solange
+  niemand weiß, ob etwas angekommen ist, heißt es „Kartei hat nicht geantwortet“.
+- Was hier gelöscht wurde (`isDeleted`), braucht keine Meldung mehr: Eine wartende Stückzahl dafür fällt einfach weg,
+  und ein Formular darüber wird nicht mehr angeboten (`isOver`).
 - Abfragen stehen in `src/web/app/queries.ts`: `collectionQuery`, `historyQuery`, `printQuery`, `scansQuery`,
   `priceHistoryQuery`, `reportsQuery`, `statusQuery`.
 - Namen: `cardName(karte)` in Listen, `fullCardName` mit dem gedruckten Namen in Klammern, wo Platz ist, ebenso
@@ -136,9 +143,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 
 - Tippflächen mindestens 44 × 44 Punkte, Eingaben mindestens 16 Pixel Schrift. Beides bringen die Bausteine mit.
 - Was man antippt, bleibt unter dem Finger. Wächst darüber etwas mit, hilft `Steady`.
-- Was ein Tipp unter sich aufklappt, kommt mit `scrollIntoView({ block: 'nearest' })` in den Blick, und das Angetippte
-  bleibt zu sehen. Ein Feld, das ein Schalter hervorholt, bekommt den Fokus, nur nicht bei `isTouch()`: Dort ginge die
-  Tastatur auf.
+- Was ein Tipp unter sich aufklappt, kommt mit `bringIntoView(element)` in den Blick, und das Angetippte bleibt zu sehen.
+  Ein Feld, das ein Schalter hervorholt, bekommt außerdem den Fokus, nur nicht bei `isTouch()`: Dort ginge die Tastatur
+  auf.
 - Liegt eine vergrößerte Tippfläche mit `z-index` über einer Leiste, wird sie beim Drücken über `color` blasser, nie über
   `opacity`: Sonst fällt sie mitten im Tippen hinter die Leiste, und der Tipp geht verloren.
 - `100dvh`, nie `100vh`. Abstand nach unten über `var(--bottom-inset)`.
@@ -168,7 +175,8 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   davon ab, spränge sie, sobald sich ein Blatt öffnet.
 - Bestätigt man eins nach dem anderen, läge die Meldung über das eine auf dem, was man für das nächste antippt. Dort
   kommt sie von oben und nimmt den Platz des Titels zwischen „Zurück“ und „Schließen“ ein:
-  `:root:has([role="dialog"][data-open] .zeile) { --messages: top; }`.
+  `:root:has([role="dialog"][data-open] .zeile) { --messages: top; }`. So ist es bei Fotos, beim Hinzufügen und beim
+  Bearbeiten. Außer ihrem Knopf lässt sie dort alles durch, damit man das Blatt am Titel nach unten ziehen kann.
 
 ### Große Schrift
 
