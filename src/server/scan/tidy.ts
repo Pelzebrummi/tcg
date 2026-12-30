@@ -1,18 +1,27 @@
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import type { AppContext } from '../context.ts';
 import { log } from '../log.ts';
-import { dropFile, OWN_FILE } from './files.ts';
+import { copyPhoto, dropFile, isPart, isPhoto, photoName } from './files.ts';
 
 const HOUR = 3_600_000;
-/** So long the answer to a confirmation can still be asked for again. */
+const DAY = 24 * HOUR;
+/** So long a confirmation can still be repeated or undone. */
 const CLOSED_DAYS = 7;
+/** So long a photo nobody mentions is kept. docs/installation.md names the time and the folder. */
+const OLD_DAYS = 30;
 
-/** Removes files of this service that are not needed. Fresh ones may belong to a request that is still running. */
-const clear = (dir: string, needed: (name: string, id: string) => boolean): void => {
-  for (const name of readdirSync(dir)) {
-    const id = OWN_FILE.exec(name)?.[1];
-    if (!id || needed(name, id)) continue;
+/** Read in one go. Asking for one photo after the other would take minutes with a long log of changes. */
+const PHOTOS_OF_ENTRIES = `
+  SELECT photo FROM main.entry
+  UNION SELECT value ->> 'photo' FROM main.change, json_each(rows_before)
+  UNION SELECT value ->> 'photo' FROM main.change, json_each(rows_after)`;
+
+const photosIn = (dir: string): string[] => readdirSync(dir).filter(isPhoto);
+
+/** Removes what broken uploads have left. A fresh part may belong to an upload that is still running. */
+const dropParts = (dir: string): void => {
+  for (const name of readdirSync(dir).filter(isPart)) {
     const file = path.join(dir, name);
     if (Date.now() - statSync(file).mtimeMs > HOUR) dropFile(file);
   }
@@ -22,20 +31,59 @@ const clear = (dir: string, needed: (name: string, id: string) => boolean): void
  * Removes what confirmed scans, crashes and deleted accounts leave behind.
  *
  * A photo stays with its entry for as long as undo can bring the entry back. Undo has no end: it restores the rows
- * stored in `change`, and those are never deleted. So only photos that neither an entry nor a change mentions go.
+ * stored in `change`, and those are never deleted.
+ *
+ * That nobody mentions a photo does not mean that nobody needs it. After a backup was restored, the database does not
+ * know the photos taken since, and they may be the only trace of their cards. So they are put aside for a while, and
+ * what the database misses is taken back from there. Only what has just lost its account has to go `atOnce`.
  */
-export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'>): void => {
-  try {
-    const oldest = new Date(now().getTime() - CLOSED_DAYS * 24 * HOUR).toISOString();
-    db.prepare('DELETE FROM main.scan WHERE closed_at < ?').run(oldest);
-    const open = new Set(db.prepare('SELECT id FROM main.scan WHERE closed_at IS NULL').pluck().all());
-    clear(paths.scans, (name, id) => open.has(id) && !name.endsWith('.part'));
+export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'>, atOnce = false): void => {
+  const { scans, photos, oldPhotos } = paths;
+  const time = now();
+  const daysAgo = (days: number) => new Date(time.getTime() - days * DAY);
 
-    const ofEntries = new Set(db.prepare('SELECT photo FROM main.entry WHERE photo IS NOT NULL').pluck().all());
-    const inChanges = db.prepare(
-      'SELECT 1 FROM main.change WHERE instr(rows_before, :name) OR instr(rows_after, :name) LIMIT 1',
-    );
-    clear(paths.photos, (name) => ofEntries.has(name) || inChanges.get({ name }) !== undefined);
+  const justFound = new Set<string>();
+  const putAside = (dir: string, needed: ReadonlySet<unknown>) => {
+    for (const name of photosIn(dir)) {
+      if (needed.has(name)) continue;
+      const file = path.join(dir, name);
+      // The days count from now, however old the photo is.
+      utimesSync(file, time, time);
+      renameSync(file, path.join(oldPhotos, name));
+      justFound.add(name);
+    }
+  };
+
+  try {
+    dropParts(scans);
+    const forget = db.prepare('DELETE FROM main.scan WHERE closed_at < ? RETURNING id').pluck();
+    // Their photos have long been copied to the entries, or nobody wanted to keep them.
+    for (const id of forget.all(daysAgo(CLOSED_DAYS).toISOString()) as string[])
+      dropFile(path.join(scans, photoName(id)));
+
+    const known = db.prepare('SELECT id FROM main.scan').pluck().all() as string[];
+    putAside(scans, new Set(known.map(photoName)));
+    const ofEntries = new Set(db.prepare(PHOTOS_OF_ENTRIES).pluck().all());
+    putAside(photos, ofEntries);
+
+    for (const name of photosIn(oldPhotos)) {
+      if (ofEntries.has(name) && !existsSync(path.join(photos, name)))
+        renameSync(path.join(oldPhotos, name), path.join(photos, name));
+    }
+    // What was waiting at the time of the backup may have been confirmed since. A copy, because the entry needs its
+    // photo again when the other database comes back.
+    const open = db.prepare('SELECT id FROM main.scan WHERE closed_at IS NULL').pluck().all() as string[];
+    for (const name of open.map(photoName)) {
+      if (existsSync(path.join(scans, name))) continue;
+      const source = [photos, oldPhotos].map((dir) => path.join(dir, name)).find((file) => existsSync(file));
+      if (source) copyPhoto(source, path.join(scans, name));
+    }
+
+    for (const name of photosIn(oldPhotos)) {
+      const file = path.join(oldPhotos, name);
+      const isOver = atOnce ? justFound.has(name) : statSync(file).mtimeMs < daysAgo(OLD_DAYS).getTime();
+      if (isOver) dropFile(file);
+    }
   } catch (error) {
     log.error('Alte Fotos ließen sich nicht aufräumen', error);
   }

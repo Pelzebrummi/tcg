@@ -38,7 +38,7 @@ describe('recognition', () => {
     expect(server.asked).toEqual([{ photo: idOf(1), stored: true, preferredLang: { pokemon: 'de', cyberpunk: 'en' } }]);
     expect(scan).toMatchObject({ state: 'done', certainty: 'sure', lang: 'de', message: null });
     expect(scan.candidates).toMatchObject([
-      { print: { key: CARD, name: expect.any(String), variants: [{ price: { value: 450 } }] }, numberFits: true },
+      { print: { key: CARD, name: expect.any(String), variants: [{ price: { value: 450 } }] } },
     ]);
     setPrice(server.ctx.paths, 'cardmarket', 1012, '', 990);
     expect((await server.ended(1)).candidates[0]!.print.variants[0]!.price.value).toBe(990);
@@ -94,18 +94,23 @@ describe('recognition', () => {
     expect(await server.ended(1)).toMatchObject({ state: 'done', message: null });
   });
 
+  test('goes on by itself after a result could not be written', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    server.ctx.db.exec(`
+      CREATE TEMP TRIGGER full BEFORE UPDATE ON main.scan BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END`);
+    await server.put(1);
+    await server.put(2);
+    await vi.waitFor(() => expect(errors).toHaveBeenCalled());
+    server.ctx.db.exec('DROP TRIGGER full');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect((await list()).map(({ state }) => state)).toEqual(['done', 'done']);
+  });
+
   test('without its models the photo waits, says for what, and starts by itself', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     server.recognition = 'missing';
-    const job: JobState = {
-      id: 'assets',
-      label: '',
-      state: 'running',
-      progress: null,
-      message: null,
-      startedAt: null,
-      finishedAt: null,
-    };
+    const job: JobState = { id: 'assets', state: 'running', progress: null, message: null, finishedAt: null };
     server.ctx.jobs.states = () => [job];
     expect((await server.put(1)).body).toMatchObject({
       state: 'waiting',

@@ -126,7 +126,9 @@ describe.skipIf(!MODELS)('with the real models', () => {
     ] as const) {
       const result = await recognise('photo.jpg', (await onTable(card)).jpeg());
       expect(result).toMatchObject({ certainty: 'sure', lang });
-      expect(result.candidates[0]).toMatchObject({ printKey: key, numberFits: true, variantKey: null });
+      expect(result.candidates[0]).toMatchObject({ printKey: key, variantKey: null });
+      // Only a number that was read lifts the score above 1.
+      expect(result.candidates[0]!.score).toBeGreaterThan(1);
     }
   }, 60_000);
 

@@ -158,12 +158,8 @@ export const decide = (evidence: Evidence): Recognition => {
   return {
     certainty: sure ? 'sure' : 'unsure',
     lang: lang ?? (langs?.length === 1 ? langs[0]! : null),
-    candidates: candidates.slice(0, MOST).map(({ print, variantKey, similarity, score, fit }) => ({
-      printKey: print.key,
-      variantKey,
-      similarity,
-      score,
-      numberFits: fit > BLURRED_FIT,
-    })),
+    candidates: candidates
+      .slice(0, MOST)
+      .map(({ print, variantKey, score }) => ({ printKey: print.key, variantKey, score })),
   };
 };

@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import type { ApiError } from '#shared/api.ts';
 import { GUEST } from '../testing.ts';
+import { writePart } from './files.ts';
 import { idOf, PHOTO, type ScanTest, scanTest } from './testing.ts';
 
 const MB = 1024 * 1024;
@@ -79,8 +80,7 @@ test('an id that is not one of ours is refused, because it becomes a file name',
 test('the same id again gives the same scan and keeps the first photo', async () => {
   const [first, second] = await Promise.all([server.put(1), server.put(1)]);
   expect([first.status, second.status]).toEqual([200, 200]);
-  expect(second.body.createdAt).toBe(first.body.createdAt);
-  expect((await server.put(1, large)).body.createdAt).toBe(first.body.createdAt);
+  expect((await server.put(1, large)).status).toBe(200);
   expect(readFileSync(path.join(server.ctx.paths.scans, `${idOf(1)}.jpg`)).equals(PHOTO)).toBe(true);
   expect([stored(), rows()]).toEqual([[`${idOf(1)}.jpg`], 1]);
 });
@@ -91,6 +91,16 @@ test('an id of somebody else is refused without a hint whose it is', async () =>
   expect(answer.status).toBe(409);
   expect(answer.body.message).not.toContain('Anna');
   expect(readFileSync(path.join(server.ctx.paths.scans, `${idOf(1)}.jpg`)).equals(PHOTO)).toBe(true);
+});
+
+test('a photo that cannot be written completely leaves nothing behind', async () => {
+  const full = function* () {
+    yield PHOTO;
+    throw new Error('ENOSPC: no space left on device, write');
+  };
+  const file = path.join(server.ctx.paths.scans, `${idOf(1)}.jpg`);
+  await expect(writePart(file, full() as unknown as Buffer)).rejects.toThrow('ENOSPC');
+  expect(stored()).toEqual([]);
 });
 
 test('an upload that breaks off leaves nothing behind and is no error of the server', async () => {

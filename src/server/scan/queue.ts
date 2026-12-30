@@ -8,6 +8,8 @@ import { photoName } from './files.ts';
 import { type ScanRow, toStored } from './info.ts';
 
 const LOOK_AGAIN_MS = 2000;
+/** The pause after a result could not be written, for example because the disk is full. */
+const TRY_AGAIN_MS = 30_000;
 
 /** What has to arrive before a photo can be recognised, in German for the person who waits. Null when all is there. */
 export const obstacle = ({ db, games, jobs, recogniser }: AppContext): string | null => {
@@ -94,7 +96,10 @@ export const createQueue = (ctx: AppContext, onEnd: (id: string) => void): Queue
     if (working || stopped) return;
     working = true;
     clearTimeout(later);
-    work().catch((error) => log.error('Die Kartenerkennung wurde unterbrochen', error));
+    work().catch((error) => {
+      log.error('Die Kartenerkennung wurde unterbrochen', error);
+      later = setTimeout(wake, TRY_AGAIN_MS).unref();
+    });
   };
 
   return {

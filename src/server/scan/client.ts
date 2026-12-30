@@ -1,11 +1,12 @@
 import { type ChildProcess, fork } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Paths } from '../config.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { log } from '../log.ts';
-import { modelsPresent } from './engine/files.ts';
+import { manifestIn, modelsPresent } from './engine/files.ts';
 import type { Reply, Request, Setup } from './engine/protocol.ts';
 import type { Recogniser, Recognition } from './types.ts';
 
@@ -13,7 +14,7 @@ const unavailable = (message: string) => new HttpError(503, 'recognition-unavail
 const failed = (message: string) => new HttpError(500, 'recognition-failed', message);
 /** On Windows a killed process sometimes hangs in the system and never reports its end. */
 const DYING_MS = 1000;
-const NO_START = 'Die Kartenerkennung konnte nicht starten.';
+const NO_START = 'Die Kartenerkennung konnte nicht starten. Hilft ein zweiter Versuch nicht, starte den Container neu.';
 
 /** More than four threads hardly help, and the server needs a core for itself. */
 const threads = Math.min(4, Math.max(2, os.availableParallelism()));
@@ -109,7 +110,9 @@ export const createRecogniser = (
       await end();
       if (stopped) throw unavailable('Kartei wird gerade beendet.');
       failure = NO_START;
-      log.error(NO_START, 'message' in answer ? answer.message : undefined);
+      log.error('Die Kartenerkennung konnte nicht starten', 'message' in answer ? answer.message : undefined);
+      // One of the files may be damaged. Without the list the next download compares all of them with the release.
+      rmSync(manifestIn(models), { force: true });
       throw unavailable(NO_START);
     }
     failure = null;

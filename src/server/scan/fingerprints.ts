@@ -14,10 +14,7 @@ import { findNewPictures, type Picture } from './new-pictures.ts';
 import { openUnreadable } from './unreadable.ts';
 
 interface Options {
-  /**
-   * Pictures per run, usually one a day. When the gallery was published it lacked 553 pictures of Cyberpunk and 2423
-   * of Pokémon, so the first day covers all of Cyberpunk and the sets of the last months.
-   */
+  /** Pictures per run. There is usually one run a day, so a whole new game takes several days. */
   perRun?: number;
   /** The sources are there for people who look at single cards. */
   pauseMs?: number;

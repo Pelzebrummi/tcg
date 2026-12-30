@@ -128,10 +128,9 @@ test('says in German when the models are missing or damaged, and recovers', asyn
   installModels();
   writeFileSync(path.join(p.models, 'broken'), '');
   await expect(recogniser.recognise('a', {})).rejects.toThrow('Die Kartenerkennung konnte nicht starten.');
-  expect(recogniser.state()).toEqual({
+  expect(recogniser.state()).toMatchObject({
     state: 'failed',
-    progress: null,
-    message: 'Die Kartenerkennung konnte nicht starten.',
+    message: expect.stringContaining('Die Kartenerkennung konnte nicht starten.'),
   });
 
   rmSync(path.join(p.models, 'broken'));

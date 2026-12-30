@@ -12,7 +12,11 @@ n x 512, each of length 1.
 """
 
 import math
+import os
 import sys
+
+# Without this onnxruntime reports to Microsoft. It has to be set before the library is loaded.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import numpy as np
 import onnxruntime

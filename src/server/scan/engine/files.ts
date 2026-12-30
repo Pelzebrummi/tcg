@@ -10,5 +10,6 @@ export interface Manifest {
   date: string;
   files: { name: string; size: number; sha256: string }[];
 }
+export const manifestIn = (dir: string): string => path.join(dir, 'manifest.json');
 
 export const modelsPresent = (dir: string): boolean => MODEL_FILES.every((name) => existsSync(path.join(dir, name)));

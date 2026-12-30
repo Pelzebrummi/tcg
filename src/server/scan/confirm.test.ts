@@ -1,9 +1,9 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { ApiError, ChangeResult, Collection } from '#shared/api.ts';
+import type { ApiError, ChangeResult, Collection, ScanInfo } from '#shared/api.ts';
 import { OWNER } from '../testing.ts';
-import { CARD, idOf, OTHER_CARD, PHOTO, type ScanTest, scanTest } from './testing.ts';
+import { CARD, found, idOf, OTHER_CARD, PHOTO, type ScanTest, scanTest } from './testing.ts';
 
 let server: ScanTest;
 beforeEach(async () => {
@@ -19,6 +19,8 @@ const confirm = async (n: number, body: object = { printKey: CARD }) => {
   expect(answer.status).toBe(200);
   return answer.body;
 };
+const undo = async (id: number) =>
+  (await server.app.inject({ method: 'POST', url: `/api/changes/${id}/undo` })).json<ChangeResult>();
 const collection = async () => (await server.app.inject('/api/collection')).json<Collection>().rows;
 const keepPhotos = (keepPhotos: boolean) =>
   server.ctx.db.prepare('UPDATE main.user SET settings = ? WHERE id = ?').run(JSON.stringify({ keepPhotos }), OWNER.id);
@@ -28,7 +30,7 @@ test('a confirmed scan becomes an entry with its photo and disappears from the l
   await server.ended(1);
   const { rows } = await confirm(1, { printKey: CARD, quantity: 3, condition: 'GD' });
   expect(rows).toMatchObject([{ printKey: CARD, quantity: 3, condition: 'GD', photo: `${idOf(1)}.jpg` }]);
-  expect(server.files(1)).toEqual({ scans: false, photos: true });
+  expect(server.files(1).photos).toBe(true);
   const photo = await server.app.inject(`/api/photos/${rows[0]!.photo}`);
   expect(photo.rawPayload.equals(PHOTO)).toBe(true);
   expect((await server.app.inject('/api/scans')).json()).toEqual([]);
@@ -44,21 +46,20 @@ test('confirming twice counts once and gives the same answer', async () => {
   expect(server.files(1).photos).toBe(true);
 });
 
-test('the photo goes when the settings do not want it', async () => {
+test('the entry gets no photo when the settings do not want it', async () => {
   keepPhotos(false);
   await server.put(1);
   expect((await confirm(1)).rows[0]!.photo).toBeNull();
-  expect(server.files(1)).toEqual({ scans: false, photos: false });
+  expect(server.files(1).photos).toBe(false);
 });
 
-test('a line that already has a photo keeps it, and the new one goes', async () => {
+test('a line that already has a photo keeps it', async () => {
   await server.put(1);
   await server.put(2);
   await confirm(1);
   const { rows } = await confirm(2);
   expect(rows).toMatchObject([{ quantity: 2, photo: `${idOf(1)}.jpg` }]);
-  expect(server.files(1)).toEqual({ scans: false, photos: true });
-  expect(server.files(2)).toEqual({ scans: false, photos: false });
+  expect([server.files(1).photos, server.files(2).photos]).toEqual([true, false]);
 });
 
 test('a refused confirmation changes nothing', async () => {
@@ -80,17 +81,39 @@ test('a card found by hand can be confirmed without a result of the recognition'
   expect((await confirm(1, { manual })).rows).toMatchObject([{ name: 'Nicht im Katalog', photo: `${idOf(1)}.jpg` }]);
 });
 
-test('undo removes the entry only: the scan stays closed, and the photo can come back with the entry', async () => {
+test('after undo the photo waits again with its result, and the next confirmation counts', async () => {
+  keepPhotos(false);
+  await server.put(1);
+  await server.ended(1);
+  for (const card of [{ printKey: CARD }, { printKey: OTHER_CARD, quantity: 2 }]) {
+    const added = await confirm(1, card);
+    expect(await confirm(1, card)).toEqual(added);
+    expect(await collection()).toMatchObject([card]);
+    expect((await undo(added.changeId)).removed).toHaveLength(1);
+    expect(await collection()).toEqual([]);
+    const [scan] = (await server.app.inject('/api/scans')).json<ScanInfo[]>();
+    expect(scan).toMatchObject({
+      id: idOf(1),
+      state: 'done',
+      certainty: 'sure',
+      candidates: [{ print: { key: CARD } }],
+    });
+    expect((await server.app.inject(`/api/scans/${idOf(1)}/photo`)).statusCode).toBe(200);
+  }
+});
+
+test('a photo that was confirmed before it was recognised is recognised after undo', async () => {
+  let release = () => {};
+  server.recognise = () =>
+    new Promise((resolve) => {
+      release = () => resolve(found(CARD));
+    });
   await server.put(1);
   const { changeId } = await confirm(1);
-  const undo = (id: number) => server.app.inject({ method: 'POST', url: `/api/changes/${id}/undo` });
-  const undone = (await undo(changeId)).json<ChangeResult>();
-  expect(undone.removed).toHaveLength(1);
-  expect((await server.app.inject('/api/scans')).json()).toEqual([]);
-  expect(await confirm(1)).toMatchObject({ changeId, rows: [] });
-  expect(await collection()).toEqual([]);
-  expect((await undo(undone.changeId)).json<ChangeResult>().rows[0]!.photo).toBe(`${idOf(1)}.jpg`);
-  expect(server.files(1).photos).toBe(true);
+  release();
+  server.recognise = async () => found(CARD);
+  await undo(changeId);
+  expect((await server.app.inject(`/api/scans/${idOf(1)}?wait=1`)).json()).toMatchObject({ state: 'done' });
 });
 
 test('a photo that is missing on the disk does not stand in the way of the card', async () => {

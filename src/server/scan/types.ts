@@ -11,11 +11,8 @@ export interface Recognition {
 export interface RecognisedPrint {
   printKey: string;
   variantKey: string | null;
-  /** Cosine similarity of the pictures. */
-  similarity: number;
-  /** Similarity plus the bonus for a matching number. Decides the order. */
+  /** Cosine similarity of the pictures plus the bonus for a matching number. Decides the order. */
   score: number;
-  numberFits: boolean;
 }
 
 /** Runs in its own process, because the models need much memory and seconds of computing time. */

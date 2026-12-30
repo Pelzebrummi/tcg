@@ -96,7 +96,11 @@ export const createScans = (ctx: AppContext) => {
 
     /** Answers when the recognition has ended, see Waiting. */
     getFinished: async (userId: number, id: string, left: AbortSignal): Promise<ScanInfo> => {
-      if (findOpen(userId, id).state === 'waiting') await waiting.until(id, left);
+      if (findOpen(userId, id).state === 'waiting') {
+        // Undo may have opened the scan again.
+        queue.wake();
+        await waiting.until(id, left);
+      }
       return info(findOpen(userId, id));
     },
 
@@ -131,7 +135,6 @@ export const createScans = (ctx: AppContext) => {
         if (photo && change.rows[0]?.photo === photo) copyPhoto(file, path.join(paths.photos, photo));
         return change;
       });
-      dropFile(file);
       waiting.finished(id);
       return result;
     },
@@ -144,8 +147,9 @@ export const createScans = (ctx: AppContext) => {
     },
 
     start: (): void => {
-      queue.wake();
+      // First, because it may bring back photos that are waiting for the recognition.
       tidy(ctx);
+      queue.wake();
       daily = setInterval(() => tidy(ctx), DAY).unref();
     },
 

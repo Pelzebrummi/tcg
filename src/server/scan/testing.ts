@@ -25,10 +25,7 @@ export const idOf = (n: number): string => n.toString(16).padStart(32, '0');
 export const found = (...printKeys: string[]): Recognition => ({
   certainty: 'sure',
   lang: 'de',
-  candidates: printKeys.map((printKey, rank) => {
-    const numberFits = rank === 0;
-    return { printKey, variantKey: null, similarity: 0.95, score: numberFits ? 1.05 : 0.95, numberFits };
-  }),
+  candidates: printKeys.map((printKey, rank) => ({ printKey, variantKey: null, score: rank === 0 ? 1.05 : 0.95 })),
 });
 
 interface Ask {

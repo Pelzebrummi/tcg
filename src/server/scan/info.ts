@@ -13,21 +13,20 @@ export interface ScanRow {
   message: string | null;
   /** StoredResult as JSON, only when done. */
   result: string | null;
-  created_at: string;
   /** Set when the card is confirmed. */
   closed_at: string | null;
 }
 
 /** Only the keys are kept. Names, pictures and prices are those of the day on which somebody looks at the scan. */
 interface StoredResult extends Pick<Recognition, 'certainty' | 'lang'> {
-  candidates: Pick<RecognisedPrint, 'printKey' | 'variantKey' | 'numberFits'>[];
+  candidates: Pick<RecognisedPrint, 'printKey' | 'variantKey'>[];
 }
 
 export const toStored = ({ certainty, lang, candidates }: Recognition): string =>
   JSON.stringify({
     certainty,
     lang,
-    candidates: candidates.map(({ printKey, variantKey, numberFits }) => ({ printKey, variantKey, numberFits })),
+    candidates: candidates.map(({ printKey, variantKey }) => ({ printKey, variantKey })),
   } satisfies StoredResult);
 
 /** SQLite takes a limited number of values per query, and hundreds of photos may wait for a confirmation. */
@@ -50,23 +49,22 @@ const readPrints = (ctx: AppContext, userId: number, keys: readonly string[]): M
 };
 
 const toInfo = (
-  { id, state, message, created_at }: ScanRow,
+  { id, state, message }: ScanRow,
   result: StoredResult | null,
   prints: ReadonlyMap<string, PrintSummary>,
 ): ScanInfo => {
   const candidates = new Map<string, ScanInfo['candidates'][number]>();
-  for (const { printKey, variantKey, numberFits } of result?.candidates ?? []) {
+  for (const { printKey, variantKey } of result?.candidates ?? []) {
     const print = prints.get(printKey);
     if (!print || candidates.has(print.key)) continue;
     const known = print.variants.some(({ key }) => key === variantKey);
-    candidates.set(print.key, { print, variantKey: known ? variantKey : null, numberFits });
+    candidates.set(print.key, { print, variantKey: known ? variantKey : null });
   }
   // The certainty belongs to the best print. Without it, the next one is just a guess.
   const best = result?.candidates[0];
   const certainty = candidates.size === 0 ? 'none' : best && prints.has(best.printKey) ? result!.certainty : 'unsure';
   return {
     id,
-    createdAt: created_at,
     state,
     message,
     certainty: result && certainty,

@@ -8,13 +8,7 @@ const JOHNNY = 'cyberpunk/MS01-WNC/retail/011';
 const JOHNNY_BETA = 'cyberpunk/MS01-WNC/beta/011';
 
 /** What the recognition says about a card. */
-const seen = (printKey: string, similarity = 0.9) => ({
-  printKey,
-  variantKey: null,
-  similarity,
-  score: similarity,
-  numberFits: false,
-});
+const seen = (printKey: string, score = 0.9) => ({ printKey, variantKey: null, score });
 
 /** Stands for a photo of a card. What is on it does not matter, the test says what the server recognises. */
 const photo = async (background = '#7a8') => ({

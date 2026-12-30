@@ -7,9 +7,10 @@ import { log } from '../log.ts';
 // Until a card is confirmed, its photo is the only trace of it. Therefore nothing here counts as done before it would
 // survive a power cut.
 
-/** Files of the scan service: photos and, while they are being written, their parts. The id is the first group. */
-export const OWN_FILE = /^([0-9a-f]{32})\.jpg(\.[0-9a-f]+\.part)?$/;
 export const photoName = (id: string): string => `${id}.jpg`;
+export const isPhoto = (name: string): boolean => /^[0-9a-f]{32}\.jpg$/.test(name);
+/** A photo that is being written. */
+export const isPart = (name: string): boolean => /^[0-9a-f]{32}\.jpg\.[0-9a-f]+\.part$/.test(name);
 
 /** Writes a new name in a folder to the disk. Windows and some network file systems have no way to do that. */
 const syncFolder = (dir: string): void => {
@@ -28,12 +29,18 @@ const syncFolder = (dir: string): void => {
 /** Writes a part next to `file` and returns its name. */
 export const writePart = async (file: string, bytes: Buffer): Promise<string> => {
   const part = `${file}.${randomBytes(6).toString('hex')}.part`;
-  const handle = await open(part, 'wx');
   try {
-    await handle.writeFile(bytes);
-    await handle.sync();
-  } finally {
-    await handle.close();
+    const handle = await open(part, 'wx');
+    try {
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    // The phone tries again and again. On a full disk every attempt would take more of the last free space.
+    dropFile(part);
+    throw error;
   }
   return part;
 };

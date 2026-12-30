@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type FakeInternet, fakeInternet } from '../jobs/testing.ts';
 import { type TestContext, testContext } from '../testing.ts';
 import { installRelease } from './assets.ts';
+import { createRecogniser } from './client.ts';
 import { type Manifest, MODEL_FILES, modelsPresent } from './engine/files.ts';
 import { RELEASE } from './release.ts';
 
@@ -142,6 +143,21 @@ test('files that are there without a list are checked, not trusted', async () =>
   await run();
   expect(asked).toEqual(everything().slice(1));
   expect(MODEL_FILES.every(installed)).toBe(true);
+});
+
+test('a file damaged later is fetched again after the recognition could not start with it', async () => {
+  await run();
+  const [name] = MODEL_FILES;
+  writeFileSync(path.join(ctx.paths.models, name), randomBytes(contents.get(name)!.length));
+  const child = path.join(ctx.paths.models, 'child.mjs');
+  writeFileSync(child, "process.send({ type: 'failed', message: 'gallery.bin' }, () => process.exit(1));");
+  const recogniser = createRecogniser(ctx.paths, { child });
+  await expect(recogniser.fingerprint('photo')).rejects.toThrow('Die Kartenerkennung konnte nicht starten.');
+  await recogniser.stop();
+  asked = [];
+  await run();
+  expect(asked).toEqual([`${name} 0`]);
+  expect(installed(name)).toBe(true);
 });
 
 test('too little space is noticed before anything is loaded', async () => {

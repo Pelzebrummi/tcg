@@ -5,15 +5,13 @@ import { formatCount } from '#shared/counts.ts';
 import type { AppContext } from '../context.ts';
 import { JobError } from '../jobs/errors.ts';
 import { type Net, sha256Of } from '../net.ts';
-import type { Manifest } from './engine/files.ts';
+import { type Manifest, manifestIn } from './engine/files.ts';
 import type { Report } from './jobs.ts';
 
 type ModelFile = Manifest['files'][number];
 
 /** Stays free for the databases. */
 const RESERVE = 200e6;
-
-const manifestIn = (dir: string): string => path.join(dir, 'manifest.json');
 
 const readManifest = (dir: string): Manifest | null => {
   try {

@@ -37,7 +37,8 @@ test('picture, number and language agree: sure', () => {
     [...GERMAN, '012/088'],
   );
   expect(result).toMatchObject({ certainty: 'sure', lang: 'de' });
-  expect(result.candidates[0]).toMatchObject({ printKey: german.key, similarity: 0.94, numberFits: true });
+  // The number adds 0.1.
+  expect(result.candidates[0]).toMatchObject({ printKey: german.key, score: expect.closeTo(1.04) });
   // English is the same card in another language and no alternative, the Japanese print is one.
   expect(keys(result)).toEqual([german.key, japanese.key, other.key]);
 });
@@ -85,7 +86,7 @@ test('finds the print in the language of the words through the catalogue', () =>
 test('a bad reference picture in the language of the words does not matter', () => {
   const result = run([match(english, 0.96), match(german, 0.84), match(other, 0.7)], [...GERMAN, '012/088']);
   expect(result).toMatchObject({ certainty: 'sure', lang: 'de' });
-  expect(result.candidates[0]).toMatchObject({ printKey: german.key, similarity: 0.96, numberFits: true });
+  expect(result.candidates[0]).toMatchObject({ printKey: german.key, score: expect.closeTo(1.06) });
 });
 
 test('reads the number at the end of a longer line', () => {
@@ -122,7 +123,7 @@ test('without any sign of the language the preferred one also decides between lo
 test('names the variant whose picture fits, once per print', () => {
   const result = run([match(german, 0.95, 'reverse-holo'), match(german, 0.91)], [...GERMAN, '012/088']);
   expect(result.candidates).toHaveLength(1);
-  expect(result.candidates[0]).toMatchObject({ variantKey: 'reverse-holo', similarity: 0.95 });
+  expect(result.candidates[0]).toMatchObject({ variantKey: 'reverse-holo', score: expect.closeTo(1.05) });
 });
 
 test('too little similarity is never sure', () => {
@@ -172,7 +173,6 @@ test('a number with an 8 that was read as 0 decides the order, but not more', ()
   const matches = [match(cyber('retail', '098'), 0.95), match(cyber('beta', 'β098'), 0.949)];
   const result = runCyber(matches, ['PROGRAM', '0090']);
   expect(keys(result)).toEqual(['cyberpunk/MS01-WNC/beta/β098', 'cyberpunk/MS01-WNC/retail/098']);
-  expect(result.candidates[0]!.numberFits).toBe(false);
   expect(result.certainty).toBe('unsure');
 });
 
