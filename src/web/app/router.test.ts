@@ -8,11 +8,19 @@ const fakeWindow = (path = '/') => {
   ];
   let at = 0;
   let pop: (event: PopStateEvent) => void = () => {};
+  let rest = () => {};
+  let hasSpareRoom = false;
   const go = (steps: number, hasUAVisualTransition = false) => {
     at = Math.max(0, Math.min(entries.length - 1, at + steps));
     pop({ state: entries[at]!.state, hasUAVisualTransition } as PopStateEvent);
   };
-  const win: RouterWindow & { entries: typeof entries; swipeBack: () => void; at: () => number } = {
+  const win: RouterWindow & {
+    entries: typeof entries;
+    swipeBack: () => void;
+    at: () => number;
+    scrollByHand: (y: number) => void;
+    hasSpareRoom: () => boolean;
+  } = {
     entries,
     at: () => at,
     history: {
@@ -45,10 +53,24 @@ const fakeWindow = (path = '/') => {
     scrollTo: (_x, y) => {
       win.scrollY = y;
     },
-    addEventListener: (_type, listener) => {
-      pop = listener;
+    addEventListener: (type: string, listener: (event: PopStateEvent) => void) => {
+      if (type === 'popstate') pop = listener;
+      else rest = listener as () => void;
+    },
+    document: {
+      documentElement: {
+        toggleAttribute: (_name, isOn = false) => {
+          hasSpareRoom = isOn;
+          return isOn;
+        },
+      },
     },
     swipeBack: () => go(-1, true),
+    scrollByHand: (y) => {
+      win.scrollY = y;
+      rest();
+    },
+    hasSpareRoom: () => hasSpareRoom,
   };
   return win;
 };
@@ -225,14 +247,40 @@ describe('the tab bar of the phone', () => {
     expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 1 });
   });
 
-  test('puts screens back below the visible one of which the browser has no picture', () => {
-    // It would show the tab that was on screen in that moment.
+  test('never shows the tab one comes from under the finger that drags a screen away', () => {
+    // The browser took its picture of the screens below while that tab was visible, and shows it at the same position.
     router.switchTab('/sammlung');
     router.push('/sammlung/7');
+    router.push('/karte/b');
     router.switchTab('/mehr');
     router.switchTab('/sammlung');
+    expect(router.place().path).toBe('/karte/b');
+    expect(win.entries.map(({ restoration }) => restoration)).toEqual(['manual', 'manual', 'manual']);
+    expect(win.scrollY).toBe(1);
+    expect(win.hasSpareRoom()).toBe(true);
+    win.scrollByHand(250);
+    expect(win.scrollY).toBe(250);
+    win.scrollByHand(0);
+    expect(win.scrollY).toBe(1);
+
+    win.swipeBack();
     expect(router.place().path).toBe('/sammlung/7');
-    expect(win.entries.map(({ restoration }) => restoration)).toEqual(['manual', 'manual']);
+    expect(win.scrollY).toBe(1);
+
+    win.swipeBack();
+    expect(router.place().path).toBe('/sammlung');
+    expect(win.scrollY).toBe(0);
+    expect(win.hasSpareRoom()).toBe(false);
+    router.push('/sammlung/8');
+    expect(win.scrollY).toBe(0);
+  });
+
+  test('leaves a screen where it was when the picture was taken somewhere else', () => {
+    router.switchTab('/mehr');
+    router.switchTab('/auswertung');
+    expect(win.scrollY).toBe(700);
+    win.scrollByHand(0);
+    expect(win.scrollY).toBe(1);
   });
 
   test('leads to the root on a second tap, and what was open above it is gone', () => {
@@ -466,6 +514,8 @@ describe('a screen that has done its job', () => {
   test('leaves any other screen below it where it is', () => {
     router.finish('/sammlung/9', '/sammlung/8');
     expect(router.place()).toMatchObject({ path: '/sammlung/9', index: 2 });
+    // The browser took its picture of that screen while the one that is done was visible.
+    expect(win.scrollY).toBe(1);
     win.swipeBack();
     expect(router.place().path).toBe('/sammlung/7');
   });

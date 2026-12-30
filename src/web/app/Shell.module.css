@@ -6,6 +6,13 @@
   padding-bottom: var(--bottom-inset);
 }
 
+/* A point to scroll, however short the page is, see stayAway() in router.ts. */
+@media (max-width: 1023px) {
+  :root[data-spare] .shell {
+    min-height: calc(100dvh + 1px);
+  }
+}
+
 /* ---- Phone: tabs hang from the page like the tabs of a hanging file ---------------------------------------------- */
 
 .bottom {

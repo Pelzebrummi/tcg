@@ -49,9 +49,11 @@ type Stored = Omit<Place, 'path'>;
 export interface RouterWindow {
   history: Pick<History, 'state' | 'pushState' | 'replaceState' | 'back' | 'go' | 'scrollRestoration'>;
   location: Pick<Location, 'pathname'>;
+  document: { documentElement: Pick<HTMLElement, 'toggleAttribute'> };
   scrollY: number;
   scrollTo(x: number, y: number): void;
   addEventListener(type: 'popstate', listener: (event: PopStateEvent) => void): void;
+  addEventListener(type: 'scrollend', listener: () => void): void;
 }
 
 export interface Router {
@@ -144,6 +146,20 @@ export const createRouter = (
   /** Where the history is. The screen follows a moment later, when the browser has a picture of the old one. */
   let goal = place;
 
+  /**
+   * Entries of which the browser has a picture of something else, because that was still visible when the next one came
+   * above them, and where it was scrolled to. While a finger drags the next one away, iOS shows such a picture only if
+   * the page is scrolled to the very same place, so it always stays a point away from there.
+   */
+  const strange = new Map<number, number>();
+  const stayAway = () => {
+    const taken = strange.get(place.index - 1);
+    // Room for that on a short page, see Shell.module.css.
+    win.document.documentElement.toggleAttribute('data-spare', taken !== undefined);
+    if (taken === Math.round(win.scrollY)) win.scrollTo(0, taken + 1);
+  };
+  win.addEventListener('scrollend', stayAway);
+
   const show = (next: Place, motion: Motion, scrollTo: number | null) => {
     goal = next;
     // An open sheet keeps the page from scrolling. WebKit crashes when that ends in the middle of a transition.
@@ -157,7 +173,9 @@ export const createRouter = (
         for (const listener of listeners) listener();
       },
       () => {
-        if (goal === next && scrollTo !== null) win.scrollTo(0, scrollTo);
+        if (goal !== next) return;
+        if (scrollTo !== null) win.scrollTo(0, scrollTo);
+        stayAway();
       },
     );
   };
@@ -174,9 +192,15 @@ export const createRouter = (
    * every entry one leaves, and is taken back on the return, before the browser gets to it.
    */
   const addEntry = (next: Place, path?: string) => {
+    strange.delete(next.index - 1);
     win.history.scrollRestoration = 'auto';
     win.history.pushState(store(next), '', path);
     win.history.scrollRestoration = 'manual';
+  };
+  /** Writes an entry while the screen that belongs below it is not visible. */
+  const addUnseen = (next: Place, path: string) => {
+    strange.set(next.index - 1, Math.round(win.scrollY));
+    win.history.pushState(store(next), '', path);
   };
   /** Writes the entry of a new screen above the current one. From a sheet it takes the place of the sheet. */
   const putAbove = (path: string): Place => {
@@ -213,7 +237,7 @@ export const createRouter = (
         const now = renamed.get(step.key) ?? step.path;
         next = { path: now, index: at, key: step.key, below: way.slice(0, at), sheets: [] };
         if (at === 0) win.history.replaceState(store(next), '', now);
-        else win.history.pushState(store(next), '', now);
+        else addUnseen(next, now);
       }
       show(next, 'none', scrolls.get(next.key) ?? 0);
     };
@@ -286,7 +310,7 @@ export const createRouter = (
         const below = isOver ? under.below : wayTo(under);
         const next: Place = under.path === path ? under : { ...under, path, index, below, key: newKey() };
         if (isOver) win.history.replaceState(store(next), '', path);
-        else win.history.pushState(store(next), '', path);
+        else addUnseen(next, path);
         show(next, isOver ? 'back' : 'forward', scrolls.get(next.key) ?? 0);
       };
       const steps = Math.min(place.index, place.sheets.length + 1);
