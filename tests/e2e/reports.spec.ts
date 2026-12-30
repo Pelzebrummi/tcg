@@ -44,6 +44,25 @@ test('a report leads from the whole value down to a single card', async ({ open,
   await expect(page.getByRole('heading', { name: 'Wert nach Set' })).toBeVisible();
 });
 
+test('a report with many columns moves sideways by itself and does not make the page wider', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop has a table');
+  // Its price is an estimate, and only screen readers hear the word for the mark beside it.
+  await person.add({ printKey: 'pokemon/korean/nullifying-zero/012', variantKey: 'holo' });
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open('/auswertung');
+  await page.getByRole('link', { name: /^Wertvollste Karten/ }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+  expect(
+    await page.evaluate(`document.querySelector('tbody').scrollWidth > document.querySelector('tbody').clientWidth`),
+  ).toBe(true);
+  expect(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBe(0);
+});
+
 test('a report is saved as a table for Excel and as a document to print', async ({ open, person, isMobile }) => {
   await cards(person);
   const page = await open('/auswertung');

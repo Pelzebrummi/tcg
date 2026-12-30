@@ -69,7 +69,9 @@
   color: var(--pen);
 }
 
+/* Words for screen readers are placed absolutely. They belong here, or the page would become as wide as the table. */
 .body {
+  position: relative;
   display: block;
   overflow-x: auto;
   scrollbar-width: none;
