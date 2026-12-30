@@ -215,6 +215,119 @@ test('ending the choice of cards leaves the page where one has scrolled to', asy
   expect(await page.evaluate('scrollY')).toBe(1500);
 });
 
+test('deleting cards leaves the others in place, also when the one with the details is far away', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop shows details beside the table');
+  await addMany(person);
+  await open('/sammlung');
+  const rows = page.locator('main tbody tr[id]');
+  await rows.first().click();
+  await expect(page.getByRole('complementary', { name: 'Einzelheiten' })).toBeVisible();
+  await rows.first().getByRole('checkbox').click();
+  const card = await cardInTheMiddle(page);
+  const before = (await card.boundingBox())!.y;
+  await card.locator('xpath=ancestor::tr/following-sibling::tr[2]').getByRole('checkbox').click();
+  await page.getByRole('region', { name: 'Auswahl' }).getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByText('58 Karten', { exact: true }).first()).toBeAttached();
+  await page.waitForTimeout(300);
+  expect(Math.abs((await card.boundingBox())!.y - before)).toBeLessThan(1);
+});
+
+test('the arrow keys keep their card in sight, also if others arrive in the same moment', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'A phone has no arrow keys');
+  await addMany(person);
+  await open('/sammlung');
+  await expect(page.getByRole('grid')).toBeVisible();
+  for (let at = 1; at <= 30; at++) await page.keyboard.press('ArrowDown');
+  for (let at = 1; at <= 12; at++) await person.add({ ...ZYGARDE, location: `Fach ${at}` });
+  let letGo: (() => void) | null = null;
+  await page.route('**/api/collection', async (route) => {
+    await new Promise<void>((go) => {
+      letGo = go;
+    });
+    await route.continue();
+  });
+  await expect(async () => {
+    await page.evaluate(`dispatchEvent(new Event('focus'))`);
+    expect(letGo).not.toBeNull();
+  }).toPass();
+  await page.keyboard.press('ArrowDown');
+  letGo!();
+  await expect(page.getByText('72 Karten', { exact: true }).first()).toBeAttached();
+  await page.waitForTimeout(200);
+  const active = await page.getByRole('grid').getAttribute('aria-activedescendant');
+  await expect(page.locator(`[id="${active}"]`)).toBeInViewport();
+});
+
+test('back from a card one sees the same ones as before, also if others have arrived', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  await addMany(person);
+  await open('/sammlung');
+  const card = await cardInTheMiddle(page);
+  const { x, y } = (await card.boundingBox())!;
+  if (isMobile) await page.mouse.click(x + 40, y + 20);
+  else await page.mouse.dblclick(x + 10, y + 5);
+  await page.waitForURL(/sammlung\/\d+$/);
+  for (let at = 1; at <= 12; at++) await person.add({ ...ZYGARDE, location: `Fach ${at}` });
+  await expect(async () => {
+    const answer = page.waitForResponse(/api\/collection$/, { timeout: 700 });
+    await page.evaluate(`dispatchEvent(new Event('focus'))`);
+    expect((await answer).status()).toBe(200);
+  }).toPass();
+  await page.goBack();
+  await expect(page.getByText('72 Karten', { exact: true }).first()).toBeAttached();
+  await page.waitForTimeout(300);
+  expect(Math.abs((await card.boundingBox())!.y - y)).toBeLessThan(1);
+});
+
+test('choosing cards begins and ends without moving the first one in sight', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Only on the phone the ticks take room from the words');
+  await addHighOnes(person, 30);
+  await arrange(page, { groupBy: null });
+  await open('/sammlung');
+  await cardInTheMiddle(page);
+  // While one chooses, the cards are no links.
+  const first = await page.evaluate<string>(`(() => {
+    const lines = [...document.querySelectorAll('main li[data-index]')];
+    const line = lines.find((line) => line.getBoundingClientRect().top > 220);
+    scrollBy(0, line.getBoundingClientRect().top - 210);
+    return line.dataset.index;
+  })()`);
+  await page.waitForTimeout(300);
+  const place = async () => (await page.locator(`main li[data-index="${first}"]`).boundingBox())!;
+  const before = await place();
+  await page.getByRole('button', { name: /^Nach / }).click();
+  await page.getByRole('button', { name: 'Mehrere auswählen' }).click();
+  const done = page.getByRole('button', { name: 'Fertig' });
+  await expect(done).toBeVisible();
+  await page.waitForTimeout(300);
+  const during = await place();
+  expect(during.height).toBeGreaterThan(before.height + 10);
+  expect(Math.abs(during.y - before.y)).toBeLessThan(2);
+  await done.click();
+  await expect(done).toBeHidden();
+  await page.waitForTimeout(300);
+  expect(Math.abs((await place()).y - before.y)).toBeLessThan(2);
+});
+
 test('another order begins at its first card, also after its sheet is closed', async ({ open, page, person }) => {
   await addMany(person);
   await open('/sammlung');

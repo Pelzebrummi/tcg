@@ -129,6 +129,13 @@ describe('the cards on screen', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Suche leeren' }).at(-1)!);
     lookFor(few[0]!.name);
     await waitFor(() => expect(tableIds()).toContain(id));
+
+    // Another word typed over the last one means another search. A longer one is still the same.
+    fireEvent.click(within(screen.getByRole('grid')).getAllByRole('button', { expanded: true })[0]!);
+    lookFor(`${few[0]!.name} `);
+    expect(tableIds()).not.toContain(id);
+    lookFor(few.find((card) => card.id === id)!.set.name);
+    await waitFor(() => expect(tableIds()).toContain(id));
   });
 
   test('sort by a click on a head, and the other way round by the next one', () => {

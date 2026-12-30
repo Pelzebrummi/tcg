@@ -51,6 +51,12 @@ test('at most one row is open, and only until something else is touched or the p
   expect(pushed()).toEqual([]);
   push('Glurak');
   expect(pushed()).toEqual(['Glurak']);
+  const place = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+  onTestFinished(() => place.mockRestore());
+  // The list has only kept the row where it is, because cards have come above it.
+  fireEvent.scroll(window);
+  expect(pushed()).toEqual(['Glurak']);
+  place.mockReturnValue(new DOMRect(0, -10, 402, 80));
   fireEvent.scroll(window);
   expect(pushed()).toEqual([]);
 });

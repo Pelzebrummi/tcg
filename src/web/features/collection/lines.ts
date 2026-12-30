@@ -38,48 +38,63 @@ export const linesOf = (groups: readonly CardGroup[], folded: ReadonlySet<string
     return lines;
   });
 
-/** Lines the way they are drawn. */
-export interface Drawn {
-  lines: readonly Line[];
-  /** Where each of them begins and ends on the page. */
-  measures: readonly { start: number; end: number }[];
+/** A card by its number, or a divider by its key. */
+export type Item = number | string;
+
+const itemsOf = (line: Line): readonly Item[] => (line.kind === 'cards' ? line.rows.map(({ id }) => id) : [line.key]);
+const holds = (line: Line, item: Item | null): boolean =>
+  line.kind === 'cards' ? line.rows.some(({ id }) => id === item) : line.key === item;
+
+/** Index of the line on which something stands, -1 while it is folded away. */
+export const lineOf = (lines: readonly Line[], item: Item | null): number =>
+  lines.findIndex((line) => holds(line, item));
+
+/** A line the way it is drawn. */
+export interface DrawnLine {
+  line: Line;
+  /** Its place among all lines. */
+  index: number;
+  /** Where it begins and ends on the page. */
+  start: number;
+  end: number;
 }
 
-/** A card, and how far below the pinned part its line begins. */
-export interface Spot {
-  id: number;
+/** What one can see between two edges of the page. Lines of which the upper half is covered do not count. */
+export const linesBetween = (drawn: readonly DrawnLine[], top: number, bottom: number): DrawnLine[] =>
+  drawn.filter(({ start, end }) => (start + end) / 2 > top && start < bottom);
+
+export const isAmong = (drawn: readonly DrawnLine[], item: Item | null): boolean =>
+  drawn.some(({ line }) => holds(line, item));
+
+/** Something in the list, and how far below the pinned part its line begins. */
+export interface Spot<T = Item> {
+  item: T;
   below: number;
 }
 
 /**
- * The card to hold when others have come or gone: of all between two edges of the page the one that has moved the
- * least. None at the start of the list, where one wants to see what has come.
+ * What to hold when cards have come or gone: of all cards in sight the one that has moved the least, or a divider where
+ * there are only dividers. Nothing at the start of the list, where one wants to see what has come.
  */
-export const steadyCard = (before: Drawn, after: Drawn, top: number, bottom: number): Spot | null => {
-  const startOf = new Map(
-    after.lines.flatMap((line, index) =>
-      line.kind === 'cards' ? line.rows.map(({ id }) => [id, after.measures[index]!.start] as const) : [],
-    ),
-  );
-  const cards = before.lines.flatMap((line, index) =>
-    line.kind === 'cards' ? [{ rows: line.rows, ...before.measures[index]! }] : [],
-  );
-  const first = cards.findIndex(({ start, end }) => (start + end) / 2 > top);
-  if (first <= 0) return null;
-  const inSight = cards.slice(first).filter(({ start }) => start < bottom);
-  const stayed = inSight.flatMap(({ rows, start }) =>
-    rows.flatMap(({ id }) => {
-      const now = startOf.get(id);
-      return now === undefined ? [] : [{ id, below: start - top, moved: Math.abs(now - start) }];
+export const steadySpot = (
+  inSight: readonly DrawnLine[],
+  top: number,
+  /** Where the line of a card or a divider begins now, if there still is one. */
+  startOf: (item: Item) => number | undefined,
+): Spot | null => {
+  const [first] = inSight;
+  // The divider of the first cards belongs to the start.
+  if (!first || first.index <= (first.line.kind === 'cards' && first.line.group.label !== null ? 1 : 0)) return null;
+  const stayed = inSight.flatMap(({ line, start }) =>
+    itemsOf(line).flatMap((item) => {
+      const now = startOf(item);
+      return now === undefined ? [] : [{ item, below: start - top, moved: Math.abs(now - start) }];
     }),
   );
-  const [steady] = stayed.sort((a, b) => a.moved - b.moved);
-  return steady ? { id: steady.id, below: steady.below } : null;
+  const cards = stayed.filter(({ item }) => typeof item === 'number');
+  const [steady] = (cards.length > 0 ? cards : stayed).sort((a, b) => a.moved - b.moved);
+  return steady ? { item: steady.item, below: steady.below } : null;
 };
-
-/** Index of the line a card stands on, -1 while it is folded away. */
-export const lineOf = (lines: readonly Line[], id: number | null): number =>
-  lines.findIndex((line) => line.kind === 'cards' && line.rows.some((row) => row.id === id));
 
 const cardLines = (lines: readonly Line[]) => lines.flatMap((line) => (line.kind === 'cards' ? [line.rows] : []));
 const within = (at: number, length: number) => Math.max(0, Math.min(length - 1, at));

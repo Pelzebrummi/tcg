@@ -1,6 +1,6 @@
 import { BooksIcon } from '@phosphor-icons/react/Books';
 import { PlusIcon } from '@phosphor-icons/react/Plus';
-import { type MouseEvent, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { useCollection } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
@@ -64,6 +64,9 @@ export default function CollectionScreen() {
   const sight = useRef<Sight>(null);
 
   useStartOver(place, shown);
+  // Ticks take room from the words, and many lines get another height.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: whenever choosing begins or ends
+  useLayoutEffect(() => sight.current?.stay(), [isChoosing]);
 
   const actions = useCardActions(choosing.toggle, remove);
   /** The card of the last click, until the next one begins. */
@@ -122,14 +125,14 @@ export default function CollectionScreen() {
     isGrid: isPictures,
     active: activeRow ? active : null,
     onActivate: setActive,
-    onLook: (id) => sight.current?.look(id)?.id ?? null,
+    onLook: (id) => sight.current?.look(id)?.item ?? null,
     choosing,
     isChoosing,
     onChooseAll: () => chooseAll(true),
     onOpen: (id) => openPage({ id }),
     onRemove: () => {
       // Only what one can see: the bar for the chosen cards, the details of the active one or the card itself.
-      if (isChoosing || beside || sight.current?.look(active)?.id === active) removeChosen();
+      if (isChoosing || beside || sight.current?.look(active)?.item === active) removeChosen();
     },
     search,
     onFocus: () => (table.current ?? place)?.focus({ preventScroll: true }),

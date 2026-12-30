@@ -1,14 +1,25 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
-import { type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { router } from '../../app/router.ts';
 import { placeOf } from '../../ui/longList.ts';
-import { type Drawn, type Line, lineOf, type Spot, steadyCard } from './lines.ts';
+import { type DrawnLine, type Item, isAmong, type Line, lineOf, linesBetween, type Spot, steadySpot } from './lines.ts';
 
 /** What one is looking at. */
 export interface Sight {
   /** This card if one can see it, otherwise the first one in sight. */
-  look: (id: number | null) => Spot | null;
+  look: (id: number | null) => Spot<number> | null;
   /** Where a list begins that takes the place of this one: at a card, or at a position of the page. */
   hold: () => Spot | number;
+  /** Leaves it where it is while lines get another height. */
+  stay: () => void;
 }
 
 export interface SightOptions {
@@ -27,15 +38,27 @@ export interface SightOptions {
 
 const pixels = (length: string) => Number.parseFloat(length) || 0;
 
+/** What lists showed when one went on to another screen, by history entry. */
+const left = new Map<string, readonly DrawnLine[]>();
+
 /**
  * Keeps the active card in sight, and the cards one is looking at where they are while everything around them finds
  * another place: when details come or go, when the window gets another width, when another list takes over, and when
- * cards arrive from another device.
+ * cards arrive from another device, also while one is on another screen.
  */
 export const useSight = ({ lines, view, box, virtualizer, active, start, sight }: SightOptions): void => {
   const covered = () => pixels(getComputedStyle(box.current!).scrollMarginTop);
+  const startOf = (item: Item) => virtualizer.measurementsCache[lineOf(lines, item)]?.start;
 
-  const look = (id: number | null, y = scrollY): Spot | null => {
+  /** Before the new lines are measured, which already moves the page. */
+  const wasAt = placeOf(virtualizer);
+  const drawn = virtualizer.getVirtualItems().map(({ index }): DrawnLine => {
+    // The item itself may be drawn elsewhere for a moment, while a finger moves the page.
+    const { start, end } = virtualizer.measurementsCache[index]!;
+    return { line: lines[index]!, index, start, end };
+  });
+
+  const look = (id: number | null, y = scrollY): Spot<number> | null => {
     const upper = y + covered();
     const lower = y + innerHeight - pixels(getComputedStyle(box.current!).getPropertyValue('--totals'));
     const first = virtualizer.getVirtualItemForOffset(upper)?.index ?? 0;
@@ -49,8 +72,11 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     if (at < 0) at = lines.findLastIndex(({ kind }) => kind === 'cards');
     const line = lines[at];
     if (line?.kind !== 'cards') return null;
-    return { id: isSeen ? id! : line.rows[0]!.id, below: virtualizer.measurementsCache[at]!.start - upper };
+    return { item: isSeen ? id! : line.rows[0]!.id, below: virtualizer.measurementsCache[at]!.start - upper };
   };
+  /** What to hold while other lines take the place of those that were drawn with the page at `y`. */
+  const steady = (before: readonly DrawnLine[], y: number) =>
+    steadySpot(linesBetween(before, y + covered(), y + innerHeight), y + covered(), startOf);
 
   /** What has to stay where it is. */
   const held = useRef<Spot | number | null>(start);
@@ -58,14 +84,13 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     const y = placeOf(virtualizer);
     return held.current ?? ((y > 0 && look(null, y)) || y);
   };
-  useImperativeHandle(sight, () => ({ look, hold }));
 
   const correct = useEffectEvent(() => {
     const spot = held.current;
     if (spot === null || typeof spot === 'number') return;
-    const line = virtualizer.measurementsCache[lineOf(lines, spot.id)];
-    if (!line) return;
-    const top = box.current!.getBoundingClientRect().top + line.start - virtualizer.options.scrollMargin;
+    const place = startOf(spot.item);
+    if (place === undefined) return;
+    const top = box.current!.getBoundingClientRect().top + place - virtualizer.options.scrollMargin;
     window.scrollBy(0, Math.round(top - covered() - spot.below));
   });
   const frame = useRef(0);
@@ -80,23 +105,40 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
       });
     });
   });
+  const stay = () => holdOn(hold());
+  useImperativeHandle(sight, () => ({ look, hold, stay }));
+
+  const [key] = useState(() => router.place().key);
+  const [before] = useState(() => left.get(key));
+  const begin = useEffectEvent(() =>
+    holdOn(typeof start === 'number' && before ? (steady(before, start) ?? start) : start),
+  );
+  const leave = useEffectEvent(() => {
+    cancelAnimationFrame(frame.current);
+    // A search without hits takes the list away as well, but nobody comes back to it then.
+    if (router.place().key === key) left.delete(key);
+    else left.set(key, drawn);
+  });
   useLayoutEffect(() => {
-    holdOn(start);
-    return () => cancelAnimationFrame(frame.current);
-  }, [start]);
+    begin();
+    return () => leave();
+  }, []);
   useLayoutEffect(() => correct());
 
-  const last = useRef<Drawn & { active: number | null; view: unknown }>(null);
-  /** Before the new lines are measured, which already moves the page. */
-  const wasAt = placeOf(virtualizer);
+  const last = useRef<Pick<SightOptions, 'active' | 'lines' | 'view'> & { drawn: readonly DrawnLine[] }>(null);
   useLayoutEffect(() => {
-    const drawn = { active, lines, view, measures: virtualizer.measurementsCache };
-    const before = last.current ?? drawn;
-    last.current = drawn;
-    if (before.active === active) {
-      // While one scrolls nobody notices, and a finger on the glass would pull the page back.
-      if (before.lines === lines || before.view !== view || held.current !== null || virtualizer.isScrolling) return;
-      holdOn(steadyCard(before, drawn, wasAt + covered(), wasAt + innerHeight));
+    const now = { active, lines, view, drawn };
+    const was = last.current ?? now;
+    last.current = now;
+    if (was.active === active && was.lines === lines) return;
+    const wasSeen = (id: number | null) => isAmong(linesBetween(was.drawn, wasAt + covered(), wasAt + innerHeight), id);
+    // The active card has gone while one was looking at others.
+    const isGone = was.active !== null && lineOf(lines, was.active) < 0 && !wasSeen(was.active);
+    if (was.active === active || isGone) {
+      if (was.view !== view || held.current !== null) return;
+      // While one scrolls nobody notices, and a finger on the glass would pull the page back. The arrow keys do need it.
+      if (virtualizer.isScrolling && !wasSeen(active)) return;
+      holdOn(steady(was.drawn, wasAt));
       correct();
       return;
     }
@@ -109,7 +151,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     }
     window.scrollTo(0, y);
     // Other cards begin at the top.
-    if (before.lines === lines) holdOn(look(active ?? before.active, y));
+    if (was.lines === lines) holdOn(look(active ?? was.active, y));
   });
 
   const width = useRef(innerWidth);
@@ -117,7 +159,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     // The bars of the browser come and go while one scrolls. They only change the height.
     if (width.current === innerWidth) return;
     width.current = innerWidth;
-    holdOn(hold());
+    stay();
   });
   useEffect(() => {
     const listen = () => onResize();

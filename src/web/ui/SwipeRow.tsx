@@ -13,20 +13,27 @@ export interface SwipeAction {
 let open: HTMLElement | null = null;
 /** The finger came down while a row was open. On any row this touch does nothing else than closing it. */
 let isSpent = false;
+/** Where the open row stands in the window. */
+let openAt = 0;
 
 const setOpen = (row: HTMLElement | null) => {
   open = row;
   if (row) {
+    openAt = row.getBoundingClientRect().top;
     addEventListener('pointerdown', onTouch);
-    addEventListener('scroll', close);
+    addEventListener('scroll', onScroll);
   } else {
     removeEventListener('pointerdown', onTouch);
-    removeEventListener('scroll', close);
+    removeEventListener('scroll', onScroll);
   }
 };
 const close = () => {
   open?.scrollTo({ left: 0, behavior: 'smooth' });
   setOpen(null);
+};
+/** When cards arrive, a list also scrolls to keep its rows where they are. */
+const onScroll = () => {
+  if (open && Math.abs(open.getBoundingClientRect().top - openAt) > 2) close();
 };
 const onTouch = ({ target }: PointerEvent) => {
   if (!open?.contains(target as Node)) close();

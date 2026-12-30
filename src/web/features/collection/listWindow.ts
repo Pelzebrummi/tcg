@@ -9,6 +9,9 @@ import { type SightOptions, useSight } from './sight.ts';
 const AHEAD = 1.5;
 const BEHIND = 0.3;
 
+/** Where the last list began on the page. Another one mostly begins there as well, and need not be drawn twice then. */
+let lastMargin = 0;
+
 export interface ListWindowOptions extends Omit<SightOptions, 'virtualizer' | 'start'> {
   heightOf: (line: Line) => number;
   /** For lines that turn out higher or lower than expected. */
@@ -21,7 +24,7 @@ export interface ListWindowOptions extends Omit<SightOptions, 'virtualizer' | 's
  */
 export const useListWindow = ({ lines, view, box, heightOf, measure, active, sight }: ListWindowOptions) => {
   const [start] = useState(() => sight.current?.hold() ?? router.scrollOf(router.place()));
-  const [margin, setMargin] = useState(0);
+  const [margin, setMargin] = useState(lastMargin);
   const virtualizer: Virtualizer<Window, Element> = useLongList({
     count: lines.length,
     getItemKey: useCallback((index: number) => lines[index]!.key, [lines]),
@@ -43,12 +46,15 @@ export const useListWindow = ({ lines, view, box, heightOf, measure, active, sig
     scrollMargin: margin,
     initialOffset: () => {
       if (typeof start === 'number') return start;
-      const above = lines.slice(0, Math.max(0, lineOf(lines, start.id)));
+      const above = lines.slice(0, Math.max(0, lineOf(lines, start.item)));
       return above.reduce((sum, line) => sum + heightOf(line), 0) - start.below;
     },
     initialRect: { width: innerWidth, height: innerHeight },
   });
-  useLayoutEffect(() => setMargin(Math.round(box.current!.getBoundingClientRect().top + scrollY)));
+  useLayoutEffect(() => {
+    lastMargin = Math.round(box.current!.getBoundingClientRect().top + scrollY);
+    setMargin(lastMargin);
+  });
   useSight({ lines, view, box, virtualizer, active, start, sight });
 
   return { virtualizer, margin };

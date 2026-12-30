@@ -4,7 +4,18 @@ import { defaultConfig } from '#shared/report/defaults.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { runReport } from '#shared/report/run.ts';
 import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
-import { cardFrom, cardInstead, cardsBetween, groupsOf, type Line, linesOf, steadyCard } from './lines.ts';
+import {
+  cardFrom,
+  cardInstead,
+  cardsBetween,
+  type DrawnLine,
+  groupsOf,
+  type Line,
+  lineOf,
+  linesBetween,
+  linesOf,
+  steadySpot,
+} from './lines.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
 const report = (rows = sampleRows(300), changes: Partial<ReportConfig> = {}) =>
@@ -57,37 +68,84 @@ describe('lines on screen', () => {
 });
 
 describe('when only the data changes', () => {
-  const row = (id: number) => ({ ...sampleRow(), id });
-  /** Cards below each other, each 40 px high, as they are drawn. */
-  const drawn = (ids: readonly number[]) => ({
-    lines: linesOf(groupsOf(report(ids.map(row), { groupBy: [], sort: [] })), OPEN, 1),
-    measures: ids.map((_, index) => ({ start: 200 + index * 40, end: 240 + index * 40 })),
-  });
+  /** Dividers 60 px high and cards 40 px high, below each other. */
+  const draw = (lines: readonly Line[]): DrawnLine[] => {
+    let end = 200;
+    return lines.map((line, index) => {
+      const start = end;
+      end += line.kind === 'divider' ? 60 : 40;
+      return { line, index, start, end };
+    });
+  };
+  const steady = (before: readonly Line[], after: readonly Line[], top: number, bottom: number) => {
+    const now = draw(after);
+    return steadySpot(linesBetween(draw(before), top, bottom), top, (item) => now[lineOf(after, item)]?.start);
+  };
+
+  const cards = (ids: readonly number[]) =>
+    linesOf(
+      groupsOf(
+        report(
+          ids.map((id) => sampleRow({ id })),
+          { groupBy: [], sort: [] },
+        ),
+      ),
+      OPEN,
+      1,
+    );
   const ids = Array.from({ length: 50 }, (_, index) => index + 1);
   const others = (gone: number) => ids.filter((id) => id !== gone);
   /** With the cards 21 to 35 in sight. */
-  const steady = (after: readonly number[], top = 1000, bottom = 1600) =>
-    steadyCard(drawn(ids), drawn(after), top, bottom);
+  const steadyCard = (after: readonly number[], top = 1000, bottom = 1600) =>
+    steady(cards(ids), cards(after), top, bottom);
 
   test('the first card in sight stays where it is when others come or go above it', () => {
-    expect(steady([101, 102, 103, ...ids])).toEqual({ id: 21, below: 0 });
-    expect(steady(ids.slice(2))).toEqual({ id: 21, below: 0 });
-    expect(steady([45, ...others(45)])).toEqual({ id: 21, below: 0 });
+    expect(steadyCard([101, 102, 103, ...ids])).toEqual({ item: 21, below: 0 });
+    expect(steadyCard(ids.slice(2))).toEqual({ item: 21, below: 0 });
+    expect(steadyCard([45, ...others(45)])).toEqual({ item: 21, below: 0 });
   });
 
   test('a card in sight that goes away or gets another place is not followed', () => {
-    expect(steady(others(21))).toEqual({ id: 22, below: 40 });
-    expect(steady([21, ...others(21)])).toEqual({ id: 22, below: 40 });
-    expect(steady([...others(25), 25])).toEqual({ id: 21, below: 0 });
+    expect(steadyCard(others(21))).toEqual({ item: 22, below: 40 });
+    expect(steadyCard([21, ...others(21)])).toEqual({ item: 22, below: 40 });
+    expect(steadyCard([...others(25), 25])).toEqual({ item: 21, below: 0 });
   });
 
   test('at the start of the list one sees what has come', () => {
-    expect(steady([101, 102, ...ids], 200, 800)).toBeNull();
-    expect(steady([101, 102, ...ids], 0, 600)).toBeNull();
+    expect(steadyCard([101, 102, ...ids], 200, 800)).toBeNull();
+    expect(steadyCard([101, 102, ...ids], 0, 600)).toBeNull();
   });
 
   test('without any of the cards in sight there is nothing to hold', () => {
-    expect(steady(ids.slice(0, 5))).toBeNull();
+    expect(steadyCard(ids.slice(0, 5))).toBeNull();
+  });
+
+  /** Groups of three cards, all folded but one. The ids of the cards in A are 1, 2 and 3, in B 11, 12 and 13. */
+  const groups = (names: string, open: string) => {
+    const rows = [...names].flatMap((name) =>
+      [1, 2, 3].map((nr) => sampleRow({ id: (name.charCodeAt(0) - 65) * 10 + nr, name })),
+    );
+    const all = groupsOf(report(rows, { groupBy: ['name'], sort: [{ field: 'name', dir: 'asc' }] }));
+    return linesOf(all, new Set(all.flatMap(({ id, label }) => (label === open ? [] : [id]))), 1);
+  };
+
+  test('folded groups stay where they are when another one comes above them', () => {
+    // Only the upper edge of D is covered. B and C are gone from sight.
+    expect(steady(groups('BCDEFGHIJ', ''), groups('ABCDEFGHIJ', ''), 330, 700)).toEqual({ item: 'name D', below: -10 });
+    // H is open. Its cards are the first ones of the list, but not its start.
+    expect(steady(groups('BCDEFGHIJ', 'H'), groups('ABCDEFGHIJ', 'H'), 625, 900)).toEqual({ item: 71, below: -5 });
+  });
+
+  test('where one sees cards as well, they stay and not the divider above them', () => {
+    const before = groups('BCDEFGHIJ', 'H');
+    const divider = lineOf(before, 'name H');
+    const after = before.toSpliced(divider + 1, 0, ...cards([99]));
+    expect(steady(before, after, 550, 900)).toEqual({ item: 71, below: 70 });
+  });
+
+  test('the divider of the first cards belongs to the start of the list, a folded one does not', () => {
+    expect(steady(groups('BCDEFGHIJ', 'B'), groups('ABCDEFGHIJ', 'B'), 250, 800)).toBeNull();
+    expect(steady(groups('BCDEFGHIJ', ''), groups('ABCDEFGHIJ', ''), 250, 800)).toEqual({ item: 'name C', below: 10 });
   });
 });
 

@@ -89,7 +89,8 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet. Tabellen, die sich seitwärts schieben
   lassen, nehmen `useSideways`.
 - Die Karten der Sammlung, auf die man schaut, bleiben mit `useSight`, wo sie sind, auch wenn daneben Einzelheiten
-  erscheinen, das Fenster eine andere Breite bekommt oder ein anderes Gerät Karten hinzufügt.
+  erscheinen, das Fenster eine andere Breite bekommt oder ein anderes Gerät Karten hinzufügt. Das gilt auch, wenn man
+  währenddessen in einer anderen Ansicht war.
 - Wer andere Karten oder eine andere Reihenfolge verlangt, beginnt wieder am Anfang der Liste. Dafür sorgt `useStartOver`.
 - Ändert sich eine lange Liste im selben Moment, verschiebt nur `movePage` die Seite. Von jedem anderen Sprung erfährt
   die Liste erst mit dem nächsten Bild, und bis dahin holt sie die Seite an die alte Stelle zurück.

@@ -23,9 +23,12 @@ let screensShown = 0;
 /** Sets --covered for sticky parts of the content, which have their place below the title bar and the pinned part. */
 const measurePinned = (part: HTMLDivElement) => {
   const screen = part.parentElement!;
-  const observer = new ResizeObserver(() => {
+  const measure = () => {
     screen.style.setProperty('--pinned', `${Math.floor(part.getBoundingClientRect().height)}px`);
-  });
+  };
+  // Not only with the next picture. A list may be about to lead back to its cards.
+  measure();
+  const observer = new ResizeObserver(measure);
   observer.observe(part);
   return () => {
     observer.disconnect();

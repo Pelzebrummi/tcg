@@ -56,7 +56,9 @@ export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }:
     foldAll: (fold: boolean) => setFoldedNow(fold ? new Set(groups.map(({ id }) => id)) : OPEN),
     setSearch: (text: string) => {
       setSearch(text);
-      if (text.trim() === '') setFoldedHits(OPEN);
+      // Something typed over the old text is another search. A longer or shorter text still means the same one.
+      const isSame = text.startsWith(search) || search.startsWith(text);
+      if (!isSame || text.trim() === '') setFoldedHits(OPEN);
     },
     setFilters,
     /** Only the cards without a price. */
