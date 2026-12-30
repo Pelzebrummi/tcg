@@ -1,7 +1,8 @@
 import type { VariantInput } from '../types.ts';
 import type { RawCard, RawVariant, Vocabulary } from './dataset.ts';
-import { EDITIONS, ERRORS, FINISHES, MATERIALS, STAMPS, TELLS } from './labels.ts';
+import { EDITIONS, ERRORS, FINISHES, MATERIALS, STAMPS } from './labels.ts';
 import { remembered } from './remembered.ts';
+import { germanTell } from './tells.ts';
 
 /** Editions that stand in front of the finish: 1. Edition Holo. The others follow it. */
 const LEADING = new Set(['first_edition', 'unlimited', 'shadowless']);
@@ -9,31 +10,14 @@ const PICTURE_ID = /^[0-9a-f]{32}$/;
 
 export const pictureId = (id: string | undefined): string | null => (id && PICTURE_ID.test(id) ? id : null);
 
-const known = Object.entries(TELLS).sort(([a], [b]) => b.length - a.length);
-
-/** German if the text consists of known sentences only, otherwise as it is. */
-export const germanTell = (text: string, germanSpecies: (english: string) => string): string => {
-  const silhouette = /^A small coloured (.+) silhouette at the bottom right of the card: the mark of the /.exec(text);
-  if (silhouette) {
-    return `Kleine farbige Silhouette von ${germanSpecies(silhouette[1]!)} unten rechts; Karte aus einem fertigen Deck.`;
-  }
-  const parts: string[] = [];
-  for (let rest = text.trim(); rest; ) {
-    const sentence = known.find(([english]) => rest.startsWith(english));
-    if (!sentence) return text;
-    parts.push(sentence[1]);
-    rest = rest.slice(sentence[0].length).trimStart();
-  }
-  return parts.join(' ');
-};
-
 export interface VariantLabels {
   finish(code: string | undefined): string | null;
   edition(code: string | undefined): string | null;
   stamp(code: string | undefined): string | null;
   material(code: string | undefined): string | null;
   error(code: string | undefined): string | null;
-  tell(text: string | null | undefined): string | null;
+  /** What the hint for this stamp says, in German if possible. */
+  tell(text: string | null | undefined, stamp: string | undefined): string | null;
 }
 
 /** Labels for coded values, with the names of the dataset's vocabulary for everything without a translation. */
@@ -50,14 +34,13 @@ export const variantLabels = (vocabulary: Vocabulary, germanSpecies: (english: s
     const [, species, before = '', after = before] = /^(.+?)( \d+)? silhouette( \d+)?$/i.exec(name) ?? [];
     return species ? `Silhouette ${germanSpecies(species)}${after}` : `Stempel „${name.replaceAll('"', '')}“`;
   });
-  const tell = remembered((text) => germanTell(text, germanSpecies));
   return {
     finish: label(FINISHES, vocabulary.finish),
     edition: label(EDITIONS, vocabulary.edition),
     material: label(MATERIALS, vocabulary.material),
     error: label(ERRORS, vocabulary.errorState),
     stamp: (code) => (code === undefined ? null : stamp(code)),
-    tell: (text) => (text ? tell(text) : null),
+    tell: (text, code) => (text ? germanTell(text, code === undefined ? null : stamp(code), germanSpecies) : null),
   };
 };
 
@@ -73,7 +56,7 @@ const labelOf = (v: RawVariant, labels: VariantLabels, sharedStamp: boolean): st
     leading ? null : edition,
     labels.material(v.material),
     sharedStamp ? null : labels.stamp(v.stamp),
-    error && `Fehldruck: ${error}`,
+    error && !v.errorState?.startsWith('corrected_') ? `Fehldruck: ${error}` : error,
   ];
   return capital(parts.filter(Boolean).join(', ')) || 'Standard';
 };
@@ -115,7 +98,7 @@ export const variantsOf = (card: RawCard, labels: VariantLabels): VariantInput[]
       finish: labels.finish(v.finish),
       edition: labels.edition(v.edition),
       stamp: labels.stamp(v.stamp),
-      tell: labels.tell(v.tell?.text),
+      tell: labels.tell(v.tell?.text, v.stamp),
       image: own === cardPicture ? null : own,
       // The mask only lines up with the picture it was made for.
       foil: v.foil ? { effect: v.foil.effect, mask: v.foil.image === shown ? pictureId(v.foil.mask) : null } : null,

@@ -106,7 +106,7 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
 };
 
 export const catalog: CatalogSource = {
-  revision: `1 ${OVERRIDES}`,
+  revision: `2 ${OVERRIDES}`,
   minPrints: 200_000,
   version: checksum,
   load: async (io, out) => {

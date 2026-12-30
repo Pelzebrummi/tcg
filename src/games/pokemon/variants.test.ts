@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { card, type RawCard, vocabularyFile } from './dataset.ts';
-import { germanTell, variantLabels, variantsOf } from './variants.ts';
+import { variantLabels, variantsOf } from './variants.ts';
 
 const vocabulary = vocabularyFile.parse({
   finish: { star_dust_holo: { label: 'Star Dust Holo' } },
@@ -61,6 +61,15 @@ test('names finish, edition, stamp, material and misprint in German', () => {
     'Shadowless',
     'Standard',
   ]);
+});
+
+test('a corrected print is no misprint', () => {
+  expect(
+    labelsOf(
+      { finish: 'non_holo', errorState: 'psychic_resistance_error' },
+      { finish: 'non_holo', errorState: 'corrected_resistance' },
+    ),
+  ).toEqual(['Normal, Fehldruck: Resistenz gegen Psycho', 'Normal, berichtigte Resistenz']);
 });
 
 test('unknown codes keep the English name of the dataset', () => {
@@ -131,17 +140,4 @@ test('uses a foil mask only with the picture it was made for', () => {
   expect(fits!.foil).toEqual({ effect: 'reverse', mask: 'f'.repeat(32) });
   expect(wrong!.foil).toEqual({ effect: 'reverse', mask: null });
   expect(own!.foil).toEqual({ effect: 'reverse', mask: 'f'.repeat(32) });
-});
-
-test('translates hints made of known sentences and leaves the others alone', () => {
-  const german = (text: string) => germanTell(text, () => 'Glurak');
-  expect(german('No foil anywhere on the card.')).toBe('Die Karte glänzt nirgends.');
-  expect(german('No foil anywhere on the card. No 1st Edition symbol: a later print run.')).toBe(
-    'Die Karte glänzt nirgends. Kein Symbol „1. Edition“: eine spätere Auflage.',
-  );
-  expect(
-    german('A small coloured Charizard silhouette at the bottom right of the card: the mark of the starter deck.'),
-  ).toContain('Silhouette von Glurak');
-  const half = 'No foil anywhere on the card. It smells of roses.';
-  expect(german(half)).toBe(half);
 });
