@@ -21,9 +21,10 @@ const status: Status = {
   recognition: { state: 'ready', progress: null, message: null },
   jobs: [],
   backupDay: today,
+  danger: null,
   warnings: [],
 };
-const failed = { label: '', state: 'failed' as const, progress: null, message: 'x', startedAt: null, finishedAt: null };
+const failed = { state: 'failed' as const, progress: null, message: 'x', finishedAt: null };
 
 beforeEach(() => {
   vi.spyOn(location, 'replace').mockImplementation(() => {});
@@ -43,12 +44,13 @@ test('says what every area is about right now', async () => {
     ...status,
     games: [current, { ...old, priceDay: addDays(today, -1) }],
     jobs: [{ ...failed, id: 'backup' }],
+    danger: 'Beim nächsten Neustart ist alles weg.',
     warnings: ['Eins.', 'Zwei.'],
   });
   await queryClient.invalidateQueries({ queryKey: ['status'] });
   const second = show(<MoreScreen />);
   expect(await screen.findByText('Preise von gestern')).toBeTruthy();
-  expect(screen.getByText('3 Hinweise')).toBeTruthy();
+  expect(screen.getByText('4 Hinweise')).toBeTruthy();
   second.unmount();
 
   // No job has failed, but without its model nobody can scan.
@@ -111,6 +113,19 @@ test('warns before signing out that photos would be lost which the server does n
   await signOut();
   await waitFor(() => expect(location.replace).toHaveBeenCalledWith('/'));
   expect(outbox.get()).toEqual([]);
+  expect(await photosAfterRestart()).toEqual([]);
+});
+
+test('a session that has already ended is no obstacle', async () => {
+  fakeServer({
+    'GET /api/status': status,
+    'POST /api/logout': refusal(401, 'login-required', 'Bitte melde dich an.'),
+  });
+  await openOutbox(bootstrap.user.id);
+  addPhoto({ preview: '', jpeg: Promise.resolve(new Blob(['jpeg'])) });
+  show(<MoreScreen />);
+  await signOut();
+  await waitFor(() => expect(location.replace).toHaveBeenCalledWith('/'));
   expect(await photosAfterRestart()).toEqual([]);
 });
 

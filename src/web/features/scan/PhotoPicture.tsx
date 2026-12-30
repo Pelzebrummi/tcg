@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useImage } from '../../ui/useImage.ts';
 import css from './PhotoPicture.module.css';
 
 export interface PhotoPictureProps {
@@ -8,14 +8,12 @@ export interface PhotoPictureProps {
   alt?: string;
 }
 
-/** An own photo in the shape of a card. Fills the width it gets, and stays blank when it cannot be loaded. */
+/** An own photo in the shape of a card. Fills the width it gets, and stays blank as long as it cannot be loaded. */
 export const PhotoPicture = ({ src, alt = '' }: PhotoPictureProps) => {
-  const [failed, setFailed] = useState<string | null>(null);
+  const [isShown, onError] = useImage(src);
   return (
     <span className={css.photo}>
-      {failed !== src && (
-        <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(src)} />
-      )}
+      {isShown && <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={onError} />}
     </span>
   );
 };

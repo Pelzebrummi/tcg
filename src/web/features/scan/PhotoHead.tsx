@@ -7,7 +7,7 @@ export interface PhotoHeadProps {
   photo: WaitingPhoto;
   /** What to do now. */
   text: string;
-  /** The button that discards the photo. */
+  /** Plain buttons. */
   children: ReactNode;
 }
 
@@ -17,7 +17,7 @@ export const PhotoHead = ({ photo, text, children }: PhotoHeadProps) => (
     <PhotoPicture src={photo.picture} alt="Dein Foto" />
     <div className={css.text}>
       <p>{text}</p>
-      {children}
+      <div className={css.actions}>{children}</div>
     </div>
   </div>
 );

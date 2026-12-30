@@ -1,17 +1,18 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { queryClient, scansQuery } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { Shell } from '../../app/Shell.tsx';
-import { bootstrap, fakeServer, lookAround, setCollection, show } from '../../testing.tsx';
+import { bootstrap, fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
 import { camera } from './camera.ts';
-import { dropPhoto, outbox } from './outbox.ts';
+import { forgetPhotos, outbox } from './outbox.ts';
 import { ScanButton } from './ScanButton.tsx';
 import { fakeCamera, fakeCanvas, onPhone, openScan, samplePhoto, sampleScan } from './testing.tsx';
 
 const { ids, takePicture } = vi.hoisted(() => ({ ids: { next: 1 }, takePicture: vi.fn() }));
-vi.mock('../../app/changes.ts', async (original) => ({
-  ...(await original<typeof import('../../app/changes.ts')>()),
+vi.mock('../../app/api.ts', async (original) => ({
+  ...(await original<typeof import('../../app/api.ts')>()),
   newRequestId: () => `foto-${ids.next++}`,
 }));
 vi.mock('./shutter.ts', () => ({ takePicture }));
@@ -20,8 +21,8 @@ beforeEach(() => {
   ids.next = 1;
   takePicture.mockReset().mockImplementation(() => samplePhoto());
 });
-afterEach(() => {
-  for (const { id } of outbox.get()) dropPhoto(id);
+afterEach(async () => {
+  await forgetPhotos();
   camera.set({ state: 'off' });
 });
 
@@ -107,6 +108,24 @@ describe('the phone', () => {
     expect(await screen.findByRole('button', { name: 'Noch nicht gesendet' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Noch nicht bestätigt: 2 Fotos' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBe(null);
+  });
+
+  test('a photo that could not be sent says why, and once discarded it stays away', async () => {
+    const server = await openScan();
+    server.on('PUT /api/scans/foto-1', refusal(500, 'internal', 'Der Speicherplatz reicht nicht aus.'));
+    server.on('DELETE /api/scans/foto-1', refusal(500, 'internal', 'Der Speicherplatz reicht nicht aus.'));
+    start();
+    await tap('Foto aufnehmen');
+    expect(await screen.findByText(/^Der Speicherplatz reicht nicht aus\./)).toBeTruthy();
+    lookAround();
+    await tap('Verwerfen');
+    const question = within(await screen.findByRole('dialog', { name: 'Foto verwerfen?' }));
+    lookAround();
+    await userEvent.click(question.getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(server.sent('DELETE /api/scans/foto-1')).toHaveLength(1));
+    // The server has it all the same, and has not heard yet that nobody wants it.
+    act(() => queryClient.setQueryData(scansQuery.queryKey, [sampleScan({ id: 'foto-1' }), sampleScan({ id: 'b' })]));
+    expect(await screen.findAllByRole('button', { name: 'Flammpfote' })).toHaveLength(1);
   });
 
   test('the shutter does not bounce', async () => {
@@ -200,5 +219,26 @@ describe('the desktop', () => {
     fireEvent.drop(window, dropped('text/plain'));
     expect(await screen.findByText(/^„karte“ lässt sich nicht lesen/)).toBeTruthy();
     expect(outbox.get()).toEqual([]);
+  });
+
+  test('of several unreadable files all are counted and the first ones named', async () => {
+    fakeCanvas().decodes(null);
+    await openScan();
+    const files = [1, 2, 3, 4, 5, 6, 7].map((number) => new File([], `${number}.heic`));
+    fireEvent.drop(window, { dataTransfer: { types: ['Files'], files } });
+    const names = '„1.heic“, „2.heic“, „3.heic“, „4.heic“, „5.heic“ und 2 weitere';
+    expect(await screen.findByText(new RegExp(`^7 Dateien lassen sich nicht lesen: ${names}\\.`))).toBeTruthy();
+  });
+
+  test('a cell copied in Excel, which is a text and a picture, goes into the field as a text', async () => {
+    fakeCanvas().decodes({ width: 3000, height: 4000 });
+    await openScan([sampleScan({ certainty: 'none', candidates: [] })]);
+    await tap('Keine passende Karte gefunden');
+    const field = await screen.findByRole('searchbox');
+    const paste = (...types: string[]) =>
+      fireEvent.paste(field, { clipboardData: { types, files: [file('image/png')] } });
+    // False means that the app has taken it.
+    expect(paste('text/plain', 'text/html', 'Files')).toBe(true);
+    expect(paste('Files')).toBe(false);
   });
 });

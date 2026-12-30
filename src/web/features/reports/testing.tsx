@@ -24,7 +24,6 @@ export const saved = (id: number, name: string, changes: Partial<ReportConfig> =
   id,
   name,
   config: config(changes),
-  updatedAt: '2026-12-29T12:00:00.000Z',
 });
 
 /** What is on screen follows the address, as inside the shell. */
@@ -56,7 +55,7 @@ export const openEvaluation = async (path: string, { device = 'phone', reports =
   const idIn = (url: string) => Number(url.split('/').at(-1));
   const server = fakeServer({ 'GET /api/reports': () => stored, 'POST /api/history': { points: [] } });
   server.on('POST /api/reports', ({ body }: { body: SavedReport }) => {
-    const created = { ...body, id: 90 + stored.length, updatedAt: '2026-12-29T13:00:00.000Z' };
+    const created = { ...body, id: 90 + stored.length };
     stored = [...stored, created];
     return created;
   });

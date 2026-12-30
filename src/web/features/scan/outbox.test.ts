@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { api, connection } from '../../app/api.ts';
 import { queryClient, scansQuery } from '../../app/queries.ts';
 import { fakeServer, refusal } from '../../testing.tsx';
-import { addPhoto, dropPhoto, openOutbox, outbox } from './outbox.ts';
+import { addPhoto, discardUnsent, forgetPhotos, openOutbox, outbox } from './outbox.ts';
 import { pictureOf } from './scans.ts';
 import { samplePhoto, sampleScan, setHidden } from './testing.tsx';
 
@@ -16,6 +16,12 @@ const { holds, holdUpdates } = vi.hoisted(() => {
   return { holds, holdUpdates };
 });
 vi.mock('../../app/update.ts', () => ({ holdUpdates }));
+const storage = vi.hoisted(() => ({ answers: true }));
+vi.mock('idb-keyval', async (load) => {
+  const real = await load<typeof import('idb-keyval')>();
+  const delMany: typeof real.delMany = (...what) => (storage.answers ? real.delMany(...what) : new Promise(() => {}));
+  return { ...real, delMany };
+});
 
 const unreachable = () => {
   throw new TypeError('Failed to fetch');
@@ -37,7 +43,7 @@ beforeEach(async () => {
   await openOutbox(1);
 });
 afterEach(async () => {
-  for (const { id } of outbox.get()) dropPhoto(id);
+  await forgetPhotos();
   await pass();
   vi.useRealTimers();
   expect(holds.size).toBe(0);
@@ -84,6 +90,23 @@ describe('a photo that cannot be sent', () => {
     arrives(id);
     await pass(60_000);
     expect(outbox.get()).toEqual([]);
+  });
+
+  test('says what the server has answered, and only a refusal by Kartei itself is final', async () => {
+    const id = addPhoto(samplePhoto());
+    server.on(`PUT /api/scans/${id}`, refusal(500, 'internal', 'Der Speicherplatz reicht nicht aus.'));
+    await pass();
+    expect(outbox.get()).toMatchObject([{ state: 'waiting', message: 'Der Speicherplatz reicht nicht aus.' }]);
+    server.on(`PUT /api/scans/${id}`, unreachable);
+    await pass(10_000);
+    expect(outbox.get()).toMatchObject([{ state: 'waiting', message: null }]);
+    // A proxy knows no Kartei while the container is being exchanged.
+    server.on(`PUT /api/scans/${id}`, new Response('404 page not found', { status: 404 }));
+    await pass(30_000);
+    expect(outbox.get()).toMatchObject([{ state: 'waiting', message: expect.stringContaining('404') }]);
+    arrives(id);
+    await pass(60_000);
+    expect(known()).toEqual([id]);
   });
 
   test('is tried at once when one comes back to the app', async () => {
@@ -142,16 +165,52 @@ test('a photo the server refuses says why and holds up nothing', async () => {
   expect(holds.size).toBe(0);
 });
 
-test('a photo that is discarded on its way is also deleted on the server', async () => {
-  const id = addPhoto(samplePhoto());
-  let finish = () => {};
-  server.on(`PUT /api/scans/${id}`, () => new Promise((resolve) => (finish = () => resolve(sampleScan({ id })))));
-  server.on(`DELETE /api/scans/${id}`, new Response(null, { status: 204 }));
-  await pass();
-  dropPhoto(id);
-  expect(outbox.get()).toEqual([]);
-  finish();
-  await pass();
-  expect(server.sent(`DELETE /api/scans/${id}`)).toHaveLength(1);
-  expect(known()).toEqual([]);
+describe('a photo that is discarded', () => {
+  const deleted = new Response(null, { status: 204 });
+
+  test('on its way is also deleted on the server', async () => {
+    const id = addPhoto(samplePhoto());
+    let finish = () => {};
+    server.on(`PUT /api/scans/${id}`, () => new Promise((resolve) => (finish = () => resolve(sampleScan({ id })))));
+    server.on(`DELETE /api/scans/${id}`, deleted);
+    await pass();
+    discardUnsent(id);
+    expect(outbox.get()).toEqual([]);
+    finish();
+    await pass();
+    expect(server.sent(`DELETE /api/scans/${id}`)).toHaveLength(1);
+    expect(known()).toEqual([]);
+  });
+
+  test('after it seemed not to arrive is deleted as soon as the server answers, also after a restart', async () => {
+    const id = addPhoto(samplePhoto());
+    server.on(`PUT /api/scans/${id}`, unreachable);
+    server.on(`DELETE /api/scans/${id}`, unreachable);
+    await pass();
+    discardUnsent(id);
+    await pass();
+    vi.resetModules();
+    const next = await import('./outbox.ts');
+    await next.openOutbox(1);
+    await pass();
+    expect([next.outbox.get(), next.isDiscarded(id)]).toEqual([[], true]);
+    server.on(`DELETE /api/scans/${id}`, deleted);
+    await pass(60_000);
+    expect(next.isDiscarded(id)).toBe(false);
+    const tries = server.sent(`DELETE /api/scans/${id}`).length;
+    await pass(60_000);
+    expect(server.sent(`DELETE /api/scans/${id}`)).toHaveLength(tries);
+  });
+});
+
+test('signing out does not wait for ever when the storage of the device never answers', async () => {
+  storage.answers = false;
+  addPhoto(samplePhoto());
+  const done = vi.fn();
+  void forgetPhotos().then(done);
+  await pass(1000);
+  expect(done).not.toHaveBeenCalled();
+  await pass(2000);
+  expect(done).toHaveBeenCalled();
+  storage.answers = true;
 });

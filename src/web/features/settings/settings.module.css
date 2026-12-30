@@ -27,6 +27,7 @@
   display: grid;
   gap: 10px;
 }
+.danger,
 .warnings li {
   display: flex;
   gap: 10px;
@@ -36,6 +37,11 @@
   color: var(--warn);
   line-height: 1.35;
 }
+.danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+.danger svg,
 .warnings svg {
   flex: none;
   margin-top: 1px;

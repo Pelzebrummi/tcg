@@ -39,7 +39,7 @@ export const Deductions = () => {
       </Fields>
       {on && (
         <p className={css.note}>
-          Bewertete Karten bekommen keinen Abschlag. Im Verlauf zählen die Abschläge ab heute, frühere Tage bleiben, wie
+          Gegradete Karten bekommen keinen Abschlag. Im Verlauf zählen die Abschläge ab heute, frühere Tage bleiben, wie
           sie waren.
         </p>
       )}

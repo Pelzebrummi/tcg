@@ -88,7 +88,7 @@ export const WaitingList = ({ photos, onOpen }: WaitingListProps) => {
     // The rows below have moved up, so another card is under the finger.
     if (performance.now() - acceptedAt.current < CALM_MS) return;
     void run(async () => {
-      await confirmPhoto(id, { ...usual(best, lang), printKey: best.print.key }, cardName(best.print), picture);
+      await confirmPhoto(id, { ...usual(best, lang), printKey: best.print.key }, picture);
       acceptedAt.current = performance.now();
     });
   };

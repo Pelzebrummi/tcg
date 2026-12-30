@@ -32,6 +32,18 @@
   -webkit-line-clamp: 2;
 }
 
+@container style(--large-text: 1px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid button {
+    font-size: min(var(--size-note), 8vw);
+  }
+  .set {
+    display: block;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .grid button:hover strong {
     color: var(--pen);

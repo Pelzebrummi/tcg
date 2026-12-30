@@ -9,6 +9,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-items: center;
+  font-size: var(--size-bar);
 }
 .side > div {
   width: 100%;

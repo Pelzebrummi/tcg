@@ -27,6 +27,7 @@
   margin: -12px calc(-1 * var(--gutter)) -28px;
   padding: 10px var(--gutter) 12px;
   background: var(--page);
+  font-size: var(--size-bar);
 }
 
 /* Messages and what gets the focus keep clear of it. */

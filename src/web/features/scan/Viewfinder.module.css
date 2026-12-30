@@ -1,6 +1,7 @@
 .window {
   --dark: light-dark(var(--ink), var(--edge));
   --on-dark: light-dark(var(--card), var(--ink));
+  --card-width: min(100cqw - 56px, (100cqh - 36px) * 63 / 88);
   position: fixed;
   inset: var(--camera-place);
   z-index: 1;
@@ -15,7 +16,7 @@
 .frame,
 .card {
   grid-area: 1 / 1;
-  width: min(100cqw - 56px, (100cqh - 36px) * 63 / 88);
+  width: var(--card-width);
   aspect-ratio: 63 / 88;
   border-radius: 4.8% / 3.45%;
 }
@@ -66,4 +67,16 @@
 }
 .card button {
   margin-top: calc(var(--row) / 2);
+}
+/* No larger than the card allows. */
+@container style(--large-text: 1px) {
+  .card {
+    --row: min(1.5rem, 0.12 * var(--card-width));
+  }
+  .card h2 {
+    font-size: min(var(--size-title), 0.1 * var(--card-width));
+  }
+  .card > div {
+    font-size: min(var(--size-note), 0.08 * var(--card-width));
+  }
 }

@@ -17,7 +17,7 @@ const JobDetails = ({ job }: { job: Job }) => {
   const [isStarting, run] = useAction();
   const { id, about, result, state, problem } = job;
   const start = async () => {
-    await api.post(`/api/jobs/${id}`);
+    await api.post(`/api/jobs/${id}`, undefined, { repeatable: true });
     await queryClient.invalidateQueries({ queryKey: statusQuery.queryKey });
   };
   const isRunning = state?.state === 'running';

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { EntryFields } from '#shared/api.ts';
 import { useAction } from '../../app/action.ts';
 import { useGame, useGames, useSettings } from '../../app/queries.ts';
+import { useKept } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Field, Fields, MoneyField, Select } from '../../ui/fields.tsx';
 import { SheetFooter } from '../../ui/Sheet.tsx';
@@ -15,10 +16,11 @@ import css from './ManualPage.module.css';
 /** Describes the card of a photo by hand, when the catalogue does not have it. */
 export const ManualPage = ({ id }: { id: string }) => {
   const [first] = useGames();
-  const [card, setCard] = useState(() => emptyManualCard(first!.id));
+  // The photo waits, and so does what was already typed.
+  const [card, setCard] = useKept('manual', () => emptyManualCard(first!.id), id);
   const { languages } = useGame(card.game);
-  const [chosen, setChosen] = useState<Partial<EntryFields>>({});
-  const [isNamed, setNamed] = useState(false);
+  const [chosen, setChosen] = useKept<Partial<EntryFields>>('manual-entry', {}, id);
+  const [isNamed, setNamed] = useState(card.name.trim() !== '');
   const [isPrice, setPrice] = useState(true);
   const [isValid, setValid] = useState(true);
   const [isSaving, run] = useAction();
@@ -40,8 +42,9 @@ export const ManualPage = ({ id }: { id: string }) => {
       <Fields>
         <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es für diese Karte nicht.">
           <MoneyField
+            withoutZero
             value={entry.ownPrice}
-            onChange={(ownPrice) => change({ ownPrice: ownPrice || null })}
+            onChange={(ownPrice) => change({ ownPrice })}
             onValid={setPrice}
           />
         </Field>
@@ -54,13 +57,13 @@ export const ManualPage = ({ id }: { id: string }) => {
         withoutOwnPrice
       />
       <SheetFooter>
-        <SaveBar each={entry.ownPrice} quantity={entry.quantity}>
+        <SaveBar entry={entry}>
           <Button
             kind="primary"
             wide
             busy={isSaving}
             disabled={!isNamed || !isPrice || !isValid}
-            onClick={() => run(() => confirmPhoto(id, { ...entry, manual: card }, card.name.trim(), null))}
+            onClick={() => run(() => confirmPhoto(id, { ...entry, manual: card }))}
           >
             In die Sammlung
           </Button>

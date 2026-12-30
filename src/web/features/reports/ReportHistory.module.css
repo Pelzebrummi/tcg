@@ -7,12 +7,15 @@
 .outdated {
   opacity: 0.45;
 }
-/* Not higher than the line that comes. */
+/* As high as the line that comes. */
 .waiting {
   display: grid;
   place-items: center;
   height: 160px;
-  overflow: hidden;
+}
+/* That something is being loaded stands far down on an empty page. */
+.waiting > p {
+  margin: 0;
 }
 .words {
   display: grid;

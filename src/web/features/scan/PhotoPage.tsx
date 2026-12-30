@@ -1,10 +1,12 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { useAction } from '../../app/action.ts';
 import { Button } from '../../ui/Button.tsx';
 import { cx } from '../../ui/cx.ts';
 import { type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
 import type { AddRequest } from '../entry/draft.ts';
 import { Candidates } from './Candidates.tsx';
 import { ConfirmForm } from './ConfirmForm.tsx';
+import { recogniseAgain } from './confirm.ts';
 import { ManualPage } from './ManualPage.tsx';
 import { Pending } from './Pending.tsx';
 import { PhotoHead } from './PhotoHead.tsx';
@@ -31,6 +33,7 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
   }, [isNext]);
 
   const { id, stage, lang, candidates } = photo;
+  const [isAsking, run] = useAction();
   const open = (next: Pick<ScanPage, 'page' | 'card'>) => sheet.open({ id, ...next });
   const pick = (request: AddRequest) => open({ card: request });
   const search = () => open({ page: 'search' });
@@ -41,8 +44,9 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
       <ConfirmForm photo={photo} request={request} known={known} isNext={isNext} discard={discard} onWrong={onWrong} />
     );
   };
-  const head = (text: string) => (
+  const head = (text: string, action?: ReactNode) => (
     <PhotoHead photo={photo} text={text}>
+      {action}
       {discard}
     </PhotoHead>
   );
@@ -57,9 +61,9 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
       </SheetFooter>
     </>
   );
-  const find = (text: string) => (
+  const find = (text: string, action?: ReactNode) => (
     <>
-      {head(text)}
+      {head(text, action)}
       <SearchPage id={id} onPick={pick} onManual={() => open({ page: 'manual' })} />
     </>
   );
@@ -77,8 +81,15 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
     const [best, ...others] = candidates;
     if (page === 'candidates') return choose(others, 'Diese Karten sehen ähnlich aus. Ist die richtige dabei?');
     if (stage === 'unsure') return choose(candidates, 'Das ist nicht eindeutig. Wähle die richtige Karte.');
-    if (stage === 'none')
-      return find('Im Katalog gibt es keine Karte, die so aussieht. Suche sie nach Name, Set oder Nummer.');
+    if (stage === 'none') {
+      // The catalogue or the picture of a new card may have arrived since.
+      const again = (
+        <Button kind="plain" busy={isAsking} onClick={() => run(() => recogniseAgain(id))}>
+          Erneut versuchen
+        </Button>
+      );
+      return find('Im Katalog gibt es keine Karte, die so aussieht. Suche sie nach Name, Set oder Nummer.', again);
+    }
     if (stage !== 'sure') return <Pending photo={photo} belowPhoto={discard} onSearch={search} />;
     const { print, variantKey } = best!;
     return confirm(

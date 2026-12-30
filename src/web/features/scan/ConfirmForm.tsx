@@ -2,12 +2,12 @@ import { type ReactNode, useRef, useState } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
 import { useAction } from '../../app/action.ts';
-import { useWide } from '../../app/screen.ts';
+import { useKept, useWide } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
 import { SheetFooter } from '../../ui/Sheet.tsx';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
 import { CardLines } from '../entry/CardHead.tsx';
-import { type AddRequest, useDraft } from '../entry/draft.ts';
+import { type AddRequest, type Chosen, chosenIn, useDraft } from '../entry/draft.ts';
 import { EditionField } from '../entry/EditionField.tsx';
 import { EntryForm } from '../entry/EntryForm.tsx';
 import { SaveBar } from '../entry/SaveBar.tsx';
@@ -31,7 +31,9 @@ export interface ConfirmFormProps {
 
 /** The recognised card beside the own photo, with everything there is to say about the copy. */
 export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }: ConfirmFormProps) => {
-  const { print, error, isExchanging, reload, editions, draft, change, exchange } = useDraft(request, known);
+  // The photo waits, and so does what was already said about its card.
+  const chosen = useKept<Chosen>(request.printKey, () => chosenIn(request), photo.id);
+  const { print, error, isExchanging, reload, editions, draft, change, exchange } = useDraft(request, known, chosen);
   const [isValid, setValid] = useState(true);
   const [isSaving, run] = useAction();
   const picture = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
     if (!print || !draft || !isReady || isDone.current) return;
     if (isNext && performance.now() - shownAt < CALM_MS) return;
     void run(async () => {
-      await confirmPhoto(photo.id, { ...draft, printKey: print.key }, cardName(print), picture.current);
+      await confirmPhoto(photo.id, { ...draft, printKey: print.key }, picture.current);
       isDone.current = true;
     });
   };
@@ -75,7 +77,7 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
       <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
       <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
       <SheetFooter>
-        <SaveBar each={draft.ownPrice ?? variant?.price.value ?? null} quantity={draft.quantity}>
+        <SaveBar market={variant?.price.value} entry={draft}>
           <Button kind="primary" wide busy={isSaving} disabled={!isReady} autoFocus={wide} onClick={save}>
             In die Sammlung
           </Button>

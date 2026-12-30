@@ -35,7 +35,7 @@ const priceNews = ({ games, jobs }: Status): string => {
 const hintsOf = (status: Status, metas: readonly GameMeta[]): number => {
   const { games, recognition, backup } = jobsOf(status, metas);
   const jobs = [...games.flatMap((game) => game.jobs), ...recognition, backup];
-  return status.warnings.length + jobs.filter(({ problem }) => problem).length;
+  return (status.danger ? 1 : 0) + status.warnings.length + jobs.filter(({ problem }) => problem).length;
 };
 
 const Hints = ({ count }: { count: number }) => (

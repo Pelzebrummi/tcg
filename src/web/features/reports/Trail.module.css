@@ -22,8 +22,9 @@
   min-height: 44px;
   color: var(--pen);
 }
+/* Paler by its color: with an opacity it would fall behind the filters under the finger, and the tap be lost. */
 .trail button:active {
-  opacity: 0.45;
+  color: color-mix(in srgb, var(--pen) 45%, transparent);
 }
 
 /* On the phone the last step stands above in large type, as the title of the screen. */
@@ -31,6 +32,34 @@
   .trail li:last-child,
   .trail li:nth-last-child(2) svg {
     display: none;
+  }
+  /*
+   * The steps take taps in the empty edge of the filters, too, until the line scrolls away behind them. The area lies
+   * 2px lower than the line, so that the filters keep theirs.
+   */
+  .trail {
+    margin-bottom: -22px;
+    padding-bottom: 2px;
+    view-timeline: --trail;
+    view-timeline-inset: calc(var(--covered) - 12px) 0px;
+  }
+  .trail button {
+    position: relative;
+  }
+  .trail button::after {
+    content: "";
+    position: absolute;
+    inset: 2px 0 -2px;
+    z-index: 10;
+    animation: go-behind forwards;
+    animation-timeline: --trail;
+    animation-range: exit;
+  }
+}
+@keyframes go-behind {
+  from,
+  to {
+    z-index: 0;
   }
 }
 @media (min-width: 1024px) {

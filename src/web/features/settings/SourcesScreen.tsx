@@ -28,33 +28,14 @@ const OTHERS: Sources = [
     label: 'Überschriften: Sofia Sans Condensed (SIL Open Font License 1.1)',
     url: 'https://github.com/lettersoup/Sofia-Sans',
   },
-  { label: 'Schrift in PDF-Berichten: Noto\u00a0Sans (SIL Open Font License 1.1)', url: 'https://notofonts.github.io' },
+  { label: 'Schrift im PDF: Noto\u00a0Sans (SIL Open Font License 1.1)', url: 'https://notofonts.github.io' },
   { label: 'Symbole: Phosphor Icons (MIT License)', url: 'https://phosphoricons.com' },
 ];
 
-/** Every address the server fetches something from, and what the other side can learn from it. */
-const REQUESTS = [
-  {
-    host: 'github.com',
-    about:
-      'Der Katalog aller Pokémon-Karten und die Dateien der Kartenerkennung. GitHub liefert sie von githubusercontent.com.',
-  },
-  {
-    host: 'downloads.s3.cardmarket.com',
-    about: 'Die Preislisten von Cardmarket, immer im Ganzen.',
-  },
-  {
-    host: 'tcgcsv.com',
-    about:
-      'Cyberpunk-Karten und Dollarpreise. Bei Pokémon nur die Sets, in denen einer deiner Karten ein Cardmarket-Preis fehlt.',
-  },
+/** What the server fetches whatever the games are. Each game names its own addresses. */
+const COMMON_REQUESTS: GameMeta['requests'] = [
+  { host: 'github.com', about: 'Die Dateien der Kartenerkennung. GitHub liefert alles von githubusercontent.com.' },
   { host: 'www.ecb.europa.eu', about: 'Der Wechselkurs des Tages.' },
-  {
-    host: 'img.cardcorpus.com',
-    about:
-      'Pokémon-Bilder: von neuen Karten für die Kartenerkennung und von allen, die sich auf deinem Server jemand ansieht. Welche das sind, ist dort zu sehen.',
-  },
-  { host: 'tcgplayer-cdn.tcgplayer.com', about: 'Cyberpunk-Bilder, aus denselben Gründen.' },
 ];
 
 const SourceList = ({ sources }: { sources: Sources }) => (
@@ -73,6 +54,7 @@ const SourceList = ({ sources }: { sources: Sources }) => (
 /** Whose work the app is built on, and what leaves the server. */
 export default function SourcesScreen() {
   const { games } = useBootstrap();
+  const requests = Map.groupBy([...games.flatMap((game) => game.requests), ...COMMON_REQUESTS], ({ host }) => host);
   return (
     <Screen title="Quellen und Hinweise" back={{ to: '/mehr', label: 'Mehr' }} width="reading">
       {games.map(({ id, name, attribution, notice }) => (
@@ -93,15 +75,19 @@ export default function SourcesScreen() {
       </Paper>
       <Paper title="Was nach außen geht">
         <p className={css.intro}>
-          Deine Sammlung, deine Fotos und deine Berichte verlassen deinen Server nicht. Er ruft nur Dateien ab. Die
+          Deine Sammlung, deine Fotos und deine Auswertungen verlassen deinen Server nicht. Er ruft nur Dateien ab. Die
           folgenden Adressen sehen dabei deinen Internetanschluss, den Namen „Kartei“ mit der Version und welche Datei
           abgerufen wird.
         </p>
         <List>
-          {REQUESTS.map(({ host, about }) => (
-            <Row key={host} title={host} detail={about} />
+          {[...requests].map(([host, uses]) => (
+            <Row key={host} title={host} detail={[...new Set(uses.map(({ about }) => about))].join(' ')} />
           ))}
         </List>
+        <p className={css.note}>
+          Bilder ruft dein Server von neuen Karten für die Kartenerkennung ab und von allen, die sich jemand ansieht.
+          Welche Karten das sind, sieht die Adresse, von der die Bilder kommen.
+        </p>
         <p className={css.note}>
           Öffnest du auf einer Karte den Link zu Cardmarket oder TCGplayer, besuchst du diese Seite selbst.
         </p>

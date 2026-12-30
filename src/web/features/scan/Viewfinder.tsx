@@ -32,7 +32,7 @@ export const Viewfinder = ({ frame, cover }: ViewfinderProps) => {
         <h2>{title}</h2>
         <div>
           <p>{text}</p>
-          {canRetry && <Button onClick={startCamera}>Noch einmal versuchen</Button>}
+          {canRetry && <Button onClick={startCamera}>Erneut versuchen</Button>}
         </div>
       </div>
     </div>

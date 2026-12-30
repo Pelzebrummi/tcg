@@ -34,7 +34,7 @@ export const Pending = ({ photo, belowPhoto, onSearch }: PendingProps) => {
       {photo.stage === 'failed' && (
         <SheetFooter>
           <Button kind="primary" wide busy={isRunning} onClick={() => run(() => recogniseAgain(photo.id))}>
-            Noch einmal versuchen
+            Erneut versuchen
           </Button>
         </SheetFooter>
       )}

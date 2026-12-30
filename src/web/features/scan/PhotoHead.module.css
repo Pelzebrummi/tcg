@@ -6,13 +6,30 @@
 }
 .text {
   display: grid;
-  justify-items: start;
   gap: 6px;
 }
 .text p {
   text-wrap: pretty;
 }
 /* Plain buttons have room around their text for the finger. Here the text itself lines up. */
-.text button {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin-left: -8px;
+}
+
+/* With large letters the text goes on below the photo. */
+@container style(--large-text: 1px) {
+  .head {
+    display: flow-root;
+  }
+  .head > :first-child {
+    float: left;
+    width: 112px;
+    margin: 4px 16px 4px 0;
+  }
+  .text {
+    display: block;
+  }
 }

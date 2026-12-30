@@ -80,9 +80,6 @@ export const readView = (view: string): View | null => {
   };
 };
 
-/** Null when the address is damaged. */
-export const readReportPath = (view: string): ReportConfig | null => readView(view)?.config ?? null;
-
 /** What a whole path shows. Null for other screens and damaged addresses. */
 export const readViewPath = (path: string): View | null => {
   const view = matchPath('/auswertung/ansicht/:view', path)?.view;

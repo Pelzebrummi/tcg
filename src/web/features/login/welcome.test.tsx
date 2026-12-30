@@ -2,13 +2,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 import { App } from '../../app/App.tsx';
-import { bootstrap, fakeServer, refusal, show } from '../../testing.tsx';
+import { fakeServer, refusal, show } from '../../testing.tsx';
 import WelcomeScreen from './WelcomeScreen.tsx';
 
 test('Enter leads to the password, and a wrong one is ready to be typed again', async () => {
   const user = userEvent.setup();
   const server = fakeServer({
-    'GET /api/session': { state: 'login', user: null },
+    'GET /api/session': { state: 'login' },
     'POST /api/login': refusal(401, 'wrong-login', 'Name oder Passwort stimmt nicht.'),
   });
   show(<WelcomeScreen />);
@@ -28,13 +28,13 @@ test('Enter leads to the password, and a wrong one is ready to be typed again', 
 test('says so when the browser does not keep the sign-in, and keeps what was typed', async () => {
   const user = userEvent.setup();
   fakeServer({
-    'GET /api/session': { state: 'login', user: null },
+    'GET /api/session': { state: 'login' },
     'GET /api/bootstrap': async () => {
       // Long enough for the app to show that it is waiting.
       await new Promise((done) => setTimeout(done, 5));
       return refusal(401, 'login-required', 'Bitte melde dich an.');
     },
-    'POST /api/login': { state: 'ready', user: bootstrap.user },
+    'POST /api/login': { state: 'ready' },
   });
   render(<App />);
   await user.type(await screen.findByLabelText('Name'), 'Anna');
@@ -45,7 +45,7 @@ test('says so when the browser does not keep the sign-in, and keeps what was typ
 
 test('says which entry is missing', async () => {
   const user = userEvent.setup();
-  const server = fakeServer({ 'GET /api/session': { state: 'login', user: null } });
+  const server = fakeServer({ 'GET /api/session': { state: 'login' } });
   show(<WelcomeScreen />);
   await user.type(await screen.findByLabelText('Passwort'), 'geheim-genug{Enter}');
   expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true');
@@ -56,7 +56,7 @@ test('says which entry is missing', async () => {
 test('a new server gets its first account, once', async () => {
   const user = userEvent.setup();
   const server = fakeServer({
-    'GET /api/session': { state: 'setup', user: null },
+    'GET /api/session': { state: 'setup' },
     // Takes its time, as the real one does with a password.
     'POST /api/setup': () => new Promise(() => {}),
   });

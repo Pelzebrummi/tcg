@@ -17,7 +17,10 @@ export const titleOf = ({ stage, candidates }: WaitingPhoto): string =>
 
 /** What else there is to say about it. */
 export const textOf = ({ stage, message, candidates }: WaitingPhoto): string | null => {
-  if (stage === 'unsent') return 'Das Foto wird gesendet, sobald Kartei wieder erreichbar ist.';
+  if (stage === 'unsent')
+    return message
+      ? `${message} Das Foto wird gesendet, sobald es wieder geht.`
+      : 'Das Foto wird gesendet, sobald Kartei wieder erreichbar ist.';
   if (stage === 'unsure') return `Vielleicht ${cardName(candidates[0]!.print)}`;
   if (stage === 'none') return 'Suche sie nach Name, Set oder Nummer.';
   return message;

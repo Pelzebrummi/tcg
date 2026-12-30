@@ -4,13 +4,13 @@ import type { ScanCandidate, ScanInfo } from '#shared/api.ts';
 import { ApiFailure, api } from '../../app/api.ts';
 import { scansQuery } from '../../app/queries.ts';
 import { useStore } from '../../app/store.ts';
-import { outbox, type Unsent } from './outbox.ts';
+import { isDiscarded, outbox, type Unsent } from './outbox.ts';
 import { pictureOf, removeScan, updateScan } from './scans.ts';
 
 export type Stage =
   /** On its way to the server. */
   | 'sending'
-  /** The server cannot be reached, so the photo waits on the device. */
+  /** It could not be sent yet, so it waits on the device. */
   | 'unsent'
   /** The server does not take the photo. */
   | 'refused'
@@ -65,7 +65,10 @@ export const useWaitingPhotos = (): WaitingPhoto[] => {
   return useMemo(() => {
     // For a moment a photo can be in both places.
     const sent = new Set(scans.map(({ id }) => id));
-    return [...scans.map(onServer), ...unsent.filter(({ id }) => !sent.has(id)).map(onDevice)];
+    return [
+      ...scans.filter(({ id }) => !isDiscarded(id)).map(onServer),
+      ...unsent.filter(({ id }) => !sent.has(id)).map(onDevice),
+    ];
   }, [scans, unsent]);
 };
 

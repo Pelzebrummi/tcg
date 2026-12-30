@@ -11,11 +11,9 @@ const today = dayOf(new Date());
 const finishedAt = new Date().toISOString();
 const job = (id: string, changes: Partial<JobState> = {}): JobState => ({
   id,
-  label: id,
   state: 'done',
   progress: null,
   message: 'Alles ist aktuell.',
-  startedAt: finishedAt,
   finishedAt,
   ...changes,
 });
@@ -37,6 +35,7 @@ const status = (jobs: JobState[] = [], changes: Partial<Status> = {}): Status =>
   recognition: { state: 'ready', progress: null, message: null },
   jobs: IDS.map((id) => jobs.find((entry) => entry.id === id) ?? job(id)),
   backupDay: today,
+  danger: null,
   warnings: [],
   ...changes,
 });
@@ -55,13 +54,16 @@ test('tells per game how many cards there are, how old the data is and what is o
   expect(second.getByText('Edition 7011 fehlt.')).toBeTruthy();
 });
 
-test('warnings of the server come before everything else', async () => {
+test('what threatens the whole collection comes first, then the warnings, then everything else', async () => {
+  const danger = 'Beim nächsten Neustart des Servers ist alles weg.';
   const warning = 'Im Datenordner sind nur noch 1,2 GB frei.';
-  fakeServer({ 'GET /api/status': status([], { warnings: [warning] }) });
+  fakeServer({ 'GET /api/status': status([], { danger, warnings: [warning] }) });
   const { container } = show(<StatusScreen />);
-  const text = await screen.findByText(warning);
-  const first = container.querySelector('section')!;
-  expect(text.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const first = await screen.findByText(danger);
+  const second = screen.getByText(warning);
+  expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const third = container.querySelector('section')!;
+  expect(second.compareDocumentPosition(third) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('follows a running job every two seconds, then stops asking and fetches what it has changed', async () => {

@@ -26,6 +26,8 @@
   gap: 10px;
   height: 174px;
   padding: 13px;
+  /* The height stays, so the letters grow only this far. */
+  font-size: min(1rem, 24px);
 }
 .photos {
   height: 64px;
@@ -55,7 +57,7 @@
   width: 48px;
   height: 48px;
   color: var(--pen);
-  font: 700 1.3rem / 1 var(--font-label);
+  font: 700 1.3em / 1 var(--font-label);
 }
 .zoom:active {
   opacity: 0.45;
@@ -110,7 +112,7 @@
     3px 3px 0 0 var(--field),
     3px 3px 0 1px var(--edge);
   color: var(--ink);
-  font: 700 1.15rem / 1 var(--font-label);
+  font: 700 1.15em / 1 var(--font-label);
   font-variant-numeric: tabular-nums;
 }
 .pile:active {

@@ -1,5 +1,6 @@
 import type { ExportRequest } from '#shared/api.ts';
 import { send } from '../../app/api.ts';
+import { isTouch } from '../../app/screen.ts';
 
 const TYPES: Record<ExportRequest['format'], string> = { pdf: 'application/pdf', csv: 'text/csv' };
 
@@ -36,8 +37,7 @@ export const exportReport = async (request: ExportRequest, signal: AbortSignal):
  * On the phone the share sheet is the way to print, send or keep a file. It only exists with HTTPS. On the desktop
  * everybody expects a download.
  */
-export const canShare = (file: File): boolean =>
-  matchMedia('(hover: none) and (pointer: coarse)').matches && navigator.canShare?.({ files: [file] }) === true;
+export const canShare = (file: File): boolean => isTouch() && navigator.canShare?.({ files: [file] }) === true;
 
 /** Opens the share sheet. Has to be called directly by a tap. False when the person closed it without choosing. */
 export const share = async (file: File): Promise<boolean> => {

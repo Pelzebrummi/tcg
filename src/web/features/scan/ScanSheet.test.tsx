@@ -5,14 +5,15 @@ import type { ScanCandidate, ScanInfo } from '#shared/api.ts';
 import type { PrintDetail } from '#shared/card.ts';
 import { sampleRow } from '#shared/report/sample.ts';
 import { queryClient, scansQuery } from '../../app/queries.ts';
-import { lookAround, samplePrint } from '../../testing.tsx';
+import { router } from '../../app/router.ts';
+import { type Call, lookAround, samplePrint } from '../../testing.tsx';
 import { CALM_MS } from './confirm.ts';
 import { onPhone, openScan, sampleScan } from './testing.tsx';
 
 const flame = samplePrint();
 const water = samplePrint({ key: 'pokemon/german/testset/002', name: 'Wasserling', number: '002/100' });
 const candidate = (print: PrintDetail, variantKey: string | null = null): ScanCandidate => {
-  return { print, variantKey, numberFits: true };
+  return { print, variantKey };
 };
 const scan = (id: string, changes: Partial<ScanInfo> = {}) => sampleScan({ id, ...changes });
 const nothing: Partial<ScanInfo> = { certainty: 'none', lang: null, candidates: [] };
@@ -23,8 +24,10 @@ const open = async (scans: ScanInfo[], changes = {}) => {
     url.includes(encodeURIComponent(water.key)) ? water : flame,
   );
   for (const [index, { id }] of scans.entries()) {
-    const change = { changeId: index + 1, rows: [sampleRow({ id: index + 1 })], removed: [] };
-    server.on(`POST /api/scans/${id}/confirm`, change);
+    server.on(`POST /api/scans/${id}/confirm`, ({ body }: Call) => {
+      const { name } = body.printKey === water.key ? water : flame;
+      return { changeId: index + 1, rows: [sampleRow({ id: index + 1, name })], removed: [] };
+    });
     server.on(`DELETE /api/scans/${id}`, new Response(null, { status: 204 }));
   }
   const confirmed = (id: string) => server.sent(`POST /api/scans/${id}/confirm`).map(({ body }) => body);
@@ -66,8 +69,11 @@ describe('one photo', () => {
     });
     server.on('POST /api/changes/1/undo', { changeId: 2, rows: [], removed: [1] });
     expect(screen.getByText('1 × Flammpfote hinzugefügt')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Flammpfote' })).toBe(null);
     await tap('Rückgängig');
     expect(server.sent('POST /api/changes/1/undo')).toHaveLength(1);
+    // The photo waits again, and nobody has to wait for the next look at the list.
+    expect(await screen.findByRole('button', { name: 'Flammpfote' })).toBeTruthy();
   });
 
   test('is added with what the recognition knows, also when the details of the card do not load', async () => {
@@ -137,6 +143,35 @@ describe('one photo', () => {
     expect(await screen.findByRole('button', { name: /^Wasserling/ })).toBeTruthy();
   });
 
+  test('keeps what was already said about its card as long as it is not added', async () => {
+    const server = await open([scan('a')]);
+    await tap('Flammpfote');
+    await userEvent.click(screen.getByRole('radio', { name: 'EX' }));
+    await tap('Schließen');
+    await isClosed();
+    // As after a look into the collection.
+    act(() => router.tab('/sammlung'));
+    act(() => router.tab('/scannen'));
+    await tap('Flammpfote');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'EX' }).checked).toBe(true);
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([{ condition: 'EX' }]);
+  });
+
+  test('keeps what was typed about a card the catalogue does not know', async () => {
+    await open([scan('a', nothing)]);
+    await tap('Keine passende Karte gefunden');
+    await tap('Selbst eintragen');
+    await userEvent.type(await screen.findByLabelText('Name'), 'Sonderdruck');
+    await userEvent.click(screen.getByRole('radio', { name: 'EX' }));
+    await tap('Zurück');
+    await title('Karte suchen');
+    await tap('Selbst eintragen');
+    expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Sonderdruck');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'EX' }).checked).toBe(true);
+  });
+
   test('that could not be added keeps its form and can be added again', async () => {
     const server = await open([scan('a')]);
     const answer = { code: 'internal', message: 'Auf dem Server ist ein Fehler aufgetreten.' };
@@ -151,22 +186,63 @@ describe('one photo', () => {
     expect(server.confirmed('a')).toMatchObject([{ quantity: 2 }, { quantity: 2 }]);
   });
 
-  test('a failed recognition says why and can be tried again', async () => {
-    const failed: Partial<ScanInfo> = {
-      state: 'failed',
-      certainty: null,
-      candidates: [],
-      message: 'Das Foto ist unscharf.',
+  describe('whose card was added although the answer got lost', () => {
+    const lose = async () => {
+      const server = await open([scan('a')]);
+      server.on('POST /api/scans/a/confirm', () => {
+        throw new TypeError('Failed to fetch');
+      });
+      await tap('Flammpfote');
+      await tap('In die Sammlung');
+      await screen.findByText(/^Kartei ist gerade nicht erreichbar/);
+      server.on('POST /api/scans/a/confirm', { changeId: 1, rows: [sampleRow({ id: 1 })], removed: [] });
+      server.on('POST /api/changes/1/undo', { changeId: 2, rows: [], removed: [1] });
+      return server;
     };
-    const server = await open([scan('a', failed)]);
+
+    test('says so when the photo is missing from the list', async () => {
+      const server = await lose();
+      act(() => queryClient.setQueryData(scansQuery.queryKey, []));
+      expect(await screen.findByText('1 × Flammpfote hinzugefügt')).toBeTruthy();
+      await isClosed();
+      const [first, ...others] = server.confirmed('a');
+      expect(others).toEqual([first, first]);
+      await tap('Rückgängig');
+      expect(server.sent('POST /api/changes/1/undo')).toHaveLength(1);
+    });
+
+    test('is added as the form says now, not as it was before', async () => {
+      const server = await lose();
+      await tap('Eins mehr');
+      await tap('In die Sammlung');
+      await screen.findByText('2 × Flammpfote hinzugefügt');
+      const sent = server.calls.filter(({ method }) => method === 'POST').slice(-3);
+      expect(sent.map(({ url, body }) => [url, body?.quantity])).toEqual([
+        ['/api/scans/a/confirm', 1],
+        ['/api/changes/1/undo', undefined],
+        ['/api/scans/a/confirm', 2],
+      ]);
+    });
+  });
+
+  const failed: Partial<ScanInfo> = {
+    state: 'failed',
+    certainty: null,
+    candidates: [],
+    message: 'Das Foto ist unscharf.',
+  };
+  test.each([
+    ['that could not be recognised', 'Karte nicht erkannt', 'Das Foto ist unscharf.', failed],
+    ['without a match', 'Keine passende Karte gefunden', 'Im Katalog gibt es keine Karte, die so aussieht.', nothing],
+  ])('%s says why and can be tried again', async (_which, name, reason, changes) => {
+    const server = await open([scan('a', changes)]);
+    server.on('GET /api/catalog/search', { total: 1, prints: [water] });
     server.on('POST /api/scans/a/retry', scan('a', { state: 'waiting', certainty: null, candidates: [] }));
     server.on('GET /api/scans/a', scan('a'));
-    await tap('Karte nicht erkannt');
-    const sheet = await title('Neue Karte');
-    expect(sheet.getByText('Das Foto ist unscharf.')).toBeTruthy();
-    expect(sheet.getByRole('button', { name: 'Karte suchen' })).toBeTruthy();
-    await tap('Noch einmal versuchen');
-    expect(await sheet.findByRole('button', { name: 'In die Sammlung' })).toBeTruthy();
+    await tap(name);
+    expect((await screen.findByRole('dialog')).textContent).toContain(reason);
+    await tap('Erneut versuchen');
+    expect(await screen.findByRole('button', { name: 'In die Sammlung' })).toBeTruthy();
   });
 
   test('is only discarded after a question', async () => {
@@ -230,6 +306,18 @@ describe('several photos', () => {
     await tap('In die Sammlung');
     await isClosed();
     expect(server.confirmed('b')).toMatchObject([{ printKey: water.key }]);
+  });
+
+  test('taking a card back leaves the next one on the screen', async () => {
+    onPhone();
+    const server = await open(two, { seriesMode: true });
+    await tap('Flammpfote');
+    await tap('In die Sammlung');
+    await screen.findByRole('heading', { name: 'Wasserling' });
+    server.on('POST /api/changes/1/undo', { changeId: 3, rows: [], removed: [1] });
+    await tap('Rückgängig');
+    await waitFor(() => expect(queryClient.getQueryData(scansQuery.queryKey)).toHaveLength(2));
+    expect(screen.getByRole('heading', { name: 'Wasserling' })).toBeTruthy();
   });
 
   test('on the desktop Enter confirms one after the other, but not when the key is held down', async () => {

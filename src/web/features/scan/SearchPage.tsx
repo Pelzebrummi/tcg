@@ -19,7 +19,7 @@ export interface SearchPageProps {
 export const SearchPage = ({ id, onPick, onManual }: SearchPageProps) => {
   const wide = useWide();
   // Whoever comes back from a card that was not the right one goes on with the same results.
-  const [typed, setTyped] = useKept<Partial<SearchWish>>(`search-${id}`, {});
+  const [typed, setTyped] = useKept<Partial<SearchWish>>('search', {}, id);
   const search = useCardSearch(typed);
   useEffect(() => setTyped(search.wish), [search.wish, setTyped]);
   const box = useRef<HTMLElement>(null);

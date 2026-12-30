@@ -51,7 +51,7 @@ const homeScreen = ({ kind, isInstalled }: DeviceFacts): Result => {
   if (kind === 'desktop') return none('Am Computer nicht nötig.');
   return todo(
     kind === 'ios'
-      ? 'Tippe in Safari auf „Teilen“ und dann auf „Zu Home-Bildschirm hinzufügen“. Danach startet Kartei wie jede andere App.'
+      ? 'Tippe in Safari auf „Teilen“ und dann auf „Zu Home-Bildschirm hinzufügen“. Neuere Versionen zeigen das erst nach „Mehr anzeigen“. Danach startet Kartei wie jede andere App.'
       : 'Wähle im Menü des Browsers „App installieren“. Danach startet Kartei wie jede andere App.',
   );
 };

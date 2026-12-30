@@ -75,6 +75,18 @@
   pointer-events: auto;
 }
 
+@container style(--large-text: 1px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .text,
+  .quick {
+    grid-column: 1;
+  }
+  .text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (min-width: 1024px) {
   .row {
     grid-template-columns: auto minmax(0, 1fr) auto;

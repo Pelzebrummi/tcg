@@ -2,6 +2,7 @@
 import { act, screen } from '@testing-library/react';
 import { onTestFinished, vi } from 'vitest';
 import type { ScanInfo, Settings } from '#shared/api.ts';
+import { forgetScreens } from '../../app/memory.ts';
 import { router } from '../../app/router.ts';
 import { useSecondTapGuard } from '../../app/taps.ts';
 import { fakeServer, samplePrint, setCollection, settings, show } from '../../testing.tsx';
@@ -115,12 +116,11 @@ export const setHidden = (isHidden: boolean): void => {
 /** A photo as the server knows it. */
 export const sampleScan = (changes: Partial<ScanInfo> = {}): ScanInfo => ({
   id: 'a'.repeat(32),
-  createdAt: '2026-12-29T10:00:00.000Z',
   state: 'done',
   message: null,
   certainty: 'sure',
   lang: 'de',
-  candidates: [{ print: samplePrint(), variantKey: null, numberFits: true }],
+  candidates: [{ print: samplePrint(), variantKey: null }],
   ...changes,
 });
 
@@ -149,6 +149,7 @@ export const openScan = async (scans: ScanInfo[] = [], changes: Partial<Settings
     'GET /api/catalog/print': samplePrint(),
   });
   setCollection([]);
+  forgetScreens();
   act(() => router.tab('/scannen'));
   show(<Frame />, { settings: { ...settings, ...changes } });
   await screen.findByRole('heading', { name: 'Scannen', level: 1 });

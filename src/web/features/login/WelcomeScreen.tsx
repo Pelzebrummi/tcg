@@ -41,7 +41,8 @@ const AccountForm = ({ isNew }: { isNew: boolean }) => {
     setProblem(null);
     try {
       const body: Credentials = { name, password };
-      await api.post<SessionInfo>(isNew ? '/api/setup' : '/api/login', body);
+      // While somebody types, the connection of the page has often been closed.
+      await api.post<SessionInfo>(isNew ? '/api/setup' : '/api/login', body, { repeatable: true });
       // Asked for here, because the app takes this form off the screen while the query runs.
       queryClient.setQueryData(bootstrapQuery.queryKey, await api.get<Bootstrap>('/api/bootstrap'));
     } catch (error) {

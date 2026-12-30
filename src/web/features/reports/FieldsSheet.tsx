@@ -8,6 +8,7 @@ import { Button } from '../../ui/Button.tsx';
 import { Choice, Choices } from '../../ui/Choice.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
+import { Steady } from '../../ui/Steady.tsx';
 import { toast } from '../../ui/Toaster.tsx';
 import { fieldSections, useReportFields } from '../filter/filters.ts';
 import { ALWAYS_SHOWN } from './CardList.tsx';
@@ -73,24 +74,26 @@ const FieldsPage = ({ sheet, rows, config, onChange }: FieldsSheetProps) => {
           />
         )}
       </Paper>
-      {fieldSections(fields, use, rows, gameNames, ids).map(({ title, fields: offered }) => {
-        const shown = offered.filter(({ id }) => !isFixed(id));
-        return (
-          shown.length > 0 && (
-            <Choices key={title} label={title}>
-              {shown.map(({ id, label }) => (
-                <Choice
-                  key={id}
-                  title={label}
-                  value={use === 'group' && ids.includes(id) ? ids.indexOf(id) + 1 : undefined}
-                  checked={ids.includes(id)}
-                  onChange={(isOn) => toggle(id, isOn)}
-                />
-              ))}
-            </Choices>
-          )
-        );
-      })}
+      <Steady className={css.sections}>
+        {fieldSections(fields, use, rows, gameNames, ids).map(({ title, fields: offered }) => {
+          const shown = offered.filter(({ id }) => !isFixed(id));
+          return (
+            shown.length > 0 && (
+              <Choices key={title} label={title}>
+                {shown.map(({ id, label }) => (
+                  <Choice
+                    key={id}
+                    title={label}
+                    value={use === 'group' && ids.includes(id) ? ids.indexOf(id) + 1 : undefined}
+                    checked={ids.includes(id)}
+                    onChange={(isOn) => toggle(id, isOn)}
+                  />
+                ))}
+              </Choices>
+            )
+          );
+        })}
+      </Steady>
       <SheetFooter>
         <div className={css.foot}>
           <Button wide onClick={reset}>

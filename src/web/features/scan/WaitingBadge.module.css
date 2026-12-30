@@ -7,6 +7,6 @@
   border-radius: 10px;
   background: var(--pen);
   color: var(--on-pen);
-  font: 700 0.8rem / 1 var(--font-label);
+  font: 700 min(0.8rem, 18.4px) / 1 var(--font-label);
   font-variant-numeric: tabular-nums;
 }

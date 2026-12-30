@@ -56,7 +56,7 @@ const useReport = (
 /** One report with everything that changes it. The address holds all of it. */
 export const ReportScreen = ({ view }: { view: View }) => {
   const wide = useWide();
-  const { index, sheets, tab } = usePlace();
+  const { below } = usePlace();
   const { rows, isLoaded, error, reload } = useCollection();
   const fields = useReportFields();
   const { reports } = useSavedReports();
@@ -95,7 +95,7 @@ export const ReportScreen = ({ view }: { view: View }) => {
   const goUp = (depth: number) =>
     router.backTo((path) => readViewPath(path)?.opened.length === depth, viewPath(closeParts(view, depth)));
   const back = isWhole
-    ? { to: '/auswertung', label: index > sheets.length && tab !== '/auswertung' ? 'Zurück' : 'Auswertung' }
+    ? { to: '/auswertung', label: below.length > 0 && below[0]!.path !== '/auswertung' ? 'Zurück' : 'Auswertung' }
     : { to: viewPath(closeParts(view, opened.length - 1)), label: labels.at(-2) ?? name };
 
   let content = null;

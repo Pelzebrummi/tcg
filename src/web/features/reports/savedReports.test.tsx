@@ -9,7 +9,7 @@ import { dismissToast } from '../../ui/Toaster.tsx';
 import { byName, createReport, overwriteReport, removeReport, renameReport } from './savedReports.ts';
 
 const config = defaultConfig('phone');
-const report = (id: number, name: string): SavedReport => ({ id, name, config, updatedAt: '2026-12-29T12:00:00.000Z' });
+const report = (id: number, name: string): SavedReport => ({ id, name, config });
 const [old, sale] = [report(1, 'Alte Karten'), report(2, 'Verkaufen')];
 const known = () => queryClient.getQueryData(reportsQuery.queryKey)?.map(({ id, name }) => `${id} ${name}`);
 

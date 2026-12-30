@@ -29,7 +29,11 @@ export const useDroppedFiles = (onFiles: (files: File[]) => void): boolean => {
       take(event.dataTransfer);
     };
     const onPaste = (event: ClipboardEvent) => {
-      if (take(event.clipboardData)) event.preventDefault();
+      const { target, clipboardData } = event;
+      const isInField = target instanceof Element && target.matches('input, textarea');
+      // A cell copied in Excel is both a text and a picture. The field wants the text.
+      if (isInField && clipboardData?.types.includes('text/plain')) return;
+      if (take(clipboardData)) event.preventDefault();
     };
     addEventListener('dragover', onOver);
     addEventListener('dragleave', onLeave);

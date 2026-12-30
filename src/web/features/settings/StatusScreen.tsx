@@ -7,6 +7,7 @@ import { List } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Screen } from '../../ui/Screen.tsx';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
+import { Danger } from './Danger.tsx';
 import { DevicePaper } from './DevicePaper.tsx';
 import { JobRow } from './JobRow.tsx';
 import { JobSheet } from './JobSheet.tsx';
@@ -56,6 +57,7 @@ export default function StatusScreen() {
   const { data: status, error, refetch } = useStatus();
   return (
     <Screen title="Daten und Preise" back={{ to: '/mehr', label: 'Mehr' }}>
+      <Danger />
       {status && status.warnings.length > 0 && (
         <ul className={css.warnings}>
           {status.warnings.map((warning) => (

@@ -4,6 +4,7 @@ import { api } from '../../app/api.ts';
 import { saveSettings, scansQuery, useSettings } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
 import { useWide } from '../../app/screen.ts';
+import { findLostAnswers } from './confirm.ts';
 import { addFiles } from './files.ts';
 import { ScanDesk } from './ScanDesk.tsx';
 import { ScanPhone } from './ScanPhone.tsx';
@@ -21,8 +22,11 @@ export default function ScanScreen() {
   const [isSeries, setSeries] = useState(seriesMode);
   const sheet = useSheet<ScanPage>('scan');
   const photos = useWaitingPhotos();
-  const { isPending } = useQuery({ ...scansQuery, refetchInterval: LOOK_MS });
+  const { isPending, dataUpdatedAt } = useQuery({ ...scansQuery, refetchInterval: LOOK_MS });
   useResults(sheet.data?.id);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: with every look at the list
+  useEffect(() => void findLostAnswers(), [dataUpdatedAt]);
 
   useEffect(() => {
     // Saves the first photo the time the recognition needs to start. Without an answer it only takes longer.
