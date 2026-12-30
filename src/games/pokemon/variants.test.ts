@@ -8,6 +8,9 @@ const vocabulary = vocabularyFile.parse({
   stamp: {
     sil_7: { label: 'Charizard 7 silhouette stamp' },
     sil: { label: 'Charizard silhouette' },
+    sil_first: { label: 'Charizard silhouette first Pokémon stamp' },
+    sil_energy: { label: 'Charizard silhouette starting energy stamp' },
+    circle: { label: 'Alolan ninetales 14 circle stamp' },
     toys: { label: 'Toys "R" Us stamp' },
     gym_stamp: { label: 'Pokémon TCG Gym stamp' },
   },
@@ -61,6 +64,28 @@ test('names finish, edition, stamp, material and misprint in German', () => {
     'Shadowless',
     'Standard',
   ]);
+});
+
+test('describes the marks of ready-made decks', () => {
+  expect(
+    labelsOf(
+      { finish: 'non_holo', stamp: 'sil_first' },
+      { finish: 'holo', stamp: 'sil_energy' },
+      { finish: 'non_holo', stamp: 'circle' },
+    ),
+  ).toEqual([
+    'Normal, Silhouette Glurak mit Pokéball',
+    'Holo, Silhouette Glurak mit Pokéball',
+    'Normal, Nummer 14 im Kreis',
+  ]);
+});
+
+test('a misprint without holo is not called one with it', () => {
+  const [misprint] = variantsOf(
+    cardWith([{ finish: 'holo', edition: 'unlimited', errorState: 'non_holo_error' }, { finish: 'holo' }]),
+    labels,
+  );
+  expect(misprint).toMatchObject({ label: 'Unlimited, Fehldruck: Nummer der Holo-Karte', finish: 'Normal' });
 });
 
 test('a corrected print is no misprint', () => {

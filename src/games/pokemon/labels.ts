@@ -166,6 +166,12 @@ export const STAMPS: Record<string, string> = {
   snowflake_stamp: 'Schneeflocken-Stempel',
   pikachu_jack_o_lantern_stamp: 'Stempel „Pikachu-Kürbis“',
   world_championships_stamp: 'Stempel „Weltmeisterschaft“',
+  traditional_chinese_5th_anniversary_stamp: 'Stempel „5 Jahre“',
+  new_year_2024_traditional_chinese_stamp: 'Stempel „Neujahr 2024“',
+  gold_signature_stamp: 'Unterschrift in Gold',
+  red_cheeks_e3_stamp: 'Stempel „E3“, rote Wangen',
+  silver_w_stamp: 'Stempel „W“ in Silber',
+  n_portrait_stamp: 'Porträt von N',
 };
 
 export const STAGES: Record<string, string> = {

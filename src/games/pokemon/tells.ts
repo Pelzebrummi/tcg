@@ -261,8 +261,26 @@ const oneOf = new Intl.ListFormat('de', { type: 'disjunction' });
 interface Known {
   /** German name of the variant's stamp, for example „Stempel „GameStop““. */
   stamp: string | null;
+  /** Code of the language the card is in. */
+  language: string;
   species: (english: string) => string;
 }
+
+const inEnglish = new Intl.DisplayNames('en', { type: 'language' });
+const LANGUAGE = /\b(?:(?:Simplified|Traditional) Chinese|English|Indonesian|Japanese|Korean|Thai)\b/;
+
+/**
+ * What stands on the card itself. Some hints are for all languages of a stamp and say after each word where it is found:
+ * `"Evolusi Mega" in Indonesian and …`.
+ */
+const wordsOn = (text: string, language: string): string[] => {
+  const words = [...text.matchAll(/"([^"]{2,})"([^"]*)/g)].map(([, word, after]) => ({
+    word: `„${word}“`,
+    foundIn: LANGUAGE.exec(after!)?.[0] ?? null,
+  }));
+  const own = words.filter(({ foundIn }) => foundIn === inEnglish.of(language));
+  return (own.length > 0 ? own : words.filter(({ foundIn }) => !foundIn)).map(({ word }) => word);
+};
 
 /** Sentences that differ only in a name, a code or a place. */
 const PATTERNS: [RegExp, (found: RegExpExecArray, known: Known) => string | null][] = [
@@ -297,10 +315,10 @@ const PATTERNS: [RegExp, (found: RegExpExecArray, known: Known) => string | null
   ],
   [
     /^(?:The|A|An) .*\b(?:logos?|emblem|badge|mark|stamp|oval|box|words)\b.*$/,
-    ([text], { stamp }) => {
+    ([text], { stamp, language }) => {
       const name = /^Stempel („.+“)$/.exec(stamp ?? '')?.[1];
       // What is printed on the card says more than its English name. Toys "R" Us is no such print.
-      const words = [...text.matchAll(/"([^"]{2,})"/g)].map(([, print]) => `„${print}“`);
+      const words = wordsOn(text, language);
       if (words.length > 0 && stamp) return `Aufdruck ${oneOf.format(words)} ${placeIn(text)}.`;
       return name ? `Logo ${name} ${placeIn(text)}.` : null;
     },
@@ -312,7 +330,7 @@ const sentences = Object.entries({ ...SENTENCES, ...MISPRINTS }).sort(([a], [b])
 const FIRST = /^.+?\.(?= [A-Z"]|$)|^.+$/s;
 
 /** German if every sentence is known, otherwise as it is: a hint in English is better than none. */
-export const germanTell = (text: string, stamp: string | null, species: Known['species']): string => {
+export const germanTell = (text: string, known: Known): string => {
   const parts: string[] = [];
   for (let rest = text.trim(); rest; ) {
     const whole = sentences.find(([english]) => rest.startsWith(english));
@@ -321,7 +339,7 @@ export const germanTell = (text: string, stamp: string | null, species: Known['s
     for (const [pattern, say] of PATTERNS) {
       if (german !== null) break;
       const found = pattern.exec(sentence);
-      if (found) german = say(found, { stamp, species });
+      if (found) german = say(found, known);
     }
     if (german === null) return text;
     parts.push(german);

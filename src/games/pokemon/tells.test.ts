@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { germanTell } from './tells.ts';
 
-const german = (text: string, stamp: string | null = null) =>
-  germanTell(text, stamp, (english) => (english === 'Charizard' ? 'Glurak' : english));
+const german = (text: string, stamp: string | null = null, language = 'en') =>
+  germanTell(text, { stamp, language, species: (english) => (english === 'Charizard' ? 'Glurak' : english) });
 
 test('translates every sentence of a hint', () => {
   expect(german('No foil anywhere on the card.')).toBe('Die Karte glänzt nirgends.');
@@ -40,7 +40,7 @@ test('names the Pokémon of a deck in German', () => {
 });
 
 test('says what a stamp looks like and where it is', () => {
-  const stamped: [text: string, stamp: string, german: string][] = [
+  const stamped: [text: string, stamp: string, german: string, language?: string][] = [
     [
       'The logo of the Indomaret convenience stores printed at the side of the picture, on Indonesian promos sold or given out in its shops.',
       'Stempel „Indomaret“',
@@ -50,11 +50,7 @@ test('says what a stamp looks like and where it is', () => {
       'The "Gramedia" logo of the bookshops, a pink and purple G, printed at the side of the picture, on Indonesian promos.',
       'Stempel „Gramedia“',
       'Aufdruck „Gramedia“ am Rand des Bildes.',
-    ],
-    [
-      'The words "Tactical Deck" in a dark box printed on the card, "Deck Taktik" in Indonesian, "แท็กติกเด็ค" in Thai and "戰術牌組" in Traditional Chinese.',
-      'Stempel „Tactical Deck“',
-      'Aufdruck „Tactical Deck“, „Deck Taktik“, „แท็กติกเด็ค“ oder „戰術牌組“ auf der Karte.',
+      'id',
     ],
     [
       'The Toys "R" Us logo stamped at the bottom right of the picture.',
@@ -87,7 +83,25 @@ test('says what a stamp looks like and where it is', () => {
       'Logo „GameStop“ unten rechts im Bild. Übergroß, ein Mehrfaches einer normalen Karte.',
     ],
   ];
-  for (const [text, stamp, expected] of stamped) expect(german(text, stamp)).toBe(expected);
+  for (const [text, stamp, expected, language] of stamped) expect(german(text, stamp, language)).toBe(expected);
+});
+
+test('names what is printed on the card in its own language', () => {
+  const deck =
+    'The words "Tactical Deck" in a dark box printed on the card, "Deck Taktik" in Indonesian, "แท็กติกเด็ค" in Thai and "戰術牌組" in Traditional Chinese.';
+  const deckIn = (language: string) => german(deck, 'Stempel „Tactical Deck“', language);
+  expect(deckIn('id')).toBe('Aufdruck „Deck Taktik“ auf der Karte.');
+  expect(deckIn('zh-Hant')).toBe('Aufdruck „戰術牌組“ auf der Karte.');
+  expect(deckIn('en')).toBe('Aufdruck „Tactical Deck“ auf der Karte.');
+
+  const logo =
+    'The Mega Evolution expansion logo printed on the card, "Evolusi Mega" in Indonesian and "วิวัฒนาการเมก้า" in Thai (Indonesian and Thai promos).';
+  expect(german(logo, 'Stempel „Mega Evolution“', 'th')).toBe('Aufdruck „วิวัฒนาการเมก้า“ auf der Karte.');
+  expect(german(logo, 'Stempel „Mega Evolution“', 'de')).toBe('Logo „Mega Evolution“ auf der Karte.');
+
+  const movie = 'A "명탐정 피카츄" movie logo printed on the card (Korean promos).';
+  expect(german(movie, 'Stempel „Detective pikachu“', 'ko')).toBe('Aufdruck „명탐정 피카츄“ auf der Karte.');
+  expect(german(movie, 'Stempel „Detective pikachu“')).toBe('Logo „Detective pikachu“ auf der Karte.');
 });
 
 test('does not take a sentence about something else for one about the stamp', () => {

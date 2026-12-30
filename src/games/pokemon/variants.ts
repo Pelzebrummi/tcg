@@ -16,8 +16,8 @@ export interface VariantLabels {
   stamp(code: string | undefined): string | null;
   material(code: string | undefined): string | null;
   error(code: string | undefined): string | null;
-  /** What the hint for this stamp says, in German if possible. */
-  tell(text: string | null | undefined, stamp: string | undefined): string | null;
+  /** What the hint for a variant with this stamp says, in German if possible. */
+  tell(text: string | null | undefined, stamp: string | undefined, language: string): string | null;
 }
 
 /** Labels for coded values, with the names of the dataset's vocabulary for everything without a translation. */
@@ -31,8 +31,13 @@ export const variantLabels = (vocabulary: Vocabulary, germanSpecies: (english: s
     const text = plainStamp(code) ?? '';
     if (STAMPS[code]) return text;
     const name = text.replace(/(?: logo)?(?: stamp)?$/i, '');
-    const [, species, before = '', after = before] = /^(.+?)( \d+)? silhouette( \d+)?$/i.exec(name) ?? [];
-    return species ? `Silhouette ${germanSpecies(species)}${after}` : `Stempel „${name.replaceAll('"', '')}“`;
+    // The marks of ready-made decks. Cards to begin with have a Poké Ball as well.
+    const circled = / (\d+) circle$/i.exec(name)?.[1];
+    if (circled) return `Nummer ${circled} im Kreis`;
+    const [, species, before = '', after = before, first] =
+      /^(.+?)( \d+)? silhouette( \d+)?( first Pokémon| starting energy)?$/i.exec(name) ?? [];
+    if (species) return `Silhouette ${germanSpecies(species)}${after}${first ? ' mit Pokéball' : ''}`;
+    return `Stempel „${name.replaceAll('"', '')}“`;
   });
   return {
     finish: label(FINISHES, vocabulary.finish),
@@ -40,16 +45,22 @@ export const variantLabels = (vocabulary: Vocabulary, germanSpecies: (english: s
     material: label(MATERIALS, vocabulary.material),
     error: label(ERRORS, vocabulary.errorState),
     stamp: (code) => (code === undefined ? null : stamp(code)),
-    tell: (text, code) => (text ? germanTell(text, code === undefined ? null : stamp(code), germanSpecies) : null),
+    tell: (text, code, language) =>
+      text
+        ? germanTell(text, { stamp: code === undefined ? null : stamp(code), language, species: germanSpecies })
+        : null,
   };
 };
+
+/** The source calls this misprint a holo because of its number. It has no holo, that is the misprint. */
+const finishOf = (v: RawVariant) => (v.errorState === 'non_holo_error' ? 'non_holo' : v.finish);
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const labelOf = (v: RawVariant, labels: VariantLabels, sharedStamp: boolean): string => {
   const leading = v.edition !== undefined && LEADING.has(v.edition);
   const edition = labels.edition(v.edition);
-  const finish = leading && v.finish === 'non_holo' ? null : labels.finish(v.finish);
+  const finish = leading && finishOf(v) === 'non_holo' ? null : labels.finish(finishOf(v));
   const error = labels.error(v.errorState);
   const parts = [
     [leading ? edition : null, finish].filter(Boolean).join(' '),
@@ -95,10 +106,10 @@ export const variantsOf = (card: RawCard, labels: VariantLabels): VariantInput[]
     return {
       key: v.id,
       label: names[i]!,
-      finish: labels.finish(v.finish),
+      finish: labels.finish(finishOf(v)),
       edition: labels.edition(v.edition),
       stamp: labels.stamp(v.stamp),
-      tell: labels.tell(v.tell?.text, v.stamp),
+      tell: labels.tell(v.tell?.text, v.stamp, card.language),
       image: own === cardPicture ? null : own,
       // The mask only lines up with the picture it was made for.
       foil: v.foil ? { effect: v.foil.effect, mask: v.foil.image === shown ? pictureId(v.foil.mask) : null } : null,
