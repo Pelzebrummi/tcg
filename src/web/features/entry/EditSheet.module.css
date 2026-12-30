@@ -1,3 +1,5 @@
-.part {
-  margin-top: 16px;
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }

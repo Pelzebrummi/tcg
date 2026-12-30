@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ChangeResult, EntryFields } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
-import { messageOf } from '../../app/api.ts';
-import { changeEntry, toastWithUndo } from '../../app/changes.ts';
+import { useAction } from '../../app/action.ts';
+import { ApiFailure } from '../../app/api.ts';
+import { changeEntry, rowOf, toastWithUndo } from '../../app/changes.ts';
 import { printQuery, useCollection } from '../../app/queries.ts';
+import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Field, Fields, Stepper } from '../../ui/fields.tsx';
-import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
+import { Sheet, type SheetControl, SheetFooter, useCloseSheet } from '../../ui/Sheet.tsx';
 import { EmptyState } from '../../ui/states.tsx';
 import { toast } from '../../ui/Toaster.tsx';
 import { CardHead } from './CardHead.tsx';
@@ -37,51 +39,95 @@ const FIELDS = [
 const fieldsOf = (row: CollectionRow): EntryFields =>
   Object.fromEntries(FIELDS.map((field) => [field, row[field]])) as unknown as EntryFields;
 
-interface EditFormProps extends Pick<EditSheetProps, 'onSaved'> {
+interface Entered {
+  /** The entry the form is about. */
   row: CollectionRow;
-  onClose: () => void;
+  draft: EntryFields;
+  /** Number of pieces the change is for. */
+  count: number;
 }
 
-const EditForm = ({ row, onClose, onSaved }: EditFormProps) => {
-  // The form keeps what it started with, even when prices are updated behind it.
-  const [before] = useState(() => fieldsOf(row));
-  const [draft, setDraft] = useState(before);
-  const [count, setCount] = useState(before.quantity);
+interface EditFormProps extends Pick<EditSheetProps, 'onSaved'> {
+  /** The entry as it was when the sheet was opened. */
+  start: CollectionRow;
+}
+
+const EditForm = ({ start, onSaved }: EditFormProps) => {
+  const again = useReturned<Entered>('edit');
+  // The form stays with the entry it shows, also when another device changes it or prices are updated behind it.
+  const [row, setRow] = useState(again?.row ?? start);
+  const before = fieldsOf(row);
+  const [draft, setDraft] = useState(again?.draft ?? before);
+  const [count, setCount] = useState(again?.count ?? before.quantity);
   const [isValid, setValid] = useState(true);
+  const [isSaving, run] = useAction();
+  const close = useCloseSheet();
   const { data: print } = useQuery({ ...printQuery(row.printKey), enabled: !row.printKey.startsWith('manual/') });
   const variants = print?.variants ?? [
-    { key: row.variantKey, label: row.variant, stamp: null, tell: null, price: { value: row.price.value } },
+    { key: row.variantKey, label: row.variant, stamp: null, tell: null, price: { value: null } },
   ];
   const isPart = count < before.quantity;
   const changed = FIELDS.filter((field) => draft[field] !== before[field] && !(isPart && field === 'quantity'));
-  const variant = variants.find(({ key }) => key === draft.variantKey);
-  const market = draft.variantKey === before.variantKey && before.ownPrice === null ? row.price : variant?.price;
-  const each = draft.ownPrice ?? market?.value ?? null;
+  const entered: Entered | null = changed.length > 0 && !isSaving ? { row, draft, count } : null;
+  const settle = useUnsaved('edit', entered, 'Änderungen nicht gespeichert');
+  // An entry may still know a price the catalogue has lost.
+  const market =
+    draft.variantKey === row.variantKey && row.ownPrice === null
+      ? (row.price.full ?? row.price.value)
+      : variants.find(({ key }) => key === draft.variantKey)?.price.value;
 
-  const save = () => {
-    onClose();
-    if (changed.length === 0) return;
-    const patch = Object.fromEntries(changed.map((field) => [field, draft[field]])) as Partial<EntryFields>;
-    changeEntry(row.id, isPart ? { ...patch, count } : patch).then(
-      (result) => {
-        toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
-        onSaved?.(result);
-      },
-      (error: unknown) => toast(messageOf(error), { kind: 'error' }),
-    );
+  const finish = () => {
+    settle();
+    close();
+  };
+  const save = async () => {
+    const saved = rowOf(row.id);
+    // The form may have started with a number that was only shown in advance, and saving it has failed since.
+    const hasFailed = !isPart && saved?.updatedAt === row.updatedAt && saved.quantity !== draft.quantity;
+    const fields = hasFailed ? new Set([...changed, 'quantity' as const]) : changed;
+    const patch = Object.fromEntries(Array.from(fields, (field) => [field, draft[field]])) as Partial<EntryFields>;
+    if (Object.keys(patch).length === 0) {
+      finish();
+      return;
+    }
+    try {
+      const result = await changeEntry(row.id, { ...patch, ...(isPart && { count }), seen: row.updatedAt });
+      onSaved?.(result);
+      finish();
+      toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
+    } catch (error) {
+      const now = rowOf(row.id);
+      if (!now || !(error instanceof ApiFailure && error.code === 'conflict')) throw error;
+      const theirs = fieldsOf(now);
+      if (!isPart && changed.every((field) => draft[field] === theirs[field])) {
+        // An earlier attempt has arrived after all, only its answer got lost.
+        finish();
+        toast('Geändert');
+        return;
+      }
+      setRow(now);
+      setDraft({ ...theirs, ...patch });
+      setCount(isPart ? Math.min(count, now.quantity) : now.quantity);
+      toast(
+        'Dieser Eintrag wurde inzwischen auf einem anderen Gerät geändert. Prüfe deine Angaben und speichere noch einmal.',
+        { kind: 'error' },
+      );
+    }
   };
   return (
     <>
       <CardHead card={row} lang={row.lang} image={print?.variants.find(({ key }) => key === draft.variantKey)?.image} />
-      <EntryForm
-        variants={variants}
-        value={draft}
-        onChange={(changes) => setDraft((current) => ({ ...current, ...changes }))}
-        onValid={setValid}
-        withoutQuantity={isPart}
-      />
-      {before.quantity > 1 && (
-        <div className={css.part}>
+      <div className={css.form} inert={isSaving}>
+        {/* Anew with another state of the entry, so that a closed section opens when something has been added in it. */}
+        <EntryForm
+          key={row.updatedAt}
+          variants={variants}
+          value={draft}
+          onChange={(changes) => setDraft((current) => ({ ...current, ...changes }))}
+          onValid={setValid}
+          withoutQuantity={isPart}
+        />
+        {before.quantity > 1 && (
           <Fields>
             <Field
               label="Gilt für"
@@ -94,11 +140,11 @@ const EditForm = ({ row, onClose, onSaved }: EditFormProps) => {
               <Stepper label="Anzahl der geänderten Stücke" value={count} max={before.quantity} onChange={setCount} />
             </Field>
           </Fields>
-        </div>
-      )}
+        )}
+      </div>
       <SheetFooter>
-        <SaveBar each={each} quantity={isPart ? count : draft.quantity}>
-          <Button kind="primary" wide disabled={!isValid} onClick={save}>
+        <SaveBar market={market} entry={isPart ? { ...draft, quantity: count } : draft}>
+          <Button kind="primary" wide busy={isSaving} disabled={!isValid} onClick={() => run(save)}>
             Speichern
           </Button>
         </SaveBar>
@@ -114,17 +160,17 @@ export interface EditSheetProps {
   onSaved?: (result: ChangeResult) => void;
 }
 
-const EditPage = ({ id, onClose, onSaved }: Omit<EditFormProps, 'row'> & EditRequest) => {
+const EditPage = ({ id, onSaved }: Omit<EditFormProps, 'start'> & EditRequest) => {
   const { rows } = useCollection();
   // The entry may already be merged into another one while the sheet slides out.
-  const [row] = useState(() => rows.find((entry) => entry.id === id));
-  if (!row) return <EmptyState title="Diesen Eintrag gibt es nicht mehr" />;
-  return <EditForm row={row} onClose={onClose} onSaved={onSaved} />;
+  const [start] = useState(() => rows.find((entry) => entry.id === id));
+  if (!start) return <EmptyState title="Diesen Eintrag gibt es nicht mehr" />;
+  return <EditForm start={start} onSaved={onSaved} />;
 };
 
 /** Changes an entry of the collection, or only some of its pieces. */
 export const EditSheet = ({ sheet, onSaved }: EditSheetProps) => (
   <Sheet sheet={sheet} title="Bearbeiten" tall>
-    {({ id }) => <EditPage key={id} id={id} onClose={sheet.close} onSaved={onSaved} />}
+    {({ id }) => <EditPage key={id} id={id} onSaved={onSaved} />}
   </Sheet>
 );

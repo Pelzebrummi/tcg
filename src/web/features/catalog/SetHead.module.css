@@ -40,3 +40,12 @@
 .facts > div + * {
   flex: none;
 }
+
+@container style(--large-text: 1px) {
+  .progress {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .facts {
+    display: grid;
+  }
+}

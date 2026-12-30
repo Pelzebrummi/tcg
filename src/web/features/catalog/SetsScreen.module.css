@@ -5,11 +5,18 @@
   justify-content: space-between;
   gap: 0 12px;
   margin-top: -7px;
+  font-size: var(--size-bar);
 }
 .choices > div {
   display: flex;
   gap: 12px;
   min-width: 0;
+}
+@container style(--large-text: 1px) {
+  .choices > div {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
 }
 .list {
   scroll-margin-top: calc(var(--covered) + 8px);

@@ -13,10 +13,12 @@
   padding: 10px var(--gutter) 12px;
   background: var(--page);
   box-shadow: 0 -1px 0 var(--edge);
+  font-size: var(--size-bar);
 }
 /* Messages keep clear of it, and a field that gets the focus does not end up behind it. */
 :root:has(.save) {
-  --action-bar: 74px;
+  /* With large letters the words of the button take two lines. */
+  --action-bar: clamp(74px, 74px + (1rem - 23px) * 6, 101px);
   scroll-padding-block: 60px calc(var(--bottom-inset) + var(--action-bar) + 8px);
 }
 

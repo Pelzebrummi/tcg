@@ -1,0 +1,10 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.note {
+  padding-inline: 4px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}

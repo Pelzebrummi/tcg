@@ -94,12 +94,12 @@ test('a change whose answer got lost is only answered again', async () => {
   ] as const) {
     const send = (key: string, server = app) =>
       server.inject({ method, url, ...(payload && { payload }), headers: { 'idempotency-key': key } });
-    const first = await send('einmal' + url);
+    const first = await send(`einmal${url}`);
     expect([url, first.statusCode, count.get()]).toEqual([url, 200, ++changes]);
-    const again = await send('einmal' + url);
+    const again = await send(`einmal${url}`);
     expect([url, again.statusCode, count.get()]).toEqual([url, 200, changes]);
     expect(again.json()).toEqual(first.json());
-    expect((await send('einmal' + url, guest)).statusCode).toBe(404);
+    expect((await send(`einmal${url}`, guest)).statusCode).toBe(404);
   }
   const long = { method: 'POST', url: '/api/entries/remove', payload: { ids: [id] } } as const;
   expect((await app.inject({ ...long, headers: { 'idempotency-key': 'x'.repeat(101) } })).statusCode).toBe(400);

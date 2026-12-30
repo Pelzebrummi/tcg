@@ -2,16 +2,27 @@
   display: grid;
   grid-template-columns: minmax(min(7.2em, 33%), auto) minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
+  gap: 6px 14px;
+}
+.worth,
+.deduction {
+  color: var(--ink-2);
+  font: 500 calc(0.8825 * var(--size-bar)) / 1.2 var(--font-label);
+  font-variant-numeric: tabular-nums;
 }
 .worth {
   display: grid;
-  color: var(--ink-2);
-  font: 500 var(--size-note) / 1.2 var(--font-label);
-  font-variant-numeric: tabular-nums;
+}
+/* Longer than the amount it belongs to, so it runs below the button as well. */
+.deduction {
+  grid-area: 2 / 1 / auto / -1;
+}
+/* Messages keep clear of the taller bar. */
+:root:has(.deduction) {
+  --action-note: 22px;
 }
 .worth strong {
   color: var(--ink);
-  font-size: 1.45rem;
+  font-size: calc(1.45 * var(--size-bar));
   font-weight: 700;
 }

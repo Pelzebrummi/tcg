@@ -136,7 +136,8 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
         className={css.more}
         aria-expanded={isOpen}
         aria-controls={more}
-        onClick={() => setOpen(!isOpen)}
+        // What keeps the form from being saved stays in sight.
+        onClick={() => setOpen(!isOpen || wrong.length > 0)}
       >
         Kaufpreis, Lagerort und mehr
         <CaretDownIcon className={cx(css.caret, isOpen && css.open)} size={14} weight="bold" aria-hidden />
@@ -159,12 +160,12 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
                 maxLength={100}
               />
             </Field>
-            <Field label="Bewertet von">
+            <Field label="Gegradet von">
               <Select
                 value={value.grader ?? ''}
                 onChange={(grader) => onChange(grader === '' ? { grader: null, grade: null } : { grader })}
                 options={[
-                  { value: '', label: 'nicht bewertet' },
+                  { value: '', label: 'nicht gegradet' },
                   ...graders.map((name) => ({ value: name, label: name })),
                 ]}
               />
@@ -183,8 +184,9 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
             {!withoutOwnPrice && (
               <Field label="Eigener Preis" note="Für ein Stück. Zählt statt des Marktpreises.">
                 <MoneyField
+                  withoutZero
                   value={value.ownPrice}
-                  onChange={(ownPrice) => onChange({ ownPrice: ownPrice || null })}
+                  onChange={(ownPrice) => onChange({ ownPrice })}
                   onValid={report('ownPrice')}
                 />
               </Field>

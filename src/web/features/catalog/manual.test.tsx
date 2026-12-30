@@ -1,9 +1,10 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
-import { sampleRow } from '#shared/report/sample.ts';
-import { router } from '../../app/router.ts';
-import { fakeServer, refusal, setCollection, show } from '../../testing.tsx';
+import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { router, usePlace } from '../../app/router.ts';
+import { fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
+import EntryScreen from '../collection/EntryScreen.tsx';
 import ManualCardScreen from './ManualCardScreen.tsx';
 
 const ADD = 'POST /api/entries';
@@ -69,15 +70,87 @@ test('the form keeps what was typed, and nobody is called back who has gone on w
   setCollection([]);
   const { unmount } = show(<ManualCardScreen />);
   await user.type(screen.getByLabelText('Name'), 'Sonderdruck');
-  await user.type(screen.getByLabelText('Eigener Preis'), '3');
+  await user.type(screen.getByLabelText('Eigener Preis'), '0,50');
   unmount();
   show(<ManualCardScreen />);
   expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Sonderdruck');
   await user.click(save());
   await waitFor(() => expect(server.sent(ADD)).toHaveLength(1));
-  expect(server.sent(ADD)[0]!.body.ownPrice).toBe(300);
+  expect(server.sent(ADD)[0]!.body.ownPrice).toBe(50);
   act(() => router.push('/sets'));
   finish({ changeId: 5, rows: [sampleRow({ id: 9 })], removed: [] });
   expect(await screen.findByText('1 × Sonderdruck hinzugefügt')).toBeTruthy();
   expect(router.place().path).toBe('/sets');
+});
+
+const Screens = () => {
+  const { path, key } = usePlace();
+  return path === '/suchen/eigene' ? <ManualCardScreen key={key} /> : null;
+};
+
+test('a half-filled form can be brought back after going back, but nothing is said about an empty one', async () => {
+  const user = userEvent.setup();
+  fakeServer();
+  setCollection([]);
+  act(() => router.tab('/sammlung'));
+  show(<Screens />);
+  const leave = async () => {
+    act(() => router.back('/suchen'));
+    await waitFor(() => expect(screen.queryByLabelText('Name')).toBe(null));
+  };
+  act(() => router.push('/suchen/eigene'));
+  await screen.findByLabelText('Name');
+  await leave();
+  expect(screen.queryByRole('button', { name: 'Zurückholen' })).toBe(null);
+  act(() => router.push('/suchen/eigene'));
+  await user.type(await screen.findByLabelText('Name'), 'Sonderdruck');
+  await user.type(screen.getByLabelText('Eigener Preis'), '0,50');
+  await leave();
+  await user.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+  expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Sonderdruck');
+  expect(screen.getByLabelText<HTMLInputElement>('Eigener Preis').value).toBe('0,50');
+});
+
+test('what was typed about a card can be corrected', async () => {
+  const user = userEvent.setup();
+  const set = { ...sampleRow().set, key: 'manual/pokemon/', name: 'Ohne Set', nameAlt: null };
+  const row = sampleRow({ printKey: 'manual/abc', name: 'Pikatschu', nameAlt: null, number: '7', rarity: null, set });
+  const patch = `PATCH /api/entries/${row.id}`;
+  const theirs = { ...row, quantity: 2, updatedAt: '2026-12-30T10:00:00.000Z' };
+  const server = fakeServer({
+    'POST /api/history': { points: [] },
+    'GET /api/collection': { day: SAMPLE_DAY, rows: [theirs] },
+    [patch]: refusal(409, 'conflict', 'Der Eintrag wurde inzwischen geändert.'),
+  });
+  setCollection([row]);
+  show(<EntryScreen id={String(row.id)} />);
+  await user.click(screen.getByRole('button', { name: /Angaben zur Karte ändern/ }));
+  let sheet = within(await screen.findByRole('dialog'));
+  expect(sheet.getByLabelText<HTMLInputElement>('Set').value).toBe('');
+  await user.clear(sheet.getByLabelText('Name'));
+  expect(sheet.getByRole<HTMLButtonElement>('button', { name: 'Speichern' }).disabled).toBe(true);
+  await user.type(sheet.getByLabelText('Name'), 'Pikachu');
+  await user.type(sheet.getByLabelText('Set'), 'Promos');
+  await user.selectOptions(sheet.getByLabelText('Sprache'), 'Japanisch');
+  act(() => router.closeSheet());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  await user.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+  sheet = within(await screen.findByRole('dialog'));
+  // Another device has changed the entry in the meantime. The form does not pass over that without a word.
+  act(() => setCollection([theirs]));
+  await user.click(sheet.getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByText('Der Eintrag wurde inzwischen geändert.')).toBeTruthy();
+  server.on(patch, { changeId: 5, rows: [{ ...theirs, name: 'Pikachu' }], removed: [] });
+  lookAround();
+  await user.click(sheet.getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByText('Geändert')).toBeTruthy();
+  const change = {
+    manual: { game: 'pokemon', name: 'Pikachu', setName: 'Promos', number: '7', rarity: null },
+    lang: 'ja',
+  };
+  expect(server.sent(patch).map(({ body }) => body)).toEqual([
+    { ...change, seen: row.updatedAt },
+    { ...change, seen: theirs.updatedAt },
+  ]);
+  expect(screen.getByRole('heading', { level: 1, name: 'Pikachu' })).toBeTruthy();
 });

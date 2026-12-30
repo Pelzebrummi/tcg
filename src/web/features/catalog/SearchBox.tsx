@@ -14,7 +14,11 @@ export interface SearchBoxProps {
 export const SearchBox = ({ search: { wish, change }, autoFocus, ref }: SearchBoxProps) => {
   const games = useGames();
   const chosen = games.filter(({ id }) => wish.game === '' || id === wish.game);
-  const languages = new Map(chosen.flatMap((game) => game.languages.map(({ code, name }) => [code, name])));
+  // The first game that knows a language gives it its name.
+  const languages = new Map<string, string>();
+  for (const { code, name } of chosen.flatMap((game) => game.languages)) {
+    if (!languages.has(code)) languages.set(code, name);
+  }
   return (
     <div className={css.box}>
       <SearchField

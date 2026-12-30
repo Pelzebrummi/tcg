@@ -80,9 +80,9 @@ const SetCards = ({ setKey, cards: all }: { setKey: string; cards: readonly Prin
 export default function SetScreen({ setKey }: { setKey: string }) {
   const { data: cards, error, refetch } = useQuery(setCardsQuery(setKey));
   const set = cards?.[0]?.set ?? knownSet(setKey);
-  const { index } = usePlace();
+  const { below } = usePlace();
   return (
-    <Screen title={set ? setName(set) : 'Set'} back={{ to: '/sets', label: index > 0 ? 'Zurück' : 'Sets' }}>
+    <Screen title={set ? setName(set) : 'Set'} back={{ to: '/sets', label: below.length > 0 ? 'Zurück' : 'Sets' }}>
       {cards ? (
         <SetCards setKey={setKey} cards={cards} />
       ) : !error ? (

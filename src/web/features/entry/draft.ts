@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { EntryFields, Settings } from '#shared/api.ts';
 import type { PrintDetail, PrintSummary, VariantInfo } from '#shared/card.ts';
 import type { GameMeta } from '#shared/game.ts';
@@ -77,17 +77,29 @@ export const editionsOf = (
   return [...own, ...others.sort((a, b) => order(a.lang) - order(b.lang))];
 };
 
+/** What the person has said about the copy so far. */
+export interface Chosen {
+  printKey: string;
+  fields: Partial<EntryFields>;
+}
+
+/** What is known before the person says anything. */
+export const chosenIn = ({ printKey, variantKey, lang }: AddRequest): Chosen => ({
+  printKey,
+  fields: { ...(variantKey ? { variantKey } : {}), ...(lang ? { lang } : {}) },
+});
+
 /**
- * State of a form that describes a new copy of a card. The card itself can be exchanged, for example for its language.
- * With what a list or a scan already knows about the card, the form is there without waiting.
+ * A form that describes a new copy of a card. The card itself can be exchanged, for example for its language. With what
+ * a list or a scan already knows about the card, the form is there without waiting. Where the choice is kept is up to
+ * the form.
  */
-export const useDraft = (request: AddRequest, known?: PrintSummary) => {
+export const useDraft = (
+  request: AddRequest,
+  known: PrintSummary | undefined,
+  [{ printKey, fields }, setChosen]: [Chosen, (next: (current: Chosen) => Chosen) => void],
+) => {
   const settings = useSettings();
-  const [printKey, setPrintKey] = useState(request.printKey);
-  const [chosen, setChosen] = useState<Partial<EntryFields>>(() => ({
-    ...(request.variantKey ? { variantKey: request.variantKey } : {}),
-    ...(request.lang ? { lang: request.lang } : {}),
-  }));
   const start = useMemo(() => known && { ...known, text: null, siblings: [], published: [], links: [] }, [known]);
   const { data, error, isPlaceholderData, refetch } = useQuery({
     ...printQuery(printKey),
@@ -97,6 +109,8 @@ export const useDraft = (request: AddRequest, known?: PrintSummary) => {
   const print = data ?? (start?.key === printKey ? start : undefined);
   const game = useGame(print?.game ?? '');
   const editions = useMemo(() => (print ? editionsOf(print, game) : []), [print, game]);
+  const draft = print ? draftOf(print, settings, fields) : null;
+  const untouched = print ? draftOf(print, settings, chosenIn(request).fields) : null;
   return {
     print,
     error,
@@ -104,13 +118,13 @@ export const useDraft = (request: AddRequest, known?: PrintSummary) => {
     isExchanging: isPlaceholderData && print?.key !== printKey,
     reload: () => void refetch(),
     editions,
-    draft: print ? draftOf(print, settings, chosen) : null,
-    change: (changes: Partial<EntryFields>) => setChosen((current) => ({ ...current, ...changes })),
+    draft,
+    isChanged: printKey !== request.printKey || JSON.stringify(draft) !== JSON.stringify(untouched),
+    change: (changes: Partial<EntryFields>) =>
+      setChosen((current) => ({ ...current, fields: { ...current.fields, ...changes } })),
     /** Exchanges the card and keeps condition, quantity and so on. */
-    exchange: ({ printKey: next, lang }: Pick<Edition, 'printKey' | 'lang'>) => {
-      setPrintKey(next);
-      setChosen((current) => ({ ...current, lang }));
-    },
+    exchange: ({ printKey: next, lang }: Pick<Edition, 'printKey' | 'lang'>) =>
+      setChosen(({ fields: before }) => ({ printKey: next, fields: { ...before, lang } })),
   };
 };
 

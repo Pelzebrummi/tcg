@@ -5,4 +5,11 @@
 .choices {
   display: flex;
   gap: 20px;
+  font-size: var(--size-bar);
+}
+@container style(--large-text: 1px) {
+  .choices {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
 }

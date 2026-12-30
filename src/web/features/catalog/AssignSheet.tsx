@@ -10,7 +10,7 @@ import { LangBadge } from '../../ui/LangBadge.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Sheet, type SheetControl, SheetFooter } from '../../ui/Sheet.tsx';
 import { ErrorState, Waiting } from '../../ui/states.tsx';
-import { placeOf, useDraft, variantTitle } from '../entry/draft.ts';
+import { chosenIn, placeOf, useDraft, variantTitle } from '../entry/draft.ts';
 import { EditionField } from '../entry/EditionField.tsx';
 import { VariantChoice } from '../entry/EntryForm.tsx';
 import { SaveBar } from '../entry/SaveBar.tsx';
@@ -46,7 +46,12 @@ const AssignForm = ({ entry, known, printKey }: AssignFormProps) => {
   // The results forget which card it was as soon as the sheet slides out.
   const [start] = useState(known);
   const request = { printKey, variantKey: entry.variantKey, lang: entry.lang };
-  const { print, error, isExchanging, reload, editions, draft, change, exchange } = useDraft(request, start);
+  const form = useDraft(
+    request,
+    start,
+    useState(() => chosenIn(request)),
+  );
+  const { print, error, isExchanging, reload, editions, draft, change, exchange } = form;
   const [isSaving, run] = useAction();
   if (!print || !draft) return error ? <ErrorState error={error} onRetry={reload} /> : <Waiting />;
 
@@ -85,7 +90,7 @@ const AssignForm = ({ entry, known, printKey }: AssignFormProps) => {
         />
       )}
       <SheetFooter>
-        <SaveBar each={entry.ownPrice ?? variant?.price.value ?? null} quantity={entry.quantity}>
+        <SaveBar market={variant?.price.value} entry={entry}>
           <Button kind="primary" wide busy={isSaving} disabled={isSame || isExchanging} onClick={() => run(save)}>
             Zuordnen
           </Button>

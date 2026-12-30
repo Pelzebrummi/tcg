@@ -13,7 +13,7 @@ const CARDS = 'GET /api/catalog/set';
 
 const aSet = (changes: Partial<SetInfo>): SetInfo => ({
   ...{ key: 'pokemon/german/testset', name: 'Testset', nameAlt: null, code: 'TST', series: 'Testserie' },
-  ...{ released: '2026-03-27', total: 100, game: 'pokemon', lang: 'de', prints: 88, ownedPrints: 0 },
+  ...{ released: '2026-03-27', prints: 88, ownedPrints: 0 },
   ...changes,
 });
 const asked = ({ url }: Call) => Object.fromEntries(new URL(url, 'http://x').searchParams);

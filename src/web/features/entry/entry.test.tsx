@@ -1,10 +1,19 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { NewEntry } from '#shared/api.ts';
 import { sampleRow } from '#shared/report/sample.ts';
-import { useSheet } from '../../app/router.ts';
-import { fakeServer, refusal, samplePrint, setCollection, settings, show } from '../../testing.tsx';
+import { router, useSheet } from '../../app/router.ts';
+import {
+  type Call,
+  fakeServer,
+  lookAround,
+  refusal,
+  samplePrint,
+  setCollection,
+  settings,
+  show,
+} from '../../testing.tsx';
 import { AddSheet } from './AddSheet.tsx';
 import { type AddRequest, draftOf, editionsOf } from './draft.ts';
 import { type EditRequest, EditSheet } from './EditSheet.tsx';
@@ -33,11 +42,20 @@ const Edit = ({ id }: { id: number }) => {
 };
 const german = samplePrint();
 const PRINT = 'GET /api/catalog/print';
+const PATCH = 'PATCH /api/entries/7';
 const openForm = async (button: string) => {
   fireEvent.click(screen.getByText('Öffnen'));
   return screen.findByRole('button', { name: button });
 };
 const result = (rows: ReturnType<typeof sampleRow>[]) => ({ changeId: 5, rows, removed: [] });
+/** Closes the form with the back gesture and brings it back. */
+const closeAndReturn = async (button: string) => {
+  act(() => router.closeSheet());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  fireEvent.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+  return screen.findByRole('button', { name: button });
+};
+const deducting = { settings: { ...settings, factors: { ...settings.factors, on: true } } };
 
 describe('values a form starts with', () => {
   test('come from the card and the settings', () => {
@@ -101,6 +119,8 @@ describe('adding a card', () => {
       save.click();
     });
     await waitFor(() => expect(server.sent('POST /api/entries')).toHaveLength(1));
+    // What would be changed now could no longer be saved.
+    expect(screen.getByRole('radio', { name: 'GD' }).closest('[inert]')).toBeTruthy();
     const entry = server.sent('POST /api/entries')[0]!.body as NewEntry;
     expect(entry).toMatchObject({
       printKey: german.key,
@@ -129,6 +149,90 @@ describe('adding a card', () => {
     const ids = server.sent('POST /api/entries').map(({ body }) => body.requestId);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(1);
+  });
+
+  test('after a lost answer counts once, with what the form says by then', async () => {
+    const user = userEvent.setup();
+    // The card is stored, but a proxy has answered.
+    const lost = () => new Response('Bad gateway', { status: 502 });
+    const server = fakeServer({ [PRINT]: german, 'POST /api/entries': lost });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await user.click(await openForm('In die Sammlung'));
+    await screen.findByText(/nicht bereit/);
+    server.on('POST /api/entries', ({ body }: Call) => ({ changeId: body.quantity, rows: [sampleRow()], removed: [] }));
+    server.on('POST /api/changes/1/undo', { changeId: 9, rows: [], removed: [1] });
+    await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
+    lookAround();
+    await user.click(screen.getByRole('button', { name: 'In die Sammlung' }));
+    expect(await screen.findByText('2 × Flammpfote hinzugefügt')).toBeTruthy();
+    const sent = server.calls.filter(({ method }) => method === 'POST').map(({ url, body }) => [url, body?.quantity]);
+    expect(sent).toEqual([
+      ['/api/entries', 1],
+      ['/api/entries', 1],
+      ['/api/changes/1/undo', undefined],
+      ['/api/entries', 2],
+    ]);
+    const [first, again, changed] = server.sent('POST /api/entries').map(({ body }) => body.requestId);
+    expect(again).toBe(first);
+    expect(changed).not.toBe(first);
+  });
+
+  test('a form closed too early comes back with card, condition and number', async () => {
+    const user = userEvent.setup();
+    const japanese = samplePrint({ key: 'pokemon/japanese/testset/005', langs: ['ja'], siblings: [] });
+    const server = fakeServer({
+      [PRINT]: ({ url }: Call) => (url.includes('japanese') ? japanese : german),
+      'POST /api/entries': result([sampleRow()]),
+    });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await openForm('In die Sammlung');
+    await user.selectOptions(screen.getByLabelText('Sprache'), screen.getByRole('option', { name: /Japanisch/ }));
+    await user.click(screen.getByRole('radio', { name: 'EX' }));
+    await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
+    const save = await closeAndReturn('In die Sammlung');
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    await user.click(save);
+    await waitFor(() => expect(server.sent('POST /api/entries')).toHaveLength(1));
+    expect(server.sent('POST /api/entries')[0]!.body).toMatchObject({
+      printKey: japanese.key,
+      lang: 'ja',
+      condition: 'EX',
+      quantity: 2,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(screen.queryByText('Karte nicht hinzugefügt')).toBe(null);
+  });
+
+  test('a late answer closes nothing that was opened since', async () => {
+    const user = userEvent.setup();
+    let answer = (_: unknown) => {};
+    const server = fakeServer({ [PRINT]: german });
+    server.on('POST /api/entries', () => new Promise((resolve) => (answer = resolve)));
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await user.click(await openForm('In die Sammlung'));
+    await user.click(screen.getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    await openForm('In die Sammlung');
+    const go = vi.spyOn(history, 'go');
+    onTestFinished(() => go.mockRestore());
+    await act(async () => answer(result([sampleRow()])));
+    expect(await screen.findByText('1 × Flammpfote hinzugefügt')).toBeTruthy();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  test('shows what the copy will count after the deduction for its condition', async () => {
+    const user = userEvent.setup();
+    fakeServer({ [PRINT]: german });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />, deducting);
+    await openForm('In die Sammlung');
+    expect(screen.queryByText(/Abschlag/)).toBe(null);
+    await user.click(screen.getByRole('radio', { name: 'PL' }));
+    expect(screen.getByText('1,58 €')).toBeTruthy();
+    expect(screen.getByText('mit 65 % Abschlag für den Zustand')).toBeTruthy();
   });
 
   test('another language exchanges the card and keeps the rest', async () => {
@@ -183,6 +287,95 @@ describe('editing an entry', () => {
     expect(await screen.findByText('Geändert')).toBeTruthy();
   });
 
+  test('keeps the form with everything typed until the server has saved it', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ [PRINT]: german, [PATCH]: () => Promise.reject(new TypeError('Load failed')) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
+    await user.click(save);
+    expect(await screen.findByText(/nicht erreichbar/)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Notiz').value).toBe('Vom Flohmarkt');
+    server.on(PATCH, result([{ ...row, note: 'Vom Flohmarkt' }]));
+    lookAround();
+    await user.click(save);
+    expect(await screen.findByText('Geändert')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  });
+
+  test('saves the number it shows, also when that was only shown in advance and then failed', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ [PRINT]: german, [PATCH]: result([{ ...row, quantity: 5 }]) });
+    setCollection([{ ...row, quantity: 5 }]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    act(() => setCollection([row]));
+    await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
+    await user.click(save);
+    expect(await screen.findByText('Geändert')).toBeTruthy();
+    expect(server.sent(PATCH)[0]!.body).toEqual({ quantity: 5, note: 'Vom Flohmarkt', seen: row.updatedAt });
+  });
+
+  test('goes on with what another device has saved since, without losing or overwriting anything', async () => {
+    const user = userEvent.setup();
+    const theirs = { ...row, note: 'Vom Desktop', location: 'Ordner 2', updatedAt: '2026-12-29T18:00:00.000Z' };
+    const server = fakeServer({
+      [PRINT]: german,
+      [PATCH]: refusal(409, 'conflict', 'Der Eintrag wurde inzwischen geändert.'),
+      'GET /api/collection': { day: '2026-12-29', rows: [theirs] },
+    });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    await user.type(screen.getByLabelText('Notiz'), 'Vom Telefon');
+    // A refresh has already brought the other state when the owner saves.
+    act(() => setCollection([theirs]));
+    await user.click(save);
+    expect(await screen.findByText(/inzwischen auf einem anderen Gerät geändert/)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Notiz').value).toBe('Vom Telefon');
+    expect(screen.getByLabelText<HTMLInputElement>('Lagerort').value).toBe('Ordner 2');
+    server.on(PATCH, result([{ ...theirs, note: 'Vom Telefon' }]));
+    lookAround();
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(server.sent(PATCH).map(({ body }) => body)).toEqual([
+      { note: 'Vom Telefon', seen: row.updatedAt },
+      { note: 'Vom Telefon', seen: theirs.updatedAt },
+    ]);
+  });
+
+  test('is done when the entry already says so, because only the answer was lost', async () => {
+    const user = userEvent.setup();
+    const stored = { ...row, condition: 'GD' as const, updatedAt: '2026-12-29T18:00:00.000Z' };
+    fakeServer({
+      [PRINT]: german,
+      [PATCH]: refusal(409, 'conflict', 'Der Eintrag wurde inzwischen geändert.'),
+      'GET /api/collection': { day: '2026-12-29', rows: [stored] },
+    });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    await user.click(screen.getByRole('radio', { name: 'GD' }));
+    await user.click(save);
+    expect(await screen.findByText('Geändert')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  });
+
+  test('shows what the copy counts in another condition, also with a price only the entry still knows', async () => {
+    const user = userEvent.setup();
+    const [normal] = german.variants;
+    const unpriced = { ...normal!, price: { ...normal!.price, value: null } };
+    fakeServer({ [PRINT]: samplePrint({ variants: [unpriced] }) });
+    setCollection([{ ...row, quantity: 1, condition: 'PL', price: { ...row.price, value: 158, full: 450 } }]);
+    show(<Edit id={7} />, deducting);
+    await openForm('Speichern');
+    expect(screen.getByText('1,58 €')).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'NM' }));
+    expect(screen.getByText('4,50 €')).toBeTruthy();
+    expect(screen.queryByText(/Abschlag/)).toBe(null);
+  });
+
   test('of some pieces names their number and hides the quantity', async () => {
     const user = userEvent.setup();
     const server = fakeServer({ [PRINT]: german, 'PATCH /api/entries/7': result([row]) });
@@ -199,6 +392,25 @@ describe('editing an entry', () => {
     expect(server.sent('PATCH /api/entries/7')[0]!.body).toEqual({ condition: 'PO', count: 3, seen: row.updatedAt });
   });
 
+  test('comes back when it was closed before it was saved, but not when nothing was entered', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ [PRINT]: german, [PATCH]: result([{ ...row, note: 'Vom Flohmarkt' }]) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    await openForm('Speichern');
+    act(() => router.closeSheet());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(screen.queryByText('Änderungen nicht gespeichert')).toBe(null);
+    await openForm('Speichern');
+    await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
+    await user.click(screen.getAllByRole('button', { name: 'Eins weniger' }).at(-1)!);
+    const save = await closeAndReturn('Speichern');
+    expect(screen.getByText('Die anderen 1 bleiben, wie sie sind.')).toBeTruthy();
+    await user.click(save);
+    expect(await screen.findByText('3 von 4 geändert')).toBeTruthy();
+    expect(server.sent(PATCH)[0]!.body).toEqual({ note: 'Vom Flohmarkt', count: 3, seen: row.updatedAt });
+  });
+
   test('without a change sends nothing', async () => {
     const server = fakeServer({ [PRINT]: german });
     setCollection([row]);
@@ -208,7 +420,7 @@ describe('editing an entry', () => {
     expect(server.calls.filter(({ method }) => method !== 'GET')).toEqual([]);
   });
 
-  test('cannot be saved with an amount that is none', async () => {
+  test('cannot be saved with an amount that is none, and says why', async () => {
     const user = userEvent.setup();
     fakeServer({ [PRINT]: german });
     setCollection([row]);
@@ -217,5 +429,7 @@ describe('editing an entry', () => {
     await user.clear(screen.getByLabelText('Bezahlt'));
     await user.type(screen.getByLabelText('Bezahlt'), 'drei');
     expect((save as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' }));
+    expect(screen.getByText(/Betrag wie 12,50/)).toBeTruthy();
   });
 });

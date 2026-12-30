@@ -192,12 +192,14 @@
 }
 .segment {
   flex: 1 1 auto;
-  min-width: 0;
+  /* On a small iPhone the seven conditions share the width evenly. */
+  min-width: min(44px, 100% / 7);
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 .segment span {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 34px;
@@ -208,6 +210,12 @@
   font-weight: 600;
   text-align: center;
   white-space: nowrap;
+}
+/* Reacts to the finger on 44px without looking that high. */
+.segment span::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
 }
 .segment:active span {
   color: var(--pen);
@@ -277,11 +285,18 @@
   color: var(--pen);
 }
 .step {
+  position: relative;
   display: grid;
   place-items: center;
   width: 46px;
   height: 40px;
   -webkit-touch-callout: none;
+}
+/* 44px high for the finger, too. */
+.step::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
 }
 .step:active {
   opacity: 0.45;
@@ -291,18 +306,19 @@
 }
 .number {
   width: 2.6em;
-  height: 40px;
+  height: 44px;
+  margin-block: -2px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--ink);
-  font: 700 max(16px, 1.15rem) / 1 var(--font-label);
+  font: 700 max(16px, 1.15em) / 1 var(--font-label);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .number:focus-visible {
   outline: 2px solid var(--pen);
-  outline-offset: -4px;
+  outline-offset: -6px;
   border-radius: 8px;
 }
 
@@ -329,14 +345,14 @@
 .search input {
   flex: 1;
   min-width: 0;
-  height: 100%;
+  height: 44px;
   padding: 0;
   border: 0;
   outline: none;
   background: none;
   appearance: none;
   color: var(--ink);
-  font-size: max(16px, 1rem);
+  font-size: max(16px, var(--size-bar));
 }
 .search input::placeholder {
   color: var(--ink-2);
@@ -350,8 +366,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   color: var(--card);
 }
 .search button svg {
@@ -360,9 +376,68 @@
 .search button::before {
   content: "";
   position: absolute;
-  inset: 11px;
+  inset: 12px;
   border-radius: 50%;
   background: var(--ink-3);
+}
+
+/* ---- Large text ------------------------------------------------------------------------------------------------- */
+
+@container style(--large-text: 1px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A switch stays beside its label as long as the line has room for both. */
+  .field:has(.switch) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .field:has(.switch) .label {
+    min-width: 0;
+  }
+  .field:has(.switch) .control {
+    margin-left: auto;
+  }
+  .field:has(.switch) .hint {
+    width: 100%;
+  }
+  .chosen {
+    white-space: normal;
+  }
+  /* Unlike what is typed, it cannot be moved into view. */
+  .input::placeholder {
+    font-size: var(--size-bar);
+  }
+  .money,
+  .date {
+    width: 100%;
+    min-width: 0;
+  }
+  .money .input {
+    flex-basis: 3em;
+  }
+  /* A date cannot wrap. */
+  .date > * {
+    font-size: min(1rem, 11vw);
+  }
+  .segmented {
+    flex-wrap: wrap;
+  }
+  .segment span {
+    white-space: normal;
+  }
+  .segment span::after {
+    inset: 0;
+  }
+  .step {
+    align-self: stretch;
+    height: auto;
+    min-height: 40px;
+  }
+  .number {
+    width: 2.2em;
+    height: 1.4em;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -378,7 +453,8 @@
   .select select {
     font-size: 1rem;
   }
-  .search {
+  .search,
+  .search input {
     height: 36px;
   }
   .search button {

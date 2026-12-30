@@ -5,7 +5,9 @@ import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { XIcon } from '@phosphor-icons/react/X';
 import {
   createContext,
+  type FocusEvent,
   type InputHTMLAttributes,
+  type KeyboardEvent,
   type ReactNode,
   type Ref,
   useContext,
@@ -16,6 +18,7 @@ import {
 } from 'react';
 import type { Day } from '#shared/days.ts';
 import { type Cents, formatPlain, parseMoney } from '#shared/money.ts';
+import { isTouch, useOnLeave } from '../app/screen.ts';
 import { cx } from './cx.ts';
 import css from './fields.module.css';
 
@@ -78,6 +81,19 @@ export const Field = ({ label, note, error, stacked, children }: FieldProps) => 
   );
 };
 
+/** "Fertig" on the keyboard of the phone puts it away. In a <form>, Enter sends that instead. */
+const leaveOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+  const { key, nativeEvent, currentTarget: field } = event;
+  // While a Japanese word is being composed, Enter only accepts it.
+  if (key === 'Enter' && !nativeEvent.isComposing && !field.form) field.blur();
+};
+
+/** What is typed replaces all that is there. In Safari, the click that has led to the field ends the selection. */
+const selectAll = ({ target }: FocusEvent<HTMLInputElement>) => {
+  target.select();
+  setTimeout(() => document.activeElement === target && target.select());
+};
+
 type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'onChange' | 'value' | 'type'>;
 
 export interface TextFieldProps extends TextInputProps {
@@ -98,6 +114,7 @@ export const TextField = ({ value, onChange, type = 'text', suggestions, ...rest
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="done"
+        onKeyDown={leaveOnEnter}
         {...useField()}
         {...rest}
         list={suggestions?.length ? list : undefined}
@@ -142,6 +159,8 @@ interface NumericFieldProps {
   placeholder?: string;
   /** Called with false while the text is no number, so that the form cannot be saved. */
   onValid?: (isValid: boolean) => void;
+  /** Takes 0 for an empty field, for a price: a card without a value has none. */
+  withoutZero?: boolean;
   /** Allows amounts below zero. The number pad of the iPhone has no minus, so this brings up the full keyboard. */
   signed?: boolean;
   /** For a field without a <Field> around it. */
@@ -161,6 +180,7 @@ const NumericField = ({
   onChange,
   placeholder = '–',
   onValid,
+  withoutZero,
   signed,
   label,
   notation: { read, write, unit, hint },
@@ -189,13 +209,15 @@ const NumericField = ({
     onValid?.(isValid);
     if (!isValid) return;
     setWrong(false);
-    setShown(amount);
-    onChange(amount);
+    // The text stays, because "0" may become "0,50".
+    const entry = withoutZero && amount === 0 ? null : amount;
+    setShown(entry);
+    onChange(entry);
   };
   const leave = () => {
     const amount = parse(text);
     if (text.trim() !== '' && amount === null) setWrong(true);
-    else if (amount !== null) setText(write(amount));
+    else if (amount !== null) setText(withoutZero && amount === 0 ? '' : write(amount));
   };
   return (
     <span className={css.money}>
@@ -212,8 +234,9 @@ const NumericField = ({
         placeholder={placeholder}
         value={text}
         onChange={(event) => change(event.target.value)}
-        onFocus={(event) => event.target.select()}
+        onFocus={selectAll}
         onBlur={leave}
+        onKeyDown={leaveOnEnter}
       />
       {unit && (
         <span className={css.unit} aria-hidden>
@@ -258,19 +281,28 @@ export interface DateFieldProps {
 }
 
 /** Opens the calendar of the system. Safari shows nothing at all in an empty date field, so the text is added. */
-export const DateField = ({ value, onChange, max }: DateFieldProps) => (
-  <span className={cx(css.date, !value && css.empty)}>
-    <input
-      {...useField()}
-      type="date"
-      className={css.input}
-      max={max}
-      value={value ?? ''}
-      onChange={(event) => onChange(event.target.value || null)}
-    />
-    {!value && <span aria-hidden>Datum wählen</span>}
-  </span>
-);
+export const DateField = ({ value, onChange, max }: DateFieldProps) => {
+  /** For the browser, a year typed as "26" is the year 26. */
+  const leave = () => {
+    if (!value?.startsWith('00')) return;
+    const day = value.replace('00', '20');
+    onChange(max && day > max ? value.replace('00', '19') : day);
+  };
+  return (
+    <span className={cx(css.date, !value && css.empty)}>
+      <input
+        {...useField()}
+        type="date"
+        className={css.input}
+        max={max}
+        value={value ?? ''}
+        onChange={(event) => onChange(event.target.value || null)}
+        onBlur={leave}
+      />
+      {!value && <span aria-hidden>Datum wählen</span>}
+    </span>
+  );
+};
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -386,28 +418,32 @@ export interface StepperProps {
 export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückzahl' }: StepperProps) => {
   const [typed, setTyped] = useState<string | null>(null);
   const field = useField();
-  const latest = useRef({ value, onChange });
+  const latest = useRef({ value, onChange, typed });
   const repeat = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hasRepeated = useRef(false);
   useEffect(() => {
-    latest.current = { value, onChange };
+    latest.current = { value, onChange, typed };
   });
   useEffect(() => () => clearTimeout(repeat.current), []);
 
-  const step = (by: number) => {
+  /** Returns false at the limit. */
+  const step = (by: number): boolean => {
     const next = Math.min(max, Math.max(min, latest.current.value + by));
-    if (next === latest.current.value) return;
+    if (next === latest.current.value) return false;
     latest.current.value = next;
     latest.current.onChange(next);
+    return true;
   };
   const stop = () => clearTimeout(repeat.current);
   const start = (by: number) => {
     const again = (delay: number) => {
       repeat.current = setTimeout(() => {
-        step(by);
-        again(90);
+        hasRepeated.current = true;
+        if (step(by)) again(90);
       }, delay);
     };
     stop();
+    hasRepeated.current = false;
     again(420);
   };
   const button = (by: number, text: string, icon: ReactNode) => (
@@ -416,7 +452,10 @@ export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückza
       className={css.step}
       aria-label={text}
       disabled={by < 0 ? value <= min : value >= max}
-      onClick={() => step(by)}
+      onClick={({ detail }) => {
+        // Letting go after holding is a click, too, but not one more. With the keyboard, detail is 0.
+        if (detail === 0 || !hasRepeated.current) step(by);
+      }}
       onPointerDown={() => start(by)}
       onPointerUp={stop}
       onPointerLeave={stop}
@@ -426,11 +465,17 @@ export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückza
       {icon}
     </button>
   );
+  const type = (text: string | null) => {
+    latest.current.typed = text;
+    setTyped(text);
+  };
   const finish = () => {
-    const number = Number.parseInt(typed ?? '', 10);
-    setTyped(null);
+    const number = Number.parseInt(latest.current.typed ?? '', 10);
+    type(null);
     if (!Number.isNaN(number)) onChange(Math.min(max, Math.max(min, number)));
   };
+  // A field that is swiped away with its page never loses the focus.
+  useOnLeave(finish);
   return (
     <span className={css.stepper}>
       {button(-1, 'Eins weniger', <MinusIcon size={18} weight="bold" aria-hidden />)}
@@ -443,12 +488,12 @@ export const Stepper = ({ value, onChange, min = 1, max = 999, label = 'Stückza
         enterKeyHint="done"
         autoComplete="off"
         value={typed ?? String(value)}
-        onChange={(event) => setTyped(event.target.value.replace(/\D/g, '').slice(0, 4))}
-        onFocus={(event) => event.target.select()}
+        onChange={(event) => type(event.target.value.replace(/\D/g, '').slice(0, 4))}
+        onFocus={selectAll}
         onBlur={finish}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-          else if (event.key === 'ArrowUp') step(1);
+          leaveOnEnter(event);
+          if (event.key === 'ArrowUp') step(1);
           else if (event.key === 'ArrowDown') step(-1);
         }}
       />
@@ -482,9 +527,7 @@ export const SearchField = ({ value, onChange, placeholder, autoFocus, ref }: Se
       placeholder={placeholder}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
-      }}
+      onKeyDown={(event) => isTouch() && leaveOnEnter(event)}
     />
     {value !== '' && (
       <button type="button" aria-label="Suche leeren" onClick={() => onChange('')}>

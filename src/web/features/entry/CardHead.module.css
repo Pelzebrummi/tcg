@@ -22,3 +22,17 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+/* With large letters the text goes on below the picture. */
+@container style(--large-text: 1px) {
+  .head {
+    display: flow-root;
+  }
+  .head > :first-child {
+    float: left;
+    margin-right: 16px;
+  }
+  .text {
+    display: block;
+  }
+}

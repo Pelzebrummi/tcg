@@ -1,22 +1,35 @@
 import type { ReactNode } from 'react';
+import type { EntryFields } from '#shared/api.ts';
 import { type Cents, formatMoney } from '#shared/money.ts';
+import { reduce, shareOf } from '#shared/valuation.ts';
+import { useSettings } from '../../app/queries.ts';
+import { deductionNote } from '../../ui/Price.tsx';
 import css from './SaveBar.module.css';
 
 export interface SaveBarProps {
-  /** Value of one piece. */
-  each: Cents | null;
-  quantity: number;
+  /** Market price of one piece, if there is one. */
+  market?: Cents | null;
+  /** The copies as they would be saved. Without them it is about the card itself. */
+  entry?: Pick<EntryFields, 'condition' | 'grader' | 'ownPrice' | 'quantity'>;
   /** The main button. */
   children: ReactNode;
 }
 
-/** Last line of a form about a card: what the copies are worth together, and the button that saves them. */
-export const SaveBar = ({ each, quantity, children }: SaveBarProps) => (
-  <div className={css.bar}>
-    <p className={css.worth}>
-      <strong>{each === null ? 'kein Preis' : formatMoney(each * quantity)}</strong>
-      {each !== null && quantity > 1 && <small>{`${quantity} × ${formatMoney(each)}`}</small>}
-    </p>
-    {children}
-  </div>
-);
+/** Last line of a form about a card: what the copies will count in the collection, and the button that saves them. */
+export const SaveBar = ({ market, entry, children }: SaveBarProps) => {
+  const { factors } = useSettings();
+  const { ownPrice = null, quantity = 1 } = entry ?? {};
+  const percent = entry && market ? shareOf(entry, factors) : 100;
+  const each = ownPrice ?? (market ? reduce(market, percent) : null);
+  const deduction = deductionNote(percent);
+  return (
+    <div className={css.bar}>
+      <p className={css.worth}>
+        <strong>{each === null ? 'kein Preis' : formatMoney(each * quantity)}</strong>
+        {each !== null && quantity > 1 && <span>{`${quantity} × ${formatMoney(each)}`}</span>}
+      </p>
+      {deduction && <p className={css.deduction}>{deduction}</p>}
+      {children}
+    </div>
+  );
+};

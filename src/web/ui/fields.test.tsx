@@ -1,8 +1,19 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { Field, Fields, MoneyField, Segmented, Select, Stepper } from './fields.tsx';
+import {
+  DateField,
+  type DateFieldProps,
+  Field,
+  Fields,
+  MoneyField,
+  SearchField,
+  Segmented,
+  Select,
+  Stepper,
+  TextField,
+} from './fields.tsx';
 
 const StepperForm = ({
   start = 1,
@@ -60,9 +71,26 @@ describe('stepper', () => {
     fireEvent.pointerDown(plus);
     act(() => vi.advanceTimersByTime(420 + 4 * 90));
     fireEvent.pointerUp(plus);
-    expect(number().value).toBe('6');
+    // The browser reports the release as a click as well.
+    fireEvent.click(plus, { detail: 1 });
     act(() => vi.advanceTimersByTime(2000));
     expect(number().value).toBe('6');
+    fireEvent.pointerDown(plus);
+    fireEvent.pointerUp(plus);
+    fireEvent.click(plus, { detail: 1 });
+    expect(number().value).toBe('7');
+  });
+
+  test('stops repeating at the limit, where the button no longer notices that it is released', () => {
+    vi.useFakeTimers();
+    render(<StepperForm max={3} />);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Eins mehr' }));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(number().value).toBe('3');
+    fireEvent.change(number(), { target: { value: '1' } });
+    fireEvent.blur(number());
+    act(() => vi.advanceTimersByTime(2000));
+    expect(number().value).toBe('1');
   });
 
   test('takes a typed number and corrects impossible ones', async () => {
@@ -79,22 +107,71 @@ describe('stepper', () => {
     await user.tab();
     expect(number().value).toBe('1');
   });
+
+  test('takes a typed number in whatever way the field is left', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { unmount } = render(<StepperForm start={4} onChange={onChange} />);
+    const retype = async (text: string) => {
+      await user.clear(number());
+      await user.type(number(), text);
+    };
+    await retype('12');
+    expect(onChange).not.toHaveBeenCalled();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    visibility.mockRestore();
+    expect(onChange.mock.lastCall).toEqual([12]);
+    await retype('7');
+    unmount();
+    expect(onChange.mock.calls).toEqual([[12], [7]]);
+  });
 });
+
+test.each([
+  ['Stückzahl', <StepperForm key="n" start={3} />],
+  ['Bezahlt', <MoneyField key="m" label="Bezahlt" value={1250} onChange={() => {}} />],
+])('a tap selects all of "%s", so that typing replaces it', async (label, form) => {
+  render(form);
+  const field = screen.getByLabelText<HTMLInputElement>(label);
+  act(() => field.focus());
+  // In Safari the tap that has led to the field takes the selection back.
+  field.setSelectionRange(0, 0);
+  await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]));
+});
+
+test('Enter keeps a search text at hand on the desktop, and puts the keyboard of a phone away', async () => {
+  const user = userEvent.setup();
+  render(<SearchField value="mew" onChange={() => {}} placeholder="Suchen" />);
+  const field = screen.getByRole('searchbox');
+  await user.type(field, '{Enter}');
+  expect(document.activeElement).toBe(field);
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+  await user.type(field, '{Enter}');
+  expect(document.activeElement).toBe(document.body);
+});
+
+const Bought = (props: DateFieldProps) => (
+  <Field label="Gekauft am">
+    <DateField max="2026-12-29" {...props} />
+  </Field>
+);
 
 const MoneyForm = ({
   onChange,
-  onValid,
+  ...rest
 }: {
   onChange: (n: number | null) => void;
   onValid?: (ok: boolean) => void;
+  withoutZero?: boolean;
 }) => {
   const [value, setValue] = useState<number | null>(null);
   return (
     <>
       <Field label="Bezahlt">
         <MoneyField
+          {...rest}
           value={value}
-          onValid={onValid}
           onChange={(next) => {
             setValue(next);
             onChange(next);
@@ -137,11 +214,54 @@ describe('amount', () => {
     expect(onChange).toHaveBeenLastCalledWith(1200);
   });
 
+  test('below one euro can also be typed where 0 is none', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<MoneyForm withoutZero onChange={onChange} />);
+    const field = screen.getByLabelText<HTMLInputElement>('Bezahlt');
+    await user.type(field, '0,50');
+    expect(field.value).toBe('0,50');
+    expect(onChange).toHaveBeenLastCalledWith(50);
+    await user.clear(field);
+    await user.type(field, '0{Tab}');
+    expect(field.value).toBe('');
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
   test('follows a value that is set from outside', async () => {
     render(<MoneyForm onChange={() => {}} />);
     fireEvent.click(screen.getByText('Vorschlag'));
     expect(screen.getByLabelText<HTMLInputElement>('Bezahlt').value).toBe('5,00');
   });
+});
+
+test('a year of two digits is one of the last hundred years', async () => {
+  const onChange = vi.fn();
+  const field = () => screen.getByLabelText('Gekauft am');
+  const { rerender } = render(<Bought value="0026-05-12" onChange={onChange} />);
+  fireEvent.blur(field());
+  expect(onChange).toHaveBeenLastCalledWith('2026-05-12');
+  rerender(<Bought value="0099-05-12" onChange={onChange} />);
+  fireEvent.blur(field());
+  expect(onChange).toHaveBeenLastCalledWith('1999-05-12');
+});
+
+test('"Fertig" on the keyboard puts it away, except where it sends a form', async () => {
+  const user = userEvent.setup();
+  const fields = (
+    <>
+      <TextField aria-label="Lagerort" value="" onChange={() => {}} />
+      <MoneyField label="Bezahlt" value={null} onChange={() => {}} />
+    </>
+  );
+  const { rerender } = render(fields);
+  for (const name of ['Lagerort', 'Bezahlt']) {
+    await user.type(screen.getByRole('textbox', { name }), '{Enter}');
+    expect(document.activeElement).toBe(document.body);
+  }
+  rerender(<form>{fields}</form>);
+  await user.type(screen.getByRole('textbox', { name: 'Lagerort' }), '{Enter}');
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Lagerort' }));
 });
 
 test('choices work with label, keyboard and mouse', async () => {

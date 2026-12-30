@@ -47,3 +47,9 @@
 .missing .caption {
   color: var(--ink-2);
 }
+/* No larger than the width of the picture and the height of the line allow. */
+@container style(--large-text: 1px) {
+  .caption {
+    font-size: min(5vw, 26px);
+  }
+}

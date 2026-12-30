@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { JobState, Status } from '#shared/api.ts';
 import type { PrintSummary } from '#shared/card.ts';
+import type { GameMeta } from '#shared/game.ts';
+import { SAMPLE_GAMES } from '#shared/report/sample.ts';
 import { type Call, fakeServer, refusal, samplePrint, show } from '../../testing.tsx';
 import { SearchBox } from './SearchBox.tsx';
 import { SearchResults } from './SearchResults.tsx';
@@ -47,7 +49,11 @@ test('typing asks once for the finished word, not for every letter', async () =>
 test('game and language narrow the results down', async () => {
   const user = userEvent.setup();
   const server = fakeServer({ [SEARCH]: { prints: [samplePrint()], next: null } });
-  show(<Search />);
+  const [first, second] = SAMPLE_GAMES as [GameMeta, GameMeta];
+  const japanese = { code: 'ja', name: 'Japan-Ausgabe', short: 'JP' };
+  show(<Search />, { games: [first, { ...second, languages: [...second.languages, japanese] }] });
+  // A language has the name the first game gives it.
+  expect(screen.queryByRole('option', { name: 'Japan-Ausgabe' })).toBe(null);
   await user.selectOptions(screen.getByLabelText('Spiel'), 'Pokémon');
   await user.selectOptions(screen.getByLabelText('Sprache'), 'Japanisch');
   await waitFor(() => expect(asked(server.sent(SEARCH).at(-1)!)).toEqual({ offset: '0', game: 'pokemon', lang: 'ja' }));
@@ -97,8 +103,7 @@ test('more results that do not arrive are asked for once, and again when somebod
 
 test('without a catalogue it says so instead of claiming that the card does not exist', async () => {
   const job = (state: JobState['state'], message: string | null = null): JobState => ({
-    ...{ id: 'catalog:pokemon', label: 'Katalog Pokémon', state, progress: null, message },
-    ...{ startedAt: null, finishedAt: null },
+    ...{ id: 'catalog:pokemon', state, progress: null, message, finishedAt: null },
   });
   const status = (prints: number, jobs: JobState[]) =>
     ({
