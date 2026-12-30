@@ -107,6 +107,30 @@ test('the form is there for the next card once its card was saved while one was 
   expect(save().disabled).toBe(true);
 });
 
+test('a card that has arrived and is already shown stays when the form is used for the next one', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [ADD]: () => new Response('Bad gateway', { status: 502 }) });
+  setCollection([]);
+  act(() => router.switchTab('/sammlung'));
+  show(<Screens />);
+  act(() => router.push('/suchen/eigene'));
+  await user.type(await screen.findByLabelText('Name'), 'Werbekarte');
+  await user.click(save());
+  await screen.findByText(/nicht bereit/);
+  act(() => router.switchTab('/'));
+  await waitFor(() => expect(screen.queryByLabelText('Name')).toBe(null));
+  act(() => setCollection([sampleRow({ name: 'Werbekarte' })]));
+  act(() => router.switchTab('/sammlung'));
+  server.on(ADD, { changeId: 6, rows: [sampleRow({ id: 2, name: 'Sonderdruck' })], removed: [] });
+  await user.clear(await screen.findByLabelText('Name'));
+  await user.type(screen.getByLabelText('Name'), 'Sonderdruck');
+  lookAround();
+  await user.click(save());
+  await screen.findByText('1 × Sonderdruck hinzugefügt');
+  const sent = server.calls.filter(({ method }) => method === 'POST').map(({ body }) => body.manual?.name);
+  expect(sent).toEqual(['Werbekarte', 'Sonderdruck']);
+});
+
 test('a half-filled form can be brought back after going back, but nothing is said about an empty one', async () => {
   const user = userEvent.setup();
   fakeServer();

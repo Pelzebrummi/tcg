@@ -29,33 +29,35 @@ export const ManualPage = ({ id }: { id: string }) => {
   const { variantKey: _none, ...entry } = draftOf({ game: card.game, langs, variants: [] }, useSettings(), chosen);
   const change = (changes: Partial<EntryFields>) => setChosen((current) => ({ ...current, ...changes }));
   return (
-    <div className={css.form}>
-      <ManualCardForm value={card} onChange={setCard} onValid={setNamed}>
-        <Field label="Sprache">
-          <Select
-            value={entry.lang}
-            onChange={(lang) => change({ lang })}
-            options={languages.map(({ code, name }) => ({ value: code, label: name }))}
-          />
-        </Field>
-      </ManualCardForm>
-      <Fields>
-        <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es für diese Karte nicht.">
-          <MoneyField
-            withoutZero
-            value={entry.ownPrice}
-            onChange={(ownPrice) => change({ ownPrice })}
-            onValid={setPrice}
-          />
-        </Field>
-      </Fields>
-      <EntryForm
-        variants={[]}
-        value={{ ...entry, variantKey: '' }}
-        onChange={change}
-        onValid={setValid}
-        withoutOwnPrice
-      />
+    <>
+      <div className={css.form} inert={isSaving}>
+        <ManualCardForm value={card} onChange={setCard} onValid={setNamed}>
+          <Field label="Sprache">
+            <Select
+              value={entry.lang}
+              onChange={(lang) => change({ lang })}
+              options={languages.map(({ code, name }) => ({ value: code, label: name }))}
+            />
+          </Field>
+        </ManualCardForm>
+        <Fields>
+          <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es für diese Karte nicht.">
+            <MoneyField
+              withoutZero
+              value={entry.ownPrice}
+              onChange={(ownPrice) => change({ ownPrice })}
+              onValid={setPrice}
+            />
+          </Field>
+        </Fields>
+        <EntryForm
+          variants={[]}
+          value={{ ...entry, variantKey: '' }}
+          onChange={change}
+          onValid={setValid}
+          withoutOwnPrice
+        />
+      </div>
       <SheetFooter>
         <SaveBar entry={entry}>
           <Button
@@ -69,6 +71,6 @@ export const ManualPage = ({ id }: { id: string }) => {
           </Button>
         </SaveBar>
       </SheetFooter>
-    </div>
+    </>
   );
 };

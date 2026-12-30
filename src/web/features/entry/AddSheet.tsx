@@ -14,11 +14,6 @@ import { EditionField } from './EditionField.tsx';
 import { EntryForm } from './EntryForm.tsx';
 import { SaveBar } from './SaveBar.tsx';
 
-interface Entered {
-  chosen: Chosen;
-  stand: string;
-}
-
 interface AddFormProps extends Omit<AddSheetProps, 'sheet'> {
   request: AddRequest;
 }
@@ -26,15 +21,15 @@ interface AddFormProps extends Omit<AddSheetProps, 'sheet'> {
 const AddForm = ({ request, known, onAdded, autoFocus }: AddFormProps) => {
   // The list forgets which card it was as soon as the sheet slides out.
   const [start] = useState(known);
-  const again = useReturned<Entered>('add');
-  const [chosen, setChosen] = useState(() => again?.chosen ?? chosenIn(request));
-  const [stand] = useState(() => again?.stand ?? collectionStand());
+  const again = useReturned<Chosen>('add');
+  const [chosen, setChosen] = useState(() => again ?? chosenIn(request));
+  const [stand] = useState(collectionStand);
   const form = useDraft(request, start, [chosen, setChosen]);
   const { print, error, isExchanging, reload, editions, draft, isChanged, change, exchange } = form;
   const [isValid, setValid] = useState(true);
   const about: About = { card: `add/${request.printKey}`, stand };
   const [isSaving, run] = useUnsaved('add', {
-    entered: { chosen, stand } satisfies Entered,
+    entered: chosen,
     isChanged,
     name: print ? cardName(print) : '',
     message: 'Karte nicht hinzugefügt',

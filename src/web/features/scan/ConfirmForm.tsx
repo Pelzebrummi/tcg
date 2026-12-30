@@ -57,25 +57,27 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
   const variant = print.variants.find(({ key }) => key === draft.variantKey);
   return (
     <>
-      <div className={css.card}>
-        <Compare
-          photo={photo}
-          card={{ game: print.game, image: variant?.image ?? print.image }}
-          name={cardName(print)}
-          cardRef={picture}
-          belowPhoto={discard}
-          belowCard={
-            onWrong && (
-              <Button kind="plain" onClick={onWrong}>
-                Nicht die richtige?
-              </Button>
-            )
-          }
-        />
-        <CardLines card={print} lang={draft.lang} owned={print.owned} />
+      <div className={css.form} inert={isSaving}>
+        <div className={css.card}>
+          <Compare
+            photo={photo}
+            card={{ game: print.game, image: variant?.image ?? print.image }}
+            name={cardName(print)}
+            cardRef={picture}
+            belowPhoto={discard}
+            belowCard={
+              onWrong && (
+                <Button kind="plain" onClick={onWrong}>
+                  Nicht die richtige?
+                </Button>
+              )
+            }
+          />
+          <CardLines card={print} lang={draft.lang} owned={print.owned} />
+        </div>
+        <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
+        <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
       </div>
-      <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
-      <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
       <SheetFooter>
         <SaveBar market={variant?.price} entry={draft}>
           <Button kind="primary" wide busy={isSaving} disabled={!isReady} autoFocus={wide} onClick={save}>

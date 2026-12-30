@@ -6,10 +6,12 @@ import type { ReportResult } from '#shared/report/run.ts';
 import { router } from '../../app/router.ts';
 import { CardPicture } from '../../ui/CardPicture.tsx';
 import { Link } from '../../ui/Link.tsx';
+import { TableCell } from '../collection/TableCell.tsx';
+import { doubtOf } from '../collection/Worth.tsx';
 import css from './CardTable.module.css';
 import { widthOf, widthOfFigures } from './columns.ts';
 import { type Column, DataTable } from './DataTable.tsx';
-import { Cell, Figure } from './Figure.tsx';
+import { Figure } from './Figure.tsx';
 
 export interface CardTableProps {
   result: ReportResult;
@@ -26,8 +28,19 @@ const Content = ({ field, row }: { field: ReportField; row: CollectionRow }) =>
       <span className={css.text}>{field.show(row)}</span>
     </span>
   ) : (
-    <Cell field={field} row={row} />
+    <TableCell field={field} row={row} />
   );
+
+/** Room for the mark before a price nobody should take at face value. */
+const MARK = 17;
+const MARKED: ReadonlySet<string> = new Set(['price', 'value']);
+
+const widthIn = (field: ReportField, rows: readonly CollectionRow[], total: number | null): Column<never>['width'] => {
+  if (!isNumeric(field)) return widthOf(field);
+  const [least, share] = widthOfFigures(field, [total, ...rows.map(field.read)]);
+  const isMarked = MARKED.has(field.id) && rows.some((row) => doubtOf(row) !== null);
+  return [isMarked ? least + MARK : least, share];
+};
 
 /** The cards of a report on the desktop, with the chosen columns and their totals. */
 export const CardTable = ({ result: { rows, columns, totals }, sort, onSort }: CardTableProps) => (
@@ -39,7 +52,7 @@ export const CardTable = ({ result: { rows, columns, totals }, sort, onSort }: C
         id: field.id,
         label: field.label,
         end: field.align === 'end',
-        width: isNumeric(field) ? widthOfFigures(field, [total, ...rows.map(field.read)]) : widthOf(field),
+        width: widthIn(field, rows, total),
         sort: field.can.sort ? field : undefined,
         cell: (row) =>
           at === 0 ? (

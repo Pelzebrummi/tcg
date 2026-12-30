@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 import { sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
-import { type Call, fakeServer, samplePrint, setCollection, show } from '../../testing.tsx';
+import { type Call, fakeServer, lookAround, samplePrint, setCollection, show } from '../../testing.tsx';
 import AssignScreen from './AssignScreen.tsx';
 
 const wrong = sampleRow({ id: 7, quantity: 2, updatedAt: 't7' });
@@ -73,6 +73,40 @@ test('the language chosen above the search goes with the card, without a choice 
   act(() => router.closeSheet());
   await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   expect(await pick('Alle Sprachen')).toBe('Englisch');
+});
+
+test('nothing can be changed any more while a card is being assigned', async () => {
+  const user = userEvent.setup();
+  let finish = (_: unknown) => {};
+  server().on('PATCH /api/entries/7', () => new Promise((resolve) => (finish = resolve)));
+  setCollection([wrong]);
+  start();
+  await user.click(await screen.findByText('Glutschweif'));
+  const variant = await screen.findByRole('radio', { name: /Reverse Holo/ });
+  expect(variant.closest('[inert]')).toBe(null);
+  await user.click(screen.getByRole('button', { name: 'Zuordnen' }));
+  await waitFor(() => expect(variant.closest('[inert]')).toBeTruthy());
+  finish({ changeId: 5, rows: [{ ...wrong, printKey: right.key }], removed: [] });
+  await waitFor(() => expect(router.place().path).toBe('/sammlung/7'));
+});
+
+test('an answer that got lost is asked for again, and the entry is not said to be gone', async () => {
+  const user = userEvent.setup();
+  const twin = sampleRow({ id: 9, printKey: right.key, name: 'Glutschweif', quantity: 1 });
+  const fake = server();
+  fake.on('PATCH /api/entries/7', new Response('Bad gateway', { status: 502 }));
+  setCollection([wrong, twin]);
+  start();
+  await user.click(await screen.findByText('Glutschweif'));
+  await user.click(await screen.findByRole('button', { name: 'Zuordnen' }));
+  await screen.findByText(/nicht bereit/);
+  fake.on('PATCH /api/entries/7', { changeId: 5, rows: [{ ...twin, quantity: 3 }], removed: [7] });
+  lookAround();
+  await user.click(screen.getByRole('button', { name: 'Zuordnen' }));
+  await waitFor(() => expect(router.place().path).toBe('/sammlung/9'));
+  const [first, again] = fake.sent('PATCH /api/entries/7');
+  expect(first!.id).toBeTruthy();
+  expect(again!.id).toBe(first!.id);
 });
 
 test('a card entered by hand is linked once the catalogue knows it', async () => {

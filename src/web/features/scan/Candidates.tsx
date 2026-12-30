@@ -17,6 +17,7 @@ export const Candidates = ({ candidates, lang, onPick }: CandidatesProps) => (
   <ul className={css.grid}>
     {candidates.map(({ print, variantKey }) => {
       const variant = print.variants.find(({ key }) => key === variantKey);
+      const isRead = lang !== null && print.langs.includes(lang);
       return (
         <li key={print.key}>
           <button type="button" onClick={() => onPick({ printKey: print.key, variantKey, lang })}>
@@ -29,7 +30,7 @@ export const Candidates = ({ candidates, lang, onPick }: CandidatesProps) => (
             />
             <strong>{cardName(print)}</strong>
             <span>
-              <LangBadge game={print.game} lang={print.lang} /> {print.number}
+              <LangBadge game={print.game} lang={isRead ? lang : print.lang} /> {print.number}
             </span>
             <span className={css.set}>{setName(print.set)}</span>
           </button>

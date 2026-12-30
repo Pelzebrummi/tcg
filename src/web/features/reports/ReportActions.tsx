@@ -15,7 +15,7 @@ import { useWide } from '../../app/screen.ts';
 import { Button, IconButton } from '../../ui/Button.tsx';
 import { List, Row } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
-import { Sheet } from '../../ui/Sheet.tsx';
+import { Sheet, useCloseSheet } from '../../ui/Sheet.tsx';
 import { toast } from '../../ui/Toaster.tsx';
 import { useReportFields } from '../filter/filters.ts';
 import { ExportButtons } from './ExportButtons.tsx';
@@ -49,6 +49,87 @@ const TITLES: Record<Page, string> = {
   csv: 'Als CSV',
 };
 
+interface MenuProps extends Pick<ReportActionsProps, 'saved' | 'isChanged' | 'isEmpty'> {
+  isRunning: boolean;
+  onOpen: (page: Page) => void;
+  onOverwrite: (report: SavedReport, close: () => void) => void;
+  onRemove: (report: SavedReport) => void;
+}
+
+const Menu = ({ saved, isChanged, isEmpty, isRunning, onOpen, onOverwrite, onRemove }: MenuProps) => {
+  const wide = useWide();
+  const close = useCloseSheet();
+  return (
+    <div className={css.menu}>
+      {!wide && (
+        <Paper>
+          <List>
+            <Row
+              leading={<FilePdfIcon size={24} aria-hidden />}
+              title="Als PDF"
+              detail="Zum Drucken und Verschicken"
+              caret
+              disabled={isEmpty}
+              onClick={() => onOpen('pdf')}
+            />
+            <Row
+              leading={<FileCsvIcon size={24} aria-hidden />}
+              title="Als CSV"
+              detail="Für Numbers, Excel und andere Tabellen"
+              caret
+              disabled={isEmpty}
+              onClick={() => onOpen('csv')}
+            />
+          </List>
+        </Paper>
+      )}
+      <Paper title={saved?.name}>
+        <List>
+          {!saved && (
+            <Row
+              leading={<FloppyDiskIcon size={24} aria-hidden />}
+              title="Speichern"
+              detail="Mit einem Namen unter deinen Auswertungen"
+              caret
+              onClick={() => onOpen('save')}
+            />
+          )}
+          {saved && isChanged && (
+            <Row
+              leading={<FloppyDiskIcon size={24} aria-hidden />}
+              title="Änderungen speichern"
+              disabled={isRunning}
+              onClick={() => onOverwrite(saved, close)}
+            />
+          )}
+          {saved && (
+            <>
+              <Row
+                leading={<PencilSimpleIcon size={24} aria-hidden />}
+                title="Umbenennen"
+                caret
+                onClick={() => onOpen('rename')}
+              />
+              <Row
+                leading={<CopyIcon size={24} aria-hidden />}
+                title={isChanged ? 'Als neue Auswertung speichern' : 'Duplizieren'}
+                caret
+                onClick={() => onOpen('copy')}
+              />
+              <Row
+                leading={<TrashIcon className={css.danger} size={24} aria-hidden />}
+                title={<span className={css.danger}>Löschen</span>}
+                disabled={isRunning}
+                onClick={() => onRemove(saved)}
+              />
+            </>
+          )}
+        </List>
+      </Paper>
+    </div>
+  );
+};
+
 /** Keeps a report under a name, changes the saved one and hands it over as a file. */
 export const ReportActions = ({ view, name, saved, isChanged, isEmpty }: ReportActionsProps) => {
   const wide = useWide();
@@ -59,107 +140,42 @@ export const ReportActions = ({ view, name, saved, isChanged, isEmpty }: ReportA
   const [isRunning, run] = useAction();
   const { config } = view;
 
+  // Until the server has answered, one may have gone on. Whatever is on screen by then stays as it is.
   const create = async (newName: string) => {
+    const { key } = router.place();
     const created = await createReport({ name: newName, config });
     // A group one has gone into stays where it is. Its report is among the own ones from now on.
-    if (view.opened.length === 0) router.rename(viewPath(viewOf(config, created.id)));
-    sheet.close();
+    if (view.opened.length === 0 && router.place().key === key) router.rename(viewPath(viewOf(config, created.id)));
     toast(`„${newName}“ gespeichert`);
   };
-  const overwrite = (report: SavedReport) =>
-    run(async () => {
+  const overwrite = (report: SavedReport, close = () => {}) =>
+    void run(async () => {
       await overwriteReport(report, config);
-      sheet.close();
+      close();
     });
   const remove = (report: SavedReport) =>
-    run(async () => {
+    void run(async () => {
+      const { key } = router.place();
       await removeReport(report);
-      router.tab('/auswertung');
+      if (router.place().key === key) router.tab('/auswertung');
     });
 
   const pages: Record<Page, () => ReactNode> = {
     menu: () => (
-      <div className={css.menu}>
-        {!wide && (
-          <Paper>
-            <List>
-              <Row
-                leading={<FilePdfIcon size={24} aria-hidden />}
-                title="Als PDF"
-                detail="Zum Drucken und Verschicken"
-                caret
-                disabled={isEmpty}
-                onClick={() => sheet.open('pdf')}
-              />
-              <Row
-                leading={<FileCsvIcon size={24} aria-hidden />}
-                title="Als CSV"
-                detail="Für Numbers, Excel und andere Tabellen"
-                caret
-                disabled={isEmpty}
-                onClick={() => sheet.open('csv')}
-              />
-            </List>
-          </Paper>
-        )}
-        <Paper title={saved?.name}>
-          <List>
-            {!saved && (
-              <Row
-                leading={<FloppyDiskIcon size={24} aria-hidden />}
-                title="Speichern"
-                detail="Mit einem Namen unter deinen Auswertungen"
-                caret
-                onClick={() => sheet.open('save')}
-              />
-            )}
-            {saved && isChanged && (
-              <Row
-                leading={<FloppyDiskIcon size={24} aria-hidden />}
-                title="Änderungen speichern"
-                disabled={isRunning}
-                onClick={() => void overwrite(saved)}
-              />
-            )}
-            {saved && (
-              <>
-                <Row
-                  leading={<PencilSimpleIcon size={24} aria-hidden />}
-                  title="Umbenennen"
-                  caret
-                  onClick={() => sheet.open('rename')}
-                />
-                <Row
-                  leading={<CopyIcon size={24} aria-hidden />}
-                  title={isChanged ? 'Als neue Auswertung speichern' : 'Duplizieren'}
-                  caret
-                  onClick={() => sheet.open('copy')}
-                />
-                <Row
-                  leading={<TrashIcon className={css.danger} size={24} aria-hidden />}
-                  title={<span className={css.danger}>Löschen</span>}
-                  disabled={isRunning}
-                  onClick={() => void remove(saved)}
-                />
-              </>
-            )}
-          </List>
-        </Paper>
-      </div>
+      <Menu
+        saved={saved}
+        isChanged={isChanged}
+        isEmpty={isEmpty}
+        isRunning={isRunning}
+        onOpen={sheet.open}
+        onOverwrite={overwrite}
+        onRemove={remove}
+      />
     ),
     save: () => <SaveForm initial={suggestedName(name)} onSave={create} />,
     copy: () => <SaveForm initial={suggestedName(saved?.name ?? name, ' (Kopie)')} onSave={create} />,
     rename: () =>
-      saved && (
-        <SaveForm
-          initial={saved.name}
-          own={saved.name}
-          onSave={async (newName) => {
-            await renameReport(saved, newName);
-            sheet.close();
-          }}
-        />
-      ),
+      saved && <SaveForm initial={saved.name} own={saved.name} onSave={(newName) => renameReport(saved, newName)} />,
     pdf: () => exportPage('pdf'),
     csv: () => exportPage('csv'),
   };
@@ -176,7 +192,7 @@ export const ReportActions = ({ view, name, saved, isChanged, isEmpty }: ReportA
     <Button
       kind={wide ? 'secondary' : 'plain'}
       busy={isRunning}
-      onClick={() => (saved ? void overwrite(saved) : sheet.open('save'))}
+      onClick={() => (saved ? overwrite(saved) : sheet.open('save'))}
     >
       Speichern
     </Button>

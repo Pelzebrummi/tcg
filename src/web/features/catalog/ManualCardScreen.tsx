@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { EntryFields } from '#shared/api.ts';
-import { type About, addCard } from '../../app/attempts.ts';
+import { type About, addCard, collectionStand } from '../../app/attempts.ts';
 import { useGame, useGames, useSettings } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { useKept } from '../../app/screen.ts';
@@ -28,7 +28,8 @@ export default function ManualCardScreen() {
   const [isPrice, setPrice] = useState(true);
   const [isValid, setValid] = useState(true);
   useEffect(holdUpdates, []);
-  const about: About = { card: 'manual', stand: key };
+  const [stand] = useState(() => `${key}/${collectionStand()}`);
+  const about: About = { card: 'manual', stand };
   const name = card.name.trim();
   const [isSaving, run] = useUnsaved('manual', {
     isChanged: Object.keys(chosen).length > 0 || JSON.stringify(card) !== JSON.stringify(start),

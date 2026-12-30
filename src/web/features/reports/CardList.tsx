@@ -6,6 +6,7 @@ import { isList, type ReportField } from '#shared/report/field.ts';
 import type { ReportResult } from '#shared/report/run.ts';
 import { CardRow } from '../../ui/CardRow.tsx';
 import { Amount } from '../../ui/Price.tsx';
+import { doubtOf } from '../collection/Worth.tsx';
 import css from './CardList.module.css';
 import { Cell } from './Figure.tsx';
 import { useWindowRows } from './windowRows.ts';
@@ -18,12 +19,14 @@ const AT_THE_END: readonly FieldId[] = ['quantity', 'price', 'value'];
 const Worth = ({ row, columns }: { row: CollectionRow; columns: readonly ReportField[] }) => {
   const shows = (id: FieldId) => columns.some((field) => field.id === id);
   const each = row.price.value;
-  const amount = shows('value') ? each && each * row.quantity : each;
+  const amount = shows('value') ? each && each * row.quantity : shows('price') ? each : undefined;
   const times = shows('value') && shows('price') && each !== null ? ` × ${formatMoney(each)}` : ' Stück';
+  const doubt = amount !== undefined && doubtOf(row);
   return (
     <span className={css.worth}>
-      {(shows('value') || shows('price')) && <Amount cents={amount} />}
+      {amount !== undefined && <Amount cents={amount} />}
       {row.quantity > 1 && <small>{`${row.quantity}${times}`}</small>}
+      {doubt && <small>{doubt}</small>}
     </span>
   );
 };

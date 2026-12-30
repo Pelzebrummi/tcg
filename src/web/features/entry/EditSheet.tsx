@@ -1,17 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeResult, EntryFields } from '#shared/api.ts';
 import type { CollectionRow, PriceInfo } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
 import { ApiFailure } from '../../app/api.ts';
-import { type About, sendOnce } from '../../app/attempts.ts';
-import { changeEntry, rowOf, toastWithUndo } from '../../app/changes.ts';
+import { type About, sendOnce, takeBackLost } from '../../app/attempts.ts';
+import { changeEntry, type EntryChange, rowOf, storedRowOf, toastWithUndo } from '../../app/changes.ts';
 import { printQuery, useCollection } from '../../app/queries.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Field, Fields, Stepper } from '../../ui/fields.tsx';
 import { Sheet, type SheetControl, SheetFooter, useCloseSheet } from '../../ui/Sheet.tsx';
-import { EmptyState } from '../../ui/states.tsx';
+import { EmptyState, Waiting } from '../../ui/states.tsx';
 import { toast } from '../../ui/Toaster.tsx';
 import { CardHead } from './CardHead.tsx';
 import css from './EditSheet.module.css';
@@ -55,6 +55,17 @@ interface EditFormProps extends Pick<EditSheetProps, 'onSaved'> {
   start: CollectionRow;
 }
 
+/** The details of the card. Its variants would push the form down when they come later, so it waits a moment for them. */
+const useDetails = ({ printKey }: CollectionRow) => {
+  const { data: print, isLoading } = useQuery({ ...printQuery(printKey), enabled: !printKey.startsWith('manual/') });
+  const [isLate, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), 1500);
+    return () => clearTimeout(timer);
+  }, []);
+  return { print, isAwaited: isLoading && !isLate };
+};
+
 const EditForm = ({ start, onSaved }: EditFormProps) => {
   const again = useReturned<Entered>('edit');
   // The form stays with the entry it shows, also when another device changes it or prices are updated behind it.
@@ -64,7 +75,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
   const [count, setCount] = useState(again?.count ?? before.quantity);
   const [isValid, setValid] = useState(true);
   const close = useCloseSheet();
-  const { data: print } = useQuery({ ...printQuery(row.printKey), enabled: !row.printKey.startsWith('manual/') });
+  const { print, isAwaited } = useDetails(row);
   const variants = print?.variants ?? [
     { key: row.variantKey, label: row.variant, stamp: null, tell: null, price: NO_PRICE },
   ];
@@ -84,19 +95,25 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
       ? { ...row.price, value: row.price.full ?? row.price.value }
       : variants.find(({ key }) => key === draft.variantKey)?.price;
 
+  const send = (change: EntryChange, requestId: string) => changeEntry(row.id, change, requestId);
   const save = async () => {
-    const saved = rowOf(row.id);
-    // The form may have started with a number that was only shown in advance, and saving it has failed since.
-    const hasFailed = !isPart && saved?.updatedAt === row.updatedAt && saved.quantity !== draft.quantity;
-    const fields = hasFailed ? new Set([...changed, 'quantity' as const]) : changed;
-    const patch = Object.fromEntries(Array.from(fields, (field) => [field, draft[field]])) as Partial<EntryFields>;
-    if (Object.keys(patch).length === 0) {
+    const stored = storedRowOf(row.id);
+    // The form may have started with something that was only shown in advance, and saving that may have failed.
+    const isStored = (field: keyof EntryFields) =>
+      stored?.updatedAt !== row.updatedAt || draft[field] === stored[field];
+    const fields = FIELDS.filter(
+      (field) => changed.includes(field) || !(isStored(field) || (isPart && field === 'quantity')),
+    );
+    const patch = Object.fromEntries(fields.map((field) => [field, draft[field]])) as Partial<EntryFields>;
+    if (fields.length === 0) {
+      // A number that is right again may have been stored wrong before, and only the answer got lost.
+      await takeBackLost(about, send);
       close();
       return;
     }
     try {
       const change = { ...patch, ...(isPart && { count }), seen: row.updatedAt };
-      const result = await sendOnce(about, change, (content, requestId) => changeEntry(row.id, content, requestId));
+      const result = await sendOnce(about, change, send);
       onSaved?.(result);
       close();
       toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
@@ -104,7 +121,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
       const now = rowOf(row.id);
       if (!now || !(error instanceof ApiFailure && error.code === 'conflict')) throw error;
       const theirs = fieldsOf(now);
-      if (!isPart && changed.every((field) => draft[field] === theirs[field])) {
+      if (!isPart && fields.every((field) => draft[field] === theirs[field])) {
         // An earlier attempt has arrived after all, only its answer got lost.
         close();
         toast('Geändert');
@@ -119,6 +136,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
       throw new ApiFailure(status, code, text);
     }
   };
+  if (isAwaited) return <Waiting />;
   return (
     <>
       <CardHead card={row} lang={row.lang} image={print?.variants.find(({ key }) => key === draft.variantKey)?.image} />

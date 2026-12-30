@@ -231,6 +231,76 @@ describe('own reports', () => {
     expect(server.sent('POST /api/reports')[0]!.body).toEqual({ name: 'Lieblinge (Kopie)', config: report.config });
   });
 
+  describe('answered late, when one has gone on', () => {
+    /** Holds the answer back until the function it returns is called. */
+    const holdBack = (server: Awaited<ReturnType<typeof openEvaluation>>['server'], route: string, answer: unknown) => {
+      let arrive = () => {};
+      const arrived = new Promise<unknown>((resolve) => {
+        arrive = () => resolve(answer);
+      });
+      server.on(route, () => arrived);
+      return () => act(async () => arrive());
+    };
+    /** In the collection, with a form open that has nothing to do with the report. */
+    const goOn = async () => {
+      act(() => router.closeSheet(Number.POSITIVE_INFINITY));
+      await waitFor(() => expect(router.place().sheets).toHaveLength(0));
+      act(() => router.switchTab('/sammlung'));
+      await waitFor(() => expect(router.place().path).toBe('/sammlung'));
+      act(() => router.openSheet('edit', { id: 1 }));
+      return router.place();
+    };
+    const stays = async (place: ReturnType<typeof router.place>) => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(router.place()).toEqual(place);
+    };
+
+    test('saving a new one leaves the screen alone', async () => {
+      const { server, user } = await openEvaluation(reportPath(report.config), { reports: [] });
+      const arrive = holdBack(server, 'POST /api/reports', saved(91, 'Meine Sets', report.config));
+      await user.click(await button('Speichern'));
+      await user.type(await screen.findByLabelText('Name'), 'Meine Sets{Enter}');
+      const place = await goOn();
+      await arrive();
+      await stays(place);
+    });
+
+    test('so does saving what was changed', async () => {
+      const { server, user } = await openEvaluation(path, { reports: [report] });
+      act(() => router.rename(viewPath(viewOf({ ...report.config, groupBy: ['lang'] }, 1))));
+      const arrive = holdBack(server, 'PATCH /api/reports/1', {
+        ...report,
+        config: { ...report.config, groupBy: ['lang'] },
+      });
+      await user.click(await button('Speichern und teilen'));
+      await user.click(await button('Änderungen speichern'));
+      const place = await goOn();
+      await arrive();
+      await stays(place);
+    });
+
+    test('so does a new name', async () => {
+      const { server, user } = await openEvaluation(path, { reports: [report] });
+      const arrive = holdBack(server, 'PATCH /api/reports/1', { ...report, name: 'Lieblinge' });
+      await user.click(await button('Speichern und teilen'));
+      await user.click(await button('Umbenennen'));
+      await user.type(await screen.findByLabelText('Name'), 'Lieblinge{Enter}');
+      const place = await goOn();
+      await arrive();
+      await stays(place);
+    });
+
+    test('so does deleting', async () => {
+      const { server, user } = await openEvaluation(path, { reports: [report] });
+      const arrive = holdBack(server, 'DELETE /api/reports/1', new Response(null, { status: 204 }));
+      await user.click(await button('Speichern und teilen'));
+      await user.click(await button('Löschen'));
+      const place = await goOn();
+      await arrive();
+      await stays(place);
+    });
+  });
+
   test('a suggested name is never longer than the server allows', async () => {
     const long = saved(1, 'Versicherung: alles, was mehr als 50 Euro wert ist, mit Lagerort und mit Zustand', {});
     expect(long.name).toHaveLength(80);

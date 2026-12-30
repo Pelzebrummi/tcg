@@ -115,9 +115,6 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
     onChange({ [field]: typed === '' ? null : typed });
   const graders = [...new Set([...GRADERS, ...(value.grader ? [value.grader] : [])])];
   const market = variants.find(({ key }) => key === value.variantKey)?.price.value ?? null;
-  // Once said it stays, or the own price would move away under the finger that types it.
-  const [isSaid, setSaid] = useState(false);
-  if (value.grader && value.ownPrice === null && market !== null && !isSaid) setSaid(true);
   const toggle = () => {
     // What keeps the form from being saved stays in sight.
     flushSync(() => setOpen(!isOpen || wrong.length > 0));
@@ -177,7 +174,8 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
                   maxLength={100}
                 />
               </Field>
-              <Field label="Gegradet von" note={value.grader && isSaid && GRADED_NOTE}>
+              {/* Also with an own price. When that is emptied, nothing may move under the finger. */}
+              <Field label="Gegradet von" note={value.grader && market !== null && GRADED_NOTE}>
                 <Select
                   value={value.grader ?? ''}
                   onChange={(grader) => onChange(grader === '' ? { grader: null, grade: null } : { grader })}

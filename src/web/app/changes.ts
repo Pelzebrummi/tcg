@@ -27,6 +27,10 @@ const catchUp = () => {
   if (isOwed && queues.size === 0) void refresh();
 };
 
+/** The entry as the server has said last, without what still waits for its answer. */
+export const storedRowOf = (id: number): CollectionRow | undefined =>
+  queryClient.getQueryData(queryKey)?.rows.find((row) => row.id === id);
+
 /** The entry as screens show it. */
 export const rowOf = (id: number): CollectionRow | undefined =>
   withChanges(queryClient.getQueryData(queryKey)?.rows ?? [], unansweredChanges.get()).find((row) => row.id === id);

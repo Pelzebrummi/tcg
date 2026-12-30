@@ -4,7 +4,7 @@ import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
 import { runReport } from '#shared/report/run.ts';
-import { SAMPLE_GAMES } from '#shared/report/sample.ts';
+import { SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
 import { reportPath, viewPath } from './link.ts';
 import { config, fields, heading, openEvaluation, rows, saved, shownView } from './testing.tsx';
@@ -95,6 +95,25 @@ test('purchase price and gain only cover the cards for which both are known', as
   expect(profit.textContent).toContain(`bei ${gainPieces} Karten`);
   expect(gainPieces).toBeLessThan(paidPieces);
 });
+
+test.each(['phone', 'desktop'] as const)(
+  'marks the prices nobody should take at face value, on the %s',
+  async (device) => {
+    const price = rows.find((row) => row.price.value !== null)!.price;
+    const doubted = [
+      sampleRow({ id: 1, name: 'Sicher', price: { ...price, flags: [] } }),
+      sampleRow({ id: 2, name: 'Geschätzt', price: { ...price, flags: ['estimate'] } }),
+      sampleRow({ id: 3, name: 'Veraltet', price: { ...price, flags: ['old'] } }),
+    ];
+    await openEvaluation(reportPath(config({ columns: ['name', 'value'] })), { device, cards: doubted });
+    /** The whole line of a card. */
+    const line = async (name: string) =>
+      (await screen.findByRole('link', { name: new RegExp(name) })).closest('li, [role="row"], tr')!.textContent;
+    expect(await line('Geschätzt')).toContain('Schätzung');
+    expect(await line('Veraltet')).toContain('Älterer Preis');
+    expect(await line('Sicher')).not.toMatch(/Schätzung|Älterer Preis/);
+  },
+);
 
 describe('the history', () => {
   /** What has asked to be told when the history comes into view. */

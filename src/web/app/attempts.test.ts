@@ -1,8 +1,8 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { ChangeResult } from '#shared/api.ts';
 import { fakeServer } from '../testing.tsx';
 import { ApiFailure } from './api.ts';
-import { type About, isUnanswered, sendOnce } from './attempts.ts';
+import { type About, isUnanswered, renewAttempts, sendOnce, takeBackLost } from './attempts.ts';
 
 const lost = new TypeError('Load failed');
 const refused = new ApiFailure(409, 'conflict', 'Zu spät.');
@@ -22,18 +22,20 @@ const track = () => {
   const sent: string[] = [];
   const send = async (content: string, id: string) => {
     if (!ids.includes(id)) ids.push(id);
-    sent.push(`${content} ${'abc'[ids.indexOf(id)]}`);
+    sent.push(`${content} ${'abcdef'[ids.indexOf(id)]}`);
     return answer(content);
   };
   return { sent, send };
 };
 
-test('what got no answer goes out with the same id again, also from a form that was opened later', async () => {
+const later = () => ({ ...form, stand: 'Dienstag' });
+
+test('what got no answer goes out with the same id again', async () => {
   const { sent, send } = track();
   answer.mockRejectedValueOnce(lost);
   await expect(sendOnce(form, 'NM', send)).rejects.toThrow();
   expect(isUnanswered(form)).toBe(true);
-  await sendOnce({ ...form, stand: 'Dienstag' }, 'NM', send);
+  await sendOnce(form, 'NM', send);
   expect(isUnanswered(form)).toBe(false);
   await sendOnce(form, 'NM', send);
   expect(sent).toEqual(['NM a', 'NM a', 'NM b']);
@@ -49,12 +51,67 @@ test('it is taken back first when the form says something else by then', async (
   expect(server.sent('POST /api/changes/2/undo')).toHaveLength(1);
 });
 
-test('but not for a form that was opened later, which has shown whether it had arrived', async () => {
+test('and also when the form says again what the server knew before', async () => {
+  const { sent, send } = track();
+  const server = fakeServer({ 'POST /api/changes/3/undo': { changeId: 9, rows: [], removed: [] } });
+  answer.mockRejectedValueOnce(lost);
+  await expect(sendOnce(form, '120', send)).rejects.toThrow();
+  await takeBackLost(later(), send);
+  expect(sent).toEqual(['120 a']);
+  await takeBackLost(form, send);
+  expect(sent).toEqual(['120 a', '120 a']);
+  expect(server.sent('POST /api/changes/3/undo')).toHaveLength(1);
+  expect(isUnanswered(form)).toBe(false);
+});
+
+test('a form that was opened later shows whether it had arrived, and means something of its own', async () => {
+  const { sent, send } = track();
+  for (const content of ['EX', 'NM']) {
+    answer.mockRejectedValueOnce(lost);
+    await expect(sendOnce(form, 'NM', send)).rejects.toThrow();
+    await sendOnce(later(), content, send);
+  }
+  expect(sent).toEqual(['NM a', 'EX b', 'NM c', 'NM d']);
+});
+
+test('only a new card is the same one for some minutes, wherever its form was opened', async () => {
+  const { sent, send } = track();
+  const now = vi.spyOn(Date, 'now');
+  onTestFinished(() => now.mockRestore());
+  const MINUTES = 60_000;
+  const add = (about: About, minute: number) => {
+    now.mockReturnValue(minute * MINUTES);
+    return sendOnce(about, 'NM', send, 10 * MINUTES);
+  };
+  answer.mockRejectedValueOnce(lost);
+  await expect(add(form, 0)).rejects.toThrow();
+  answer.mockRejectedValueOnce(lost);
+  await expect(add(later(), 9)).rejects.toThrow();
+  await add(form, 18);
+  expect(sent).toEqual(['NM a', 'NM a', 'NM a']);
+
+  answer.mockRejectedValueOnce(lost);
+  await expect(add(form, 20)).rejects.toThrow();
+  // The owner has had time to see it in the list, and adds another copy.
+  await add(later(), 31);
+  expect(sent.slice(3)).toEqual(['NM b', 'NM c']);
+
+  answer.mockRejectedValueOnce(lost);
+  await expect(add(form, 40)).rejects.toThrow();
+  // The same form, brought back after a long time.
+  now.mockReturnValue(400 * MINUTES);
+  renewAttempts(form);
+  await add(later(), 401);
+  expect(sent.slice(5)).toEqual(['NM d', 'NM d']);
+});
+
+test('once a later one is saved, nothing before it counts any more', async () => {
   const { sent, send } = track();
   answer.mockRejectedValueOnce(lost);
-  await expect(sendOnce(form, 'NM', send)).rejects.toThrow();
-  await sendOnce({ ...form, stand: 'Dienstag' }, 'EX', send);
-  expect(sent).toEqual(['NM a', 'EX b']);
+  await expect(sendOnce(form, 'Kiste 7', send)).rejects.toThrow();
+  await sendOnce(later(), 'Ordner 1', send);
+  await sendOnce(form, 'Kiste 7', send);
+  expect(sent).toEqual(['Kiste 7 a', 'Ordner 1 b', 'Kiste 7 c']);
 });
 
 test('what was refused is over, and the next attempt is a new one', async () => {

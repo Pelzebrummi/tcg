@@ -10,19 +10,24 @@ import { collectionQuery, queryClient } from './queries.ts';
  * can be closed, brought back, opened anew or gone with the page in the meantime.
  */
 
-/** What a form is about. Both stay the same when it is brought back. */
+/** What a form is about. */
 export interface About {
   card: string;
-  /** How things stood when the form was opened. */
+  /** What the form shows, for example the mark of the entry. It is another one when something may have arrived since. */
   stand: string;
 }
 
-/** The stand for a form that is not about one entry: the collection as it was last seen. */
+/** The stand for a form about a new card: the collection as it was last seen, whenever the form comes on screen. */
 export const collectionStand = (): string =>
   String(queryClient.getQueryState(collectionQuery.queryKey)?.dataUpdatedAt ?? 0);
 
+interface Attempt extends About {
+  content: unknown;
+  /** Milliseconds. */
+  at: number;
+}
 /** By request id. */
-const attempts = remembered<About & { content: unknown }>('attempts');
+const attempts = remembered<Attempt>('attempts');
 /** The ids of those that may still be answered. */
 const running = new Set<string>();
 
@@ -30,6 +35,11 @@ const lostOf = (card: string) => [...attempts].filter(([id, attempt]) => attempt
 
 /** Whether Kartei has not answered what this form has sent. */
 export const isUnanswered = ({ card, stand }: About): boolean => lostOf(card).some(([, lost]) => lost.stand === stand);
+
+/** For a form that is brought back: what it has sent is as good as new, however long ago that was. */
+export const renewAttempts = ({ card }: About): void => {
+  for (const [id, attempt] of lostOf(card)) attempts.set(id, { ...attempt, at: Date.now() });
+};
 
 /** Once the server has said yes or no, there is nothing more to find out about an attempt. */
 const settle = async <T>(id: string, work: () => Promise<T>): Promise<T> => {
@@ -46,28 +56,42 @@ const settle = async <T>(id: string, work: () => Promise<T>): Promise<T> => {
   }
 };
 
+type Send<T, R> = (content: T, requestId: string) => Promise<R>;
+
+/** Takes back what a form has sent without an answer. By now it says something else, or again what it began with. */
+export const takeBackLost = async <T>(about: About, send: Send<T, ChangeResult>): Promise<void> => {
+  for (const [id, { stand, content }] of lostOf(about.card))
+    if (stand === about.stand) await settle(id, async () => undoChange((await send(content as T, id)).changeId));
+};
+
 /**
- * For everything a form sends: `sendOnce(about, content, changeMany)`. However often that happens, it counts once.
+ * For everything a form sends: `sendOnce(about, content, changeMany)`. However often that happens, it counts once, and
+ * only what the form has said last.
  *
- * If the form says something else by then, what it had said before is taken back first. That is not so for a form that
- * was opened later, with a newer stand: it shows what has arrived, and is about something more.
+ * That is not so for a form that was opened later, with another stand: it shows what has arrived, and means something of
+ * its own. Only a new card is taken for the same one as long as the attempt before `lasts`, in milliseconds.
  */
 export const sendOnce = async <T, R extends ChangeResult>(
   about: About,
   content: T,
-  send: (content: T, requestId: string) => Promise<R>,
+  send: Send<T, R>,
+  lasts = 0,
 ): Promise<R> => {
-  const lost = lostOf(about.card);
   const text = JSON.stringify(content);
-  const again = lost.find(([, attempt]) => JSON.stringify(attempt.content) === text)?.[0];
-  if (!again)
-    for (const [id, attempt] of lost)
-      if (attempt.stand === about.stand)
-        await settle(id, async () => undoChange((await send(attempt.content as T, id)).changeId));
+  const again = lostOf(about.card).find(
+    ([, { stand, content: before, at }]) =>
+      (stand === about.stand || Date.now() - at < lasts) && JSON.stringify(before) === text,
+  )?.[0];
+  if (!again) await takeBackLost(about, send);
   const id = again ?? newRequestId();
-  attempts.set(id, { ...about, content });
-  return settle(id, () => send(content, id));
+  attempts.set(id, { ...about, content, at: Date.now() });
+  const result = await settle(id, () => send(content, id));
+  for (const [before] of lostOf(about.card)) attempts.delete(before);
+  return result;
 };
+
+/** So long after an attempt the same card with the same details is that one. Later it is another copy. */
+const SAME_CARD_MS = 10 * 60_000;
 
 /** Adds the card of a form. What it answers with says so, once the form is closed. */
 export const addCard = async (
@@ -75,7 +99,7 @@ export const addCard = async (
   card: Omit<NewEntry, 'requestId'> & { quantity: number },
 ): Promise<ChangeResult & { tell: (name: string) => void }> => {
   const before = queryClient.getQueryData(collectionQuery.queryKey)?.rows ?? [];
-  const result = await sendOnce(about, card, addEntry);
+  const result = await sendOnce(about, card, addEntry, SAME_CARD_MS);
   const [row] = result.rows;
   // An earlier attempt had arrived, but its card was deleted since. This one is about another.
   if (!row) return addCard(about, card);

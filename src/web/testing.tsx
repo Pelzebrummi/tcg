@@ -58,6 +58,8 @@ export interface Call {
   url: string;
   // biome-ignore lint/suspicious/noExplicitAny: tests look into bodies of every shape
   body: any;
+  /** What the server knows a request again by when it comes twice. */
+  id?: string | undefined;
 }
 type Answer = unknown | Response | ((call: Call) => unknown);
 
@@ -73,6 +75,7 @@ export const fakeServer = (answers: Record<string, Answer> = {}) => {
       method: init.method ?? 'GET',
       url: input,
       body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body,
+      id: new Headers(init.headers).get('idempotency-key') ?? undefined,
     };
     calls.push(call);
     const answer = known.get(`${call.method} ${input}`) ?? known.get(`${call.method} ${input.split('?')[0]}`);

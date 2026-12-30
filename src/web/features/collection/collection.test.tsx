@@ -10,7 +10,7 @@ import { runReport } from '#shared/report/run.ts';
 import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { usePreference } from '../../app/screen.ts';
-import { type Call, fakeServer, refusal, setCollection, show } from '../../testing.tsx';
+import { type Call, fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
 import { GRADED_NOTE } from '../../ui/Price.tsx';
 import type { Arrangement } from './arrange.ts';
 import CollectionScreen from './CollectionScreen.tsx';
@@ -339,6 +339,40 @@ test('a form for several cards that was closed too early comes back with the sam
   fireEvent.click(screen.getByRole('button', { name: 'Zurückholen' }));
   expect((await screen.findByLabelText<HTMLInputElement>('Neuer Lagerort')).value).toBe('Ordner 9');
   expect(screen.getByRole('dialog').textContent).toContain(`${title} bearbeiten`);
+});
+
+test('several cards can be put back where an attempt without an answer had put them long ago', async () => {
+  const CHANGE = 'PATCH /api/entries';
+  const server = fakeServer({ [CHANGE]: new Response('Bad gateway', { status: 502 }) });
+  const moved = (location: string, updatedAt: string) => few.map((card) => ({ ...card, location, updatedAt }));
+  open(few);
+  const move = async (location: string) => {
+    act(() => lookAround());
+    press('a', { ctrlKey: true });
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Lagerort' }));
+    fireEvent.change(screen.getByLabelText('Neuer Lagerort'), { target: { value: location } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Speichern' }));
+  };
+  await move('Kiste 7');
+  await screen.findByText(/nicht bereit/);
+  act(() => router.closeSheet());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  // It had arrived, and the collection shows it.
+  act(() => setCollection(moved('Kiste 7', '2')));
+  server.on('POST /api/changes/5/undo', { changeId: 6, rows: few, removed: [] });
+  for (const [location, updatedAt] of [
+    ['Ordner 1', '3'],
+    ['Kiste 7', '4'],
+  ] as const) {
+    server.on(CHANGE, { changeId: 5, rows: moved(location, updatedAt), removed: [] });
+    await move(location);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  }
+  const sent = server.sent(CHANGE);
+  expect(sent.map(({ body }) => body.patch.location)).toEqual(['Kiste 7', 'Ordner 1', 'Kiste 7']);
+  expect(new Set(sent.map(({ id }) => id)).size).toBe(3);
+  expect(server.sent('POST /api/changes/5/undo')).toHaveLength(0);
 });
 
 test('a form for several cards cannot be changed while it is saving', async () => {

@@ -103,6 +103,15 @@ describe('one photo', () => {
     expect(server.confirmed('a')).toMatchObject([{ printKey: water.key, variantKey: 'reverse' }]);
   });
 
+  test('the cards to choose from name the language that was read, where there are such copies', async () => {
+    const english = (name: string, langs: string[]) => candidate(samplePrint({ key: name, name, lang: 'en', langs }));
+    const candidates = [english('Feuerfuchs', ['en', 'de']), english('Wasserwolf', ['en'])];
+    await open([scan('a', { certainty: 'unsure', lang: 'de', candidates })]);
+    await tap('Nicht sicher erkannt');
+    expect((await screen.findByRole('button', { name: /^Feuerfuchs/ })).textContent).toContain('Deutsch');
+    expect(screen.getByRole('button', { name: /^Wasserwolf/ }).textContent).toContain('Englisch');
+  });
+
   test('a wrong match leads to the other candidates', async () => {
     const server = await open([scan('a', { candidates: [candidate(flame), candidate(water)] })]);
     await tap('Flammpfote');
@@ -187,6 +196,28 @@ describe('one photo', () => {
     await tap('In die Sammlung');
     await isClosed();
     expect(server.confirmed('a')).toMatchObject([{ quantity: 2 }, { quantity: 2 }]);
+  });
+
+  test.each([
+    ['of the catalogue', {}, () => tap('Flammpfote')],
+    [
+      'entered by hand',
+      nothing,
+      async () => {
+        await tap('Keine passende Karte gefunden');
+        await tap('Selbst eintragen');
+        await userEvent.type(await screen.findByLabelText('Name'), 'Sonderdruck');
+      },
+    ],
+  ])('a card %s cannot be changed any more while it is being added', async (_which, changes, enter) => {
+    const server = await open([scan('a', changes)]);
+    server.on('POST /api/scans/a/confirm', () => new Promise(() => {}));
+    await enter();
+    const condition = await screen.findByRole('radio', { name: 'EX' });
+    expect(condition.closest('[inert]')).toBe(null);
+    await tap('In die Sammlung');
+    await waitFor(() => expect(condition.closest('[inert]')).toBeTruthy());
+    expect(server.confirmed('a')).toHaveLength(1);
   });
 
   describe('whose card was added although the answer got lost', () => {

@@ -201,6 +201,32 @@ describe('adding a card', () => {
     expect(again).toEqual(first);
   });
 
+  test('a card that has arrived and is already shown is not taken back for a second copy', async () => {
+    const user = userEvent.setup();
+    const lost = () => new Response('Bad gateway', { status: 502 });
+    const server = fakeServer({ [PRINT]: german, 'POST /api/entries': lost });
+    setCollection([]);
+    show(<Add request={{ printKey: german.key }} />);
+    await user.click(await openForm('In die Sammlung'));
+    await screen.findByText(/nicht bereit/);
+    act(() => router.closeSheet());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    const bringBack = await screen.findByRole('button', { name: 'Zurückholen' });
+    act(() => setCollection([sampleRow()]));
+    server.on('POST /api/entries', result([sampleRow({ id: 2, condition: 'LP' })]));
+    fireEvent.click(bringBack);
+    const save = await screen.findByRole('button', { name: 'In die Sammlung' });
+    await user.click(screen.getByRole('radio', { name: 'LP' }));
+    lookAround();
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    const sent = server.calls.filter(({ method }) => method === 'POST').map(({ url, body }) => [url, body?.condition]);
+    expect(sent).toEqual([
+      ['/api/entries', 'NM'],
+      ['/api/entries', 'LP'],
+    ]);
+  });
+
   test('a form closed too early comes back with card, condition and number', async () => {
     const user = userEvent.setup();
     const japanese = samplePrint({ key: 'pokemon/japanese/testset/005', langs: ['ja'], siblings: [] });
@@ -396,6 +422,61 @@ describe('editing an entry', () => {
     expect(server.sent(PATCH)[0]!.body).toEqual({ quantity: 5, note: 'Vom Flohmarkt', seen: row.updatedAt });
   });
 
+  test.each([
+    ['was refused', refusal(400, 'invalid', 'Das geht nicht.')],
+    ['got no answer', new Response('Bad gateway', { status: 502 })],
+  ])('saves everything it shows, also what a form before has sent that %s', async (_, failure) => {
+    const user = userEvent.setup();
+    let fail = (_: Response) => {};
+    const server = fakeServer({ [PRINT]: german, [PATCH]: () => new Promise((resolve) => (fail = resolve)) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    await openForm('Speichern');
+    await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(server.sent(PATCH)).toHaveLength(1));
+    act(() => router.closeSheet());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+
+    lookAround();
+    await openForm('Speichern');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Notiz').value).toBe('Vom Flohmarkt');
+    await user.clear(screen.getByLabelText('Lagerort'));
+    await user.type(screen.getByLabelText('Lagerort'), 'Kiste 7');
+    await act(async () => fail(failure));
+    server.on(PATCH, result([{ ...row, note: 'Vom Flohmarkt', location: 'Kiste 7' }]));
+    server.on('POST /api/changes/5/undo', { changeId: 6, rows: [row], removed: [] });
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(server.sent(PATCH).at(-1)!.body).toEqual({
+      location: 'Kiste 7',
+      note: 'Vom Flohmarkt',
+      seen: row.updatedAt,
+    });
+  });
+
+  test('takes back a wrong number that has arrived without an answer when it says the right one again', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ [PRINT]: german, [PATCH]: () => new Response('Bad gateway', { status: 502 }) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    const quantity = screen.getByLabelText('Stückzahl');
+    await user.clear(quantity);
+    await user.type(quantity, '40');
+    await user.click(save);
+    await screen.findByText(/nicht bereit/);
+    server.on(PATCH, { changeId: 5, rows: [{ ...row, quantity: 40 }], removed: [] });
+    server.on('POST /api/changes/5/undo', { changeId: 6, rows: [row], removed: [] });
+    await user.clear(quantity);
+    await user.type(quantity, '4');
+    lookAround();
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    expect(server.sent('POST /api/changes/5/undo')).toHaveLength(1);
+    expect(server.sent(PATCH).map(({ body }) => body.quantity)).toEqual([40, 40]);
+  });
+
   test('goes on with what another device has saved since, without losing or overwriting anything', async () => {
     const user = userEvent.setup();
     const theirs = { ...row, note: 'Vom Desktop', location: 'Ordner 2', updatedAt: '2026-12-29T18:00:00.000Z' };
@@ -455,13 +536,42 @@ describe('editing an entry', () => {
     expect(screen.queryByText(/Abschlag/)).toBe(null);
   });
 
-  test('with an own price has nothing to say about the market price of a graded card', async () => {
+  test('of a graded card says from the start what the market price is for, so that nothing moves when the own price is emptied', async () => {
+    const user = userEvent.setup();
     fakeServer({ [PRINT]: german });
     setCollection([{ ...row, grader: 'PSA', grade: '9', ownPrice: 9000 }]);
     show(<Edit id={7} />);
     await openForm('Speichern');
     expect(screen.getByLabelText<HTMLSelectElement>('Gegradet von').value).toBe('PSA');
-    expect(screen.queryByText(GRADED_NOTE)).toBe(null);
+    expect(screen.getByText(GRADED_NOTE)).toBeTruthy();
+    await user.clear(screen.getByLabelText('Eigener Preis'));
+    expect(screen.getByText(GRADED_NOTE)).toBeTruthy();
+  });
+
+  test('waits for the details of the card, which would push everything down, but not for long', async () => {
+    let answer = (_: unknown) => {};
+    fakeServer({ [PRINT]: () => new Promise((resolve) => (answer = resolve)) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    fireEvent.click(screen.getByText('Öffnen'));
+    expect(await screen.findByText('Wird geladen …')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'NM' })).toBe(null);
+    await act(async () => answer(german));
+    expect(await screen.findByRole('radio', { name: /Reverse Holo/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'NM' })).toBeTruthy();
+  });
+
+  test('is there without the details when they do not come', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    fakeServer({ [PRINT]: () => new Promise(() => {}) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    fireEvent.click(screen.getByText('Öffnen'));
+    expect(await screen.findByText('Wird geladen …')).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(screen.getByRole('radio', { name: 'NM' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Reverse Holo/ })).toBe(null);
   });
 
   test('of some pieces names their number and hides the quantity', async () => {

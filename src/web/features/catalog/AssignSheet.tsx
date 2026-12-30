@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import type { CardFacts, CollectionRow, PrintSummary } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
 import { useAction } from '../../app/action.ts';
+import { type About, sendOnce } from '../../app/attempts.ts';
 import { changeEntry, toastWithUndo } from '../../app/changes.ts';
 import { router } from '../../app/router.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -58,36 +59,39 @@ const AssignForm = ({ entry, known, request }: AssignFormProps) => {
   const target = { printKey: print.key, variantKey: draft.variantKey, lang: draft.lang };
   const isSame =
     target.printKey === entry.printKey && target.variantKey === entry.variantKey && target.lang === entry.lang;
+  const about: About = { card: `assign/${entry.id}`, stand: entry.updatedAt };
   const save = async () => {
     const { key } = router.place();
-    const result = await changeEntry(entry.id, target);
+    const result = await sendOnce(about, target, (content, id) => changeEntry(entry.id, content, id));
     const { id } = result.rows[0]!;
     // Someone who has gone on in the meantime is not called back.
     if (router.place().key === key) router.finish(`/sammlung/${id}`, `/sammlung/${entry.id}`);
     toastWithUndo(id === entry.id ? 'Karte zugeordnet' : 'Zugeordnet und mit demselben Eintrag zusammengelegt', result);
   };
   return (
-    <div className={css.form}>
-      <Paper>
-        <div className={css.sides}>
-          <Side label="Bisher" card={entry} lang={entry.lang} variant={entry.variant} />
-          <Side
-            label="Neu"
-            card={print}
-            lang={draft.lang}
-            image={variant?.image}
-            variant={variant && variantTitle(variant)}
+    <>
+      <div className={css.form} inert={isSaving}>
+        <Paper>
+          <div className={css.sides}>
+            <Side label="Bisher" card={entry} lang={entry.lang} variant={entry.variant} />
+            <Side
+              label="Neu"
+              card={print}
+              lang={draft.lang}
+              image={variant?.image}
+              variant={variant && variantTitle(variant)}
+            />
+          </div>
+        </Paper>
+        <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
+        {print.variants.length > 1 && (
+          <VariantChoice
+            variants={print.variants}
+            value={draft.variantKey}
+            onChange={(variantKey) => change({ variantKey })}
           />
-        </div>
-      </Paper>
-      <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
-      {print.variants.length > 1 && (
-        <VariantChoice
-          variants={print.variants}
-          value={draft.variantKey}
-          onChange={(variantKey) => change({ variantKey })}
-        />
-      )}
+        )}
+      </div>
       <SheetFooter>
         <SaveBar market={variant?.price} entry={entry}>
           <Button kind="primary" wide busy={isSaving} disabled={isSame || isExchanging} onClick={() => run(save)}>
@@ -95,7 +99,7 @@ const AssignForm = ({ entry, known, request }: AssignFormProps) => {
           </Button>
         </SaveBar>
       </SheetFooter>
-    </div>
+    </>
   );
 };
 

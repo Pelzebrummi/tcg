@@ -5,7 +5,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import { CONDITION_NAMES, CONDITIONS, GRADERS } from '#shared/conditions.ts';
 import { cardsText } from '#shared/counts.ts';
 import { dayOf } from '#shared/days.ts';
-import { type About, collectionStand, sendOnce } from '../../app/attempts.ts';
+import { type About, sendOnce } from '../../app/attempts.ts';
 import { changeMany, toastWithUndo } from '../../app/changes.ts';
 import { useSettings } from '../../app/queries.ts';
 import { isTouch } from '../../app/screen.ts';
@@ -47,7 +47,6 @@ type Part = keyof typeof PARTS;
 interface Entered extends Bulk {
   on: ReadonlySet<Part>;
   values: Values;
-  stand: string;
 }
 
 /** The value that all chosen entries have in common. */
@@ -93,7 +92,15 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
   const close = useCloseSheet();
   const again = useReturned<Entered>('bulk');
   // The cards it was opened for. Others are chosen as soon as it has to give way to a form that comes back.
-  const [{ ids, stand }] = useState(() => again ?? { ids: rows.map(({ id }) => id), stand: collectionStand() });
+  const [ids] = useState(() => again?.ids ?? rows.map(({ id }) => id));
+  /** When the last of them was changed. */
+  const [stand] = useState(
+    () =>
+      rows
+        .map(({ updatedAt }) => updatedAt)
+        .sort()
+        .at(-1)!,
+  );
   const [on, setOn] = useState<ReadonlySet<Part>>(again?.on ?? new Set());
   const [wrong, setWrong] = useState<ReadonlySet<Part>>(new Set());
   const [values, setValues] = useState<Values>(
@@ -113,7 +120,7 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
   const cards = cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0));
   const about: About = { card: `bulk/${ids}`, stand };
   const [isSaving, run] = useUnsaved('bulk', {
-    entered: { ids, on, values, stand } satisfies Entered,
+    entered: { ids, on, values } satisfies Entered,
     isChanged: on.size > 0,
     name: cards,
     message: 'Änderungen nicht gespeichert',
