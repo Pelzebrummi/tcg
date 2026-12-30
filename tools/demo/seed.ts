@@ -77,7 +77,7 @@ const setup = await app.inject({
 });
 if (setup.statusCode !== 200) throw new Error(`Das Konto ließ sich nicht anlegen: ${setup.body}`);
 const cookie = String(setup.headers['set-cookie']).split(';')[0]!;
-const userId = (setup.json() as { user: { id: number } }).user.id;
+const userId = db.prepare('SELECT id FROM main.user').pluck().get() as number;
 
 // ---- Which cards ---------------------------------------------------------------------------------------------------
 

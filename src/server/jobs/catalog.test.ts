@@ -34,15 +34,13 @@ beforeEach(() => {
 });
 afterEach(() => work.close());
 
-test('imports a new version and remembers version, day, counts and notes', async () => {
+test('imports a new version and remembers version, day and notes', async () => {
   const { changed, message } = await runCatalog(work);
   expect([changed, message]).toEqual([true, '6 Karten aus 3 Sets übernommen.']);
   expect(readCatalogInfo(work.db, 'pokemon')).toEqual({
     version: '1/v1',
     day: '2026-12-20',
     checked: '2026-12-20',
-    sets: 3,
-    prints: 6,
     notes: ['Unbekannte Edition 6899.'],
   });
 });
@@ -54,7 +52,7 @@ test('leaves an unchanged version alone and only notes that it was checked', asy
   };
   now = new Date('2026-12-27T12:00:00Z');
   expect((await runCatalog(work)).changed).toBe(false);
-  expect(readCatalogInfo(work.db, 'pokemon')).toMatchObject({ day: '2026-12-20', checked: '2026-12-27', prints: 6 });
+  expect(readCatalogInfo(work.db, 'pokemon')).toMatchObject({ day: '2026-12-20', checked: '2026-12-27' });
 });
 
 test('imports the same version again after a change of the module', async () => {

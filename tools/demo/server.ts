@@ -40,32 +40,25 @@ if (!folder) throw new Error('Aufruf: node tools/demo/server.ts <Datenordner> [-
 
 const pretendJobs = (failing: string[]): Jobs => {
   const at = new Date(Date.now() - 6 * 3_600_000).toISOString();
-  const done = (id: JobId, label: string, message: string): JobState => {
-    return { id, label, state: 'done', progress: null, message, startedAt: at, finishedAt: at };
+  const done = (id: JobId, message: string): JobState => {
+    return { id, state: 'done', progress: null, message, finishedAt: at };
   };
   const states = new Map<string, JobState>(
     [
-      done('assets', 'Kartenerkennung laden', 'Die Kartenerkennung ist aktuell.'),
+      done('assets', 'Die Kartenerkennung ist aktuell.'),
       ...GAMES.flatMap(({ meta }) => [
-        done(`catalog:${meta.id}`, `Katalog ${meta.name}`, 'Der Katalog ist aktuell.'),
-        done(`prices:${meta.id}`, `Preise ${meta.name}`, 'Die Preise sind aktuell.'),
+        done(`catalog:${meta.id}`, 'Der Katalog ist aktuell.'),
+        done(`prices:${meta.id}`, 'Die Preise sind aktuell.'),
       ]),
-      done('fingerprints', 'Neue Kartenbilder einlesen', 'Alle Kartenbilder sind bekannt.'),
-      done('backup', 'Sicherung', 'Die Sammlung ist gesichert.'),
+      done('fingerprints', 'Alle Kartenbilder sind bekannt.'),
+      done('backup', 'Die Sammlung ist gesichert.'),
     ].map((state) => [state.id, state]),
   );
   return {
     run: async (id) => {
       const state = states.get(id);
       if (!state) return { ok: false, message: 'Diese Aufgabe gibt es nicht.' };
-      const startedAt = new Date().toISOString();
-      Object.assign(state, {
-        state: 'running',
-        progress: null,
-        message: 'Wird vorbereitet',
-        startedAt,
-        finishedAt: null,
-      });
+      Object.assign(state, { state: 'running', progress: null, message: 'Wird vorbereitet', finishedAt: null });
       for (let step = 0; step <= 20; step++) {
         await sleep(300);
         Object.assign(state, { progress: step / 20, message: `${step * 5} von 100 Teilen geladen` });
@@ -115,9 +108,8 @@ const pretendRecogniser = (db: Db, results: string[]): Recogniser => {
         certainty: result === 'unsure' ? 'unsure' : 'sure',
         lang: null,
         candidates: [card.key, ...others].map((printKey, rank) => {
-          const similarity = (result === 'unsure' ? 0.86 : 0.95) - rank * 0.01;
-          const numberFits = rank === 0 && result !== 'unsure';
-          return { printKey, variantKey: null, similarity, score: similarity + (numberFits ? 0.1 : 0), numberFits };
+          const score = result === 'unsure' ? 0.86 : rank === 0 ? 1.05 : 0.95;
+          return { printKey, variantKey: null, score: score - rank * 0.01 };
         }),
       };
     },

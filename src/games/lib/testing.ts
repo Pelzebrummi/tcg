@@ -12,7 +12,6 @@ export const fakeSource = (
   };
   return {
     notes,
-    dir: '',
     signal: new AbortController().signal,
     text: async (url) => String(answer(url)),
     json: async <T>(url: string) => answer(url) as T,

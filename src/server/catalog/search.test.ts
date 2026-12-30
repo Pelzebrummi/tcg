@@ -35,6 +35,12 @@ describe('finds cards the way people type them', () => {
     expect(found('MEW EN 199/165')).toEqual(['english/151/199', 'german/151/199']);
     expect(found('de 199')).toEqual([]);
   });
+  test('by the code with the language, also when another game means something else by the same letters', () => {
+    const [game] = ctx.games;
+    const meta = { ...game!.meta, id: 'other', languages: [{ code: 'en-GB', name: 'Britisch', short: 'EN' }] };
+    const games = [...ctx.games, { ...game!, meta }];
+    expect(searchPrints({ ...ctx, games }, OWNER.id, { q: 'MEW EN 199/165' }).prints[0]!.lang).toBe('en');
+  });
   test('with and without hyphens', () => {
     expect(found('Glurak-ex')).toEqual(found('Glurak ex'));
     expect(found('Glurak-ex 199/165')).toEqual(['german/151/199', 'english/151/199']);
@@ -77,6 +83,12 @@ describe('finds cards the way people type them', () => {
       ).toEqual(['β011']);
     }
     expect(found('b11')).toEqual([]);
+  });
+  test('by a number behind the code of the set, as One Piece prints it', () => {
+    for (const typed of ['OP01-004', 'op01-4', 'usopp 004', 'usopp 4'])
+      expect(found(typed), typed).toEqual(['english/coded/OP01-004']);
+    const inOrder = search('', { set: 'pokemon/english/coded' }).prints.map(({ number }) => number);
+    expect(inOrder).toEqual(['OP01-004', 'OP01-024', 'OP01-120']);
   });
   test('by the name of the set', () => {
     expect(found('optimale 86')).toEqual(['german/perfect-order/086']);

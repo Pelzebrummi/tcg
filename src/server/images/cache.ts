@@ -3,6 +3,7 @@ import { mkdir, open, readdir, rename, rm, stat, utimes, writeFile } from 'node:
 import path from 'node:path';
 import type { ImageWidth } from '#games/types.ts';
 import type { AppContext } from '../context.ts';
+import { IMAGE_NAME } from '../db/catalog-writer.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
 import { log } from '../log.ts';
 import { SourceError } from '../net.ts';
@@ -133,8 +134,7 @@ const loadImage = async (net: Context['net'], url: string | null, file: string):
 
 /** A card picture from the cache, fetched from the module's source on first use. */
 export const getImage = async (ctx: Context, game: string, width: ImageWidth, ref: string): Promise<CachedImage> => {
-  // Becomes part of a path, so nothing but plain characters gets through.
-  if (!/^[A-Za-z0-9_-]{1,100}$/.test(ref)) throw badRequest('Ungültiger Bildname.');
+  if (!IMAGE_NAME.test(ref)) throw badRequest('Ungültiger Bildname.');
   const module = ctx.games.find((g) => g.meta.id === game);
   if (!module) throw notFound(NO_PICTURE);
   const file = path.join(ctx.paths.images, module.meta.id, String(width), ref.slice(0, 2), ref);

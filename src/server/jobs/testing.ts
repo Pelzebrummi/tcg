@@ -59,11 +59,11 @@ export const sampleGame = (change: Partial<GameModule> = {}): GameModule => ({
   meta: {
     id: 'pokemon',
     name: 'Pokémon',
-    short: 'PKM',
     languages: [],
     facets: [],
     categories: {},
     attribution: [],
+    requests: [],
     notice: '',
   },
   catalog: { revision: 1, minPrints: 1, version: async () => '1', load: async () => {} },

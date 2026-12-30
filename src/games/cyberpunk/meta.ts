@@ -3,7 +3,6 @@ import type { GameMeta } from '#shared/game.ts';
 export const meta: GameMeta = {
   id: 'cyberpunk',
   name: 'Cyberpunk',
-  short: 'CP',
   languages: [
     { code: 'en', name: 'Englisch', short: 'EN' },
     { code: 'fr', name: 'Französisch', short: 'FR' },
@@ -27,6 +26,11 @@ export const meta: GameMeta = {
   attribution: [
     { label: 'Kartendaten und Bilder: TCGplayer über tcgcsv.com', url: 'https://tcgcsv.com' },
     { label: 'Preise: Cardmarket', url: 'https://www.cardmarket.com/de/CyberpunkTCG' },
+  ],
+  requests: [
+    { host: 'tcgcsv.com', about: 'Cyberpunk-Karten und Dollarpreise.' },
+    { host: 'downloads.s3.cardmarket.com', about: 'Die Preislisten von Cardmarket, immer im Ganzen.' },
+    { host: 'tcgplayer-cdn.tcgplayer.com', about: 'Cyberpunk-Bilder.' },
   ],
   notice:
     'Kartei ist ein inoffizielles, privates Fanprojekt. Es ist weder von CD PROJEKT RED noch von WeirdCo genehmigt oder unterstützt.',

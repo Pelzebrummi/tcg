@@ -133,7 +133,7 @@ describe('a print', () => {
       category: 'legend',
       image: '2',
       label: 'Foil',
-      finish: 'foil',
+      finish: 'Foil',
       cm_product: 13,
       cm_sub: 'alt',
       tcg_product: 2,
@@ -143,7 +143,7 @@ describe('a print', () => {
     expect(JSON.parse(iconic.refs as string)).toEqual({ tcgplayer: 2, cardmarket: 13 });
     expect(print('cyberpunk/MS01-WNC/beta/002')).toMatchObject({
       label: 'Normal',
-      finish: 'non_foil',
+      finish: 'Normal',
       cm_product: 12,
       cm_sub: '',
       tcg_sub: 'Normal',

@@ -39,7 +39,6 @@ export const pokemonSample = async (out: CatalogWriter): Promise<void> => {
     code: 'POR',
     series: 'Mega-Entwicklung',
     released: '2026-03-27',
-    total: 88,
   });
   out.set({
     key: ja,
@@ -49,7 +48,6 @@ export const pokemonSample = async (out: CatalogWriter): Promise<void> => {
     code: 'M3',
     series: 'Mega-Entwicklung',
     released: '2026-01-23',
-    total: 80,
   });
   out.set({
     key: ko,
@@ -59,7 +57,6 @@ export const pokemonSample = async (out: CatalogWriter): Promise<void> => {
     code: 'M3',
     series: 'Mega-Entwicklung',
     released: '2026-03-06',
-    total: 80,
   });
   out.print({
     key: `${de}/001`,
@@ -190,7 +187,6 @@ export const cyberpunkSample = async (out: CatalogWriter): Promise<void> => {
     code: 'MS01',
     series: 'Block A',
     released: '2026-09-01',
-    total: 171,
   });
   out.set({
     key: retail,
@@ -199,7 +195,6 @@ export const cyberpunkSample = async (out: CatalogWriter): Promise<void> => {
     code: 'MS01',
     series: 'Block A',
     released: '2026-11-06',
-    total: 171,
   });
   const johnny = {
     name: 'Johnny Silverhand',

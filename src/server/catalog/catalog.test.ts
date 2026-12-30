@@ -6,7 +6,7 @@ import { dayNumber } from '#shared/days.ts';
 import { importCatalog } from '../db/catalog-writer.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, pokemonSample, setPrice, type TestContext, TODAY, testContext, testServer } from '../testing.ts';
-import { counterpart, printDetail } from './detail.ts';
+import { printDetail } from './detail.ts';
 import { priceHistory } from './history.ts';
 import { registerCatalog } from './routes.ts';
 import { importMoreCards, own } from './sample.ts';
@@ -46,9 +46,6 @@ describe('listSets', () => {
       code: 'POR',
       series: 'Mega-Entwicklung',
       released: '2026-03-27',
-      total: 88,
-      game: 'pokemon',
-      lang: 'de',
       prints: 4,
       ownedPrints: 2,
     });
@@ -59,11 +56,11 @@ describe('listSets', () => {
     own(ctx, OWNER.id, 'cyberpunk/MS01-WNC/retail/168', { lang: 'en' });
     own(ctx, OWNER.id, 'cyberpunk/MS01-WNC/retail/168', { lang: 'fr' });
     const list = (lang: string) =>
-      listSets(ctx, OWNER.id, 'cyberpunk', lang).map((set) => [set.name, set.lang, set.ownedPrints, set.prints]);
-    expect(list('fr')).toEqual([['Welcome to Night City', 'fr', 1, 2]]);
+      listSets(ctx, OWNER.id, 'cyberpunk', lang).map((set) => [set.name, set.ownedPrints, set.prints]);
+    expect(list('fr')).toEqual([['Welcome to Night City', 1, 2]]);
     expect(list('en')).toEqual([
-      ['Welcome to Night City', 'en', 2, 2],
-      ['Welcome to Night City (Beta)', 'en', 0, 1],
+      ['Welcome to Night City', 2, 2],
+      ['Welcome to Night City (Beta)', 0, 1],
     ]);
     expect(list('de')).toEqual([]);
   });
@@ -89,7 +86,6 @@ describe('printDetail', () => {
         variantKey: 'holo',
         source: 'cardmarket',
         currency: 'EUR',
-        day: TODAY,
         trend: 450,
         avg7: 450,
         avg30: 450,
@@ -142,24 +138,6 @@ describe('printDetail', () => {
       expect(years).toHaveLength(20);
       expect(years).toEqual(years.toSorted((a, b) => a - b));
     }
-  });
-});
-
-describe('counterpart', () => {
-  test('leads from one language to the other and back', () => {
-    expect(counterpart(ctx, `${DE}/012`, 'ja')).toBe(`${JA}/012`);
-    expect(counterpart(ctx, `${JA}/012`, 'de')).toBe(`${DE}/012`);
-    expect(counterpart(ctx, `${JA}/012`, 'fr')).toBeNull();
-    expect(counterpart(ctx, `${DE}/086`, 'ja')).toBeNull();
-    expect(counterpart(ctx, 'manual/1', 'de')).toBeNull();
-  });
-  test('stays with a print that exists in the language, else takes the print run that does', () => {
-    expect(counterpart(ctx, 'cyberpunk/MS01-WNC/retail/168', 'fr')).toBe('cyberpunk/MS01-WNC/retail/168');
-    expect(counterpart(ctx, 'cyberpunk/MS01-WNC/beta/011', 'fr')).toBe('cyberpunk/MS01-WNC/retail/011');
-  });
-  test('prefers an ordinary set over a closer reprint, and the same rarity within a set', async () => {
-    await importMoreCards(ctx);
-    expect(counterpart(ctx, 'pokemon/japanese/card-151/201', 'de')).toBe('pokemon/german/151/199');
   });
 });
 

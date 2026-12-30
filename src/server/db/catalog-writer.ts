@@ -13,6 +13,9 @@ export interface ImportStats {
 
 export class ImportRefused extends Error {}
 
+/** What a module may call a picture. The name becomes part of an address and of a path. */
+export const IMAGE_NAME = /^[A-Za-z0-9_-]{1,100}$/;
+
 /** Current number of prints of a game. */
 export const countPrints = (db: Db, game: string): number =>
   db.prepare('SELECT coalesce(sum(prints), 0) FROM card_set WHERE game = ?').pluck().get(game) as number;
@@ -78,8 +81,8 @@ export const importCatalog = async (
     db.prepare('DELETE FROM moved WHERE game = ?').run(game);
 
     const addSet = db.prepare(
-      `INSERT INTO card_set (key, game, lang, name, name_alt, code, series, released, total)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO card_set (key, game, lang, name, name_alt, code, series, released)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const addPrint = db.prepare(
       `INSERT INTO print (key, game, set_id, langs, name, name_alt, number, number_short, number_sort, rarity,
@@ -118,7 +121,6 @@ export const importCatalog = async (
           s.code ?? null,
           s.series ?? null,
           s.released ?? null,
-          s.total ?? null,
         );
         sets.set(s.key, { id: Number(lastInsertRowid), prints: 0 });
         stats.sets++;
@@ -127,6 +129,14 @@ export const importCatalog = async (
         const set = setOf(p.setKey);
         if (p.langs.length === 0) throw new Error(`Print ${p.key} has no language`);
         if (p.variants.length === 0) throw new Error(`Print ${p.key} has no variant`);
+        for (const name of [p.image, ...p.variants.flatMap((v) => [v.image, v.foil?.mask])]) {
+          // German, because such names come from the source and the owner may read this one day.
+          if (typeof name === 'string' && !IMAGE_NAME.test(name)) {
+            throw new Error(
+              `Ungültiger Bildname „${name}“ bei ${p.key}. Erlaubt sind A bis Z, a bis z, Ziffern, - und _, höchstens 100 Zeichen.`,
+            );
+          }
+        }
         const nameAlt = p.nameAlt && p.nameAlt !== p.name ? p.nameAlt : null;
         const id = Number(
           addPrint.run(

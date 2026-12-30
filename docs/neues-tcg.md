@@ -10,7 +10,7 @@ Du brauchst Node.js 24, eine Kopie dieses Projekts und einmal `npm install`.
 
 | Datei | Inhalt |
 | --- | --- |
-| `meta.ts` | Name, Sprachen, Filter und Quellenangaben |
+| `meta.ts` | Name, Sprachen, Filter, Quellenangaben und Adressen |
 | `catalog.ts` | liest die Karten ein und ordnet ihnen Preise zu |
 | `index.ts` | fügt alles zusammen, dazu Scan, Bilder und Links |
 
@@ -66,7 +66,6 @@ import type { GameMeta } from '#shared/game.ts';
 export const meta: GameMeta = {
   id: 'onepiece',
   name: 'One Piece',
-  short: 'OP',
   languages: [{ code: 'en', name: 'Englisch', short: 'EN' }],
   facets: [
     {
@@ -84,6 +83,11 @@ export const meta: GameMeta = {
     { label: 'Kartendaten und Bilder: TCGplayer über tcgcsv.com', url: 'https://tcgcsv.com' },
     { label: 'Preise: Cardmarket', url: 'https://www.cardmarket.com/de/OnePiece' },
   ],
+  requests: [
+    { host: 'tcgcsv.com', about: 'One-Piece-Karten und Dollarpreise.' },
+    { host: 'downloads.s3.cardmarket.com', about: 'Die Preislisten von Cardmarket, immer im Ganzen.' },
+    { host: 'tcgplayer-cdn.tcgplayer.com', about: 'One-Piece-Bilder.' },
+  ],
   notice: 'Kartei ist ein privates Werkzeug und steht in keiner Verbindung zu Bandai, Shueisha oder Toei Animation.',
 };
 ```
@@ -92,6 +96,8 @@ export const meta: GameMeta = {
 - Jeder Eintrag in `facets` wird zu einem Filter. `option` steht für einen Wert, `options` für mehrere, `number` für eine
   Zahl und `flag` für Ja oder Nein. Die Werte dazu liefert `attrs` in `catalog.ts`, unter derselben `id`.
 - `values` übersetzt Werte. Was fehlt, erscheint so, wie es in den Daten steht.
+- `requests` nennt jede Adresse, die der Server für das Spiel aufruft, und was er dort holt. Die App zeigt das unter
+  „Quellen und Hinweise“. Ein Test meldet nur Adressen, die bei gar keinem Spiel stehen.
 
 ## 3. `src/games/onepiece/catalog.ts`
 
@@ -107,9 +113,9 @@ import type { CatalogSource } from '../types.ts';
 
 /** One row per set: group at TCGplayer and the English expansion at Cardmarket. */
 const SETS = [
-  { code: 'OP01', name: 'Romance Dawn', group: 3188, expansion: 5229 },
-  { code: 'OP16', name: 'The Time of Battle', group: 24664, expansion: 6457 },
-  { code: 'ST30', name: 'Starter Deck EX: Luffy & Ace', group: 24678, expansion: 6608 },
+  { code: 'OP01', name: 'Romance Dawn', series: 'Booster', group: 3188, expansion: 5229 },
+  { code: 'OP16', name: 'The Time of Battle', series: 'Booster', group: 24664, expansion: 6457 },
+  { code: 'ST30', name: 'Starter Deck EX: Luffy & Ace', series: 'Starter Decks', group: 24678, expansion: 6608 },
 ];
 
 /** TCGplayer's code, full name and rank. The higher, the rarer. */
@@ -136,12 +142,14 @@ export const catalog: CatalogSource = {
     const client = tcgcsvClient(io, 68);
     const market = await cardmarketSingles(io, { game: 18, alt: '-foil' });
     const known = knownPairs(io);
+    const groups = new Map((await client.groups()).map((group) => [group.id, group]));
 
     for (const [i, set] of SETS.entries()) {
       io.progress(i / SETS.length, `Karten werden geladen: ${set.name}`);
       const setKey = `onepiece/${set.code}`;
       const texts: Record<string, CardText> = {};
-      out.set({ key: setKey, lang: 'en', name: set.name, code: set.code });
+      const released = groups.get(set.group)?.released;
+      out.set({ key: setKey, lang: 'en', name: set.name, code: set.code, series: set.series, released });
 
       const singles = (await client.products(set.group)).filter((product) => product.attributes.has('Number'));
       for (const [number, products] of Map.groupBy(singles, (product) => product.attributes.get('Number')!)) {
@@ -224,8 +232,11 @@ Darauf kommt es an:
 
 - **Schlüssel bleiben für immer.** Die Sammlung merkt sich Karten nur über `key`. Nimm Set und Nummer, nie eine
   Position in einer Liste. Muss sich ein Schlüssel doch ändern, melde es mit `out.moved(alt, neu)`.
+- **`image` ist der Name des Bildes.** Erlaubt sind A bis Z, a bis z, Ziffern, `-` und `_`, höchstens 100 Zeichen. Sonst
+  bricht der Import ab. Kein anderes Spiel darf denselben Namen verwenden, weil die Kartenerkennung ein Bild nur daran
+  wiedererkennt. Produktnummern von TCGplayer passen. Bei anderen Quellen stellst du die `id` des Spiels voran.
 - **Lieber kein Preis als ein falscher.** `pairByRank` ordnet nur zu, wenn Anzahl, Namen und Preise zusammenpassen. Sonst
-  bleibt die Karte ohne Cardmarket-Preis, und `io.note` zeigt den Grund auf der Statusseite.
+  bleibt die Karte ohne Cardmarket-Preis, und `io.note` zeigt den Grund in der App unter „Daten und Preise“.
 - **Zuordnungen bleiben bestehen.** `knownPairs` liefert die bisherigen. Sie gelten weiter, solange es das Produkt unter
   diesem Namen gibt.
 - `revision` erhöhst du, wenn das Modul aus derselben Quelle etwas anderes macht, zum Beispiel andere Namen. Nur dann
@@ -233,6 +244,11 @@ Darauf kommt es an:
   Dateien mit eigenen Korrekturen, gehört ihre Prüfsumme dazu, wie in `src/games/cyberpunk/catalog.ts`.
 - `minPrints` schützt die Sammlung: Liefert eine Quelle weniger Karten, bleibt der alte Katalog. Setze die Zahl knapp
   unter die echte Anzahl.
+- `released` ist der Tag, an dem das Set erschienen ist. Die neuesten Sets stehen in der App zuerst, und in dieser
+  Reihenfolge liest die Kartenerkennung neue Bilder ein. `series` ist die Überschrift, unter der ein Set in der Liste
+  steht. Ohne sie heißt sie „Weitere Sets“.
+- `label`, `finish` und `edition` einer Variante zeigt die App so, wie sie im Katalog stehen, also gehören sie auf Deutsch
+  hinein. Nach `finish` und `edition` kann man filtern, zum Beispiel nach „Holo“ und „1. Edition“.
 - `alt` wählt die Preisspalte bei Cardmarket. Bei One Piece stehen alle Preise in der normalen Spalte. Bei Spielen, die
   Foil getrennt führen, entscheidet `inSecondColumn` aus `cardmarket.ts`.
 
@@ -316,8 +332,12 @@ Dann die ganze App starten und <http://localhost:5173> öffnen:
 npm run dev
 ```
 
-Beim ersten Start lädt sie die Kataloge aller Spiele. Prüfe Suche, Filter, eine Karte mit mehreren Varianten und den Scan
-mit ein paar eigenen Karten.
+Beim ersten Start lädt sie die Kataloge aller Spiele. Prüfe Suche, Filter und eine Karte mit mehreren Varianten.
+
+**Der Scan kommt zuletzt.** Er erkennt eine Karte erst, wenn dein Server ihr Bild eingelesen hat. Das geschieht nach dem
+Laden des Katalogs und dann jeden Tag von selbst, jedes Mal mit höchstens 1.000 Bildern und den neuesten Sets zuerst. Ein
+großes Spiel braucht also mehrere Tage. Den Stand zeigt „Neue Kartenbilder“ unter „Mehr“, „Daten und Preise“, und mit
+„Jetzt ausführen“ beginnt dort gleich der nächste Lauf. Prüfe den Scan danach mit ein paar eigenen Karten.
 
 ## 7. Absichern und einchecken
 
@@ -328,15 +348,16 @@ Schreib neben `catalog.ts` eine Datei `catalog.test.ts` mit wenigen erfundenen K
 npm run check
 ```
 
-Läuft alles durch, kannst du den Ordner und die Zeile einchecken.
+Geht es nur um Abstände, Umbrüche oder die Reihenfolge der Importe, hilft `npm run format`. Läuft alles durch, kannst du
+den Ordner und die Zeile einchecken.
 
 **Nicht ins Projekt gehören** heruntergeladene Daten, Kartenbilder, Kartentexte und Zugangsdaten. Der Ordner `data` ist
 deshalb ausgenommen. Nutze nur Quellen, die ihre Daten zum Herunterladen anbieten, und lies keine Webseiten aus.
 
 ## Neues Set für Cyberpunk
 
-Neue Sets meldet die Statusseite: „TCGplayer-Gruppe … noch keinem Set zugeordnet“ oder „Cardmarket-Edition … ist noch
-unbekannt“. Die Karten sind dann schon da, nur ohne Preis. So bekommen sie ihren Platz:
+Neue Sets meldet die App unter „Daten und Preise“: „TCGplayer-Gruppe … noch keinem Set zugeordnet“ oder
+„Cardmarket-Edition … ist noch unbekannt“. Die Karten sind dann schon da, nur ohne Preis. So bekommen sie ihren Platz:
 
 1. `node src/games/lib/find-sets.ts 92 23 <Gruppe>` zeigt die passende Edition. Gibt es ein Set in zwei Auflagen, haben
    beide dieselben Namen und oft ähnliche Preise. Dann entscheidet die Produktseite.

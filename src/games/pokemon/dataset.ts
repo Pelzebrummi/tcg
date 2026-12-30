@@ -72,7 +72,6 @@ export const setFile = z.object({
   language: z.string().min(2),
   code: z.string().nullish(),
   printedCode: z.string().nullish(),
-  printedTotal: z.number().optional(),
   released: z.object({ date: z.string().optional() }).optional(),
   links: z.array(z.object({ id: z.string(), catalog: z.string().optional(), relation: z.string() })).optional(),
   /** Checked one by one, so that an odd card does not cost the whole set. */

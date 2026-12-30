@@ -179,7 +179,7 @@ const pairSet = (
 };
 
 const variantOf = ({ product, name, number }: Card, price: PriceRef | null): VariantInput => {
-  const { foil } = finishOf(product);
+  const finish = finishOf(product).foil ? 'Foil' : 'Normal';
   const stamps = name.stamps.map((stamp) => STAMPS[stamp]?.label ?? stamp);
   const tells = [
     ...(number?.printed.startsWith('β') ? ['β vor der Kartennummer unten links'] : []),
@@ -187,8 +187,8 @@ const variantOf = ({ product, name, number }: Card, price: PriceRef | null): Var
   ];
   return {
     key: VARIANT,
-    label: [foil ? 'Foil' : 'Normal', ...stamps].join(' · '),
-    finish: foil ? 'foil' : 'non_foil',
+    label: [finish, ...stamps].join(' · '),
+    finish,
     stamp: stamps.join(', ') || null,
     tell: tells.join('. ') || null,
     price,
@@ -309,7 +309,7 @@ const TABLES = createHash('sha1')
   .slice(0, 8);
 
 export const catalog: CatalogSource = {
-  revision: `1 ${TABLES}`,
+  revision: `2 ${TABLES}`,
   minPrints: 500,
   version: (io) => tcgcsvClient(io, TCG_CATEGORY).version(),
   load,

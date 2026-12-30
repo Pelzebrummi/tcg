@@ -80,12 +80,12 @@ interface Terms {
   words: string[];
   /** What the whole name of the wanted card might be: the text with and without numbers and set codes. */
   names: string[];
-  /** Language behind the code of a set, where cards have it: "MEW DE 199/165". */
+  /** Short name of the language behind the code of a set, where cards have it: "MEW DE 199/165". */
   lang: string | undefined;
 }
 
-/** `langs` are the languages by the short name that cards have. */
-const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlyMap<string, string>): Terms => {
+/** `langs` are the short names that languages have on cards. */
+const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlySet<string>): Terms => {
   const typed = fold(q.replace(/\p{C}/gu, ' '))
     .replace(/ ?\/ ?/g, '/')
     .split(' ')
@@ -102,7 +102,7 @@ const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlyMa
   return {
     words: parts.map(({ word }) => word),
     names: [...new Set(names)].filter(Boolean),
-    lang: langs.get(typed[langAt]?.word ?? ''),
+    lang: typed[langAt]?.word,
   };
 };
 
@@ -117,9 +117,13 @@ const findIds = (
   preferred: Record<string, string>,
 ): number[] => {
   const index = cardIndex(db);
-  const shortNames = games.flatMap(({ meta }) => meta.languages.map(({ short, code }) => [fold(short), code] as const));
+  const languages = games.flatMap(({ meta }) =>
+    meta.languages.map(({ short, code }) => ({ game: meta.id, short: fold(short), code })),
+  );
   const codes = new Set(index.sets.map((set) => set.code));
-  const { words, names, lang: printed } = termsOf(q, codes, new Map(shortNames));
+  const { words, names, lang: short } = termsOf(q, codes, new Set(languages.map((entry) => entry.short)));
+  /** The language behind the code, by game, because each may mean another one by the same letters. */
+  const printed = new Map(languages.filter((entry) => entry.short === short).map(({ game, code }) => [game, code]));
   if (words.length === 0 && !setKey) return [];
 
   const size = Math.max(0, index.maxId - index.minId + 1);
@@ -150,7 +154,7 @@ const findIds = (
       if ((own | named) !== all) continue;
       const langs = langsOf(index, set, id);
       if (lang && !langs.includes(lang)) continue;
-      const foreign = words.length > 0 && !langs.includes(printed ?? preferred[set.game] ?? '');
+      const foreign = words.length > 0 && !langs.includes(printed.get(set.game) ?? preferred[set.game] ?? '');
       const rank = (words.length + 1 - exact[id - index.minId]!) * 4 + (own === all ? 0 : 2) + (foreign ? 1 : 0);
       ranks[rank] ??= [];
       ranks[rank].push(id);

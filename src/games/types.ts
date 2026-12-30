@@ -41,12 +41,13 @@ export interface CatalogSource {
 
 /** The only way for a module to reach the outside world. Sends the app's own user agent and nothing personal. */
 export interface SourceIo {
-  /** Private download folder of this game. Its files survive restarts and may be deleted at any time. */
-  dir: string;
   signal: AbortSignal;
   text(url: string): Promise<string>;
   json<T>(url: string): Promise<T>;
-  /** Downloads to `dir/name`, resumes interrupted downloads, checks the checksum and returns the full path. */
+  /**
+   * Downloads to a folder of this game, resumes interrupted downloads, checks the checksum and returns the full path.
+   * The files survive restarts and may be deleted at any time.
+   */
   download(url: string, name: string, check?: { sha256: string }): Promise<string>;
   /** Shown to the user, German. `part` runs from 0 to 1. */
   progress(part: number, message: string): void;
@@ -74,7 +75,6 @@ export interface SetInput {
   code?: string | null;
   series?: string | null;
   released?: Day | null;
-  total?: number | null;
 }
 
 export interface PrintInput {
@@ -92,6 +92,10 @@ export interface PrintInput {
   rarityRank?: number;
   category?: string | null;
   artist?: string | null;
+  /**
+   * Name of the picture: letters, digits, - and _, at most 100. No other game may use it, because the recognition knows
+   * a picture by its name alone. The same goes for `image` and `foil.mask` of a variant.
+   */
   image?: string | null;
   attrs?: Record<string, AttrValue>;
   /** Equal for the same card in other languages and print runs. */
@@ -105,7 +109,9 @@ export interface PrintInput {
 
 export interface VariantInput {
   key: string;
+  /** German, for example 1. Edition Holo. */
   label: string;
+  /** What reports filter and group by, here Holo and 1. Edition. German as well, because it is shown as it is. */
   finish?: string | null;
   edition?: string | null;
   stamp?: string | null;

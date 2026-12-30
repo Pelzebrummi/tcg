@@ -25,7 +25,6 @@ export const createSourceIo = (work: Work): SourceIo => {
   };
 
   return {
-    dir,
     signal,
     text,
     json: async <T>(url: string): Promise<T> => {

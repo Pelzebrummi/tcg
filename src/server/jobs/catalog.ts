@@ -50,7 +50,7 @@ export const runCatalog = async (work: Work): Promise<WorkResult> => {
       },
     }),
   );
-  writeCatalogInfo(db, game, { version, day: today, checked: today, sets, prints, notes });
+  writeCatalogInfo(db, game, { version, day: today, checked: today, notes });
   removeBigFiles(work.dir);
   return { changed: true, message: `${cardsText(prints)} aus ${sets} Sets übernommen.` };
 };

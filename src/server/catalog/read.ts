@@ -8,8 +8,7 @@ import type { Db } from '../db/open.ts';
 export const FACT_COLUMNS = `
   p.id AS print_id, p.key AS print_key, p.game, p.langs, p.name, p.name_alt, p.number, p.number_sort, p.rarity,
   p.rarity_rank, p.category, p.artist, p.image, p.attrs, s.key AS set_key, s.name AS set_name,
-  s.name_alt AS set_name_alt, s.code AS set_code, s.series AS set_series, s.released AS set_released,
-  s.total AS set_total`;
+  s.name_alt AS set_name_alt, s.code AS set_code, s.series AS set_series, s.released AS set_released`;
 
 export interface FactRow {
   print_id: number;
@@ -32,7 +31,6 @@ export interface FactRow {
   set_code: string | null;
   set_series: string | null;
   set_released: string | null;
-  set_total: number | null;
 }
 
 export const factsOf = (row: FactRow): CardFacts => ({
@@ -49,7 +47,6 @@ export const factsOf = (row: FactRow): CardFacts => ({
     code: row.set_code,
     series: row.set_series,
     released: row.set_released,
-    total: row.set_total,
   },
   rarity: row.rarity,
   rarityRank: row.rarity_rank,

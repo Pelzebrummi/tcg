@@ -7,7 +7,6 @@ import { printIds, readSummaries } from './read.ts';
 
 const MAX_SIBLINGS = 60;
 
-const HAS_LANG = `instr(',' || p.langs || ',', ',' || :lang || ',') > 0`;
 /** Days between the releases of two sets; unknown dates count as far away. */
 const DISTANCE = 'coalesce(abs(julianday(s.released) - julianday(own_set.released)), 1e9)';
 
@@ -32,7 +31,7 @@ const readPublished = (db: Db, id: number): PublishedPrice[] =>
   db
     .prepare(
       `SELECT v.key AS variantKey, c.source, CASE c.source WHEN 'tcgplayer' THEN 'USD' ELSE 'EUR' END AS currency,
-         c.day, c.trend, c.avg7, c.avg30, c.avg, c.low
+         c.trend, c.avg7, c.avg30, c.avg, c.low
        FROM cat.variant v JOIN cat.price c
          ON (c.source = 'cardmarket' AND c.product = v.cm_product AND c.sub = v.cm_sub)
          OR (c.source = 'tcgplayer' AND c.product = v.tcg_product AND c.sub = v.tcg_sub)
@@ -71,26 +70,3 @@ export const printDetail = (
       links: game?.cardLinks({ key: summary.key, name: summary.name, refs: JSON.parse(row.refs) }) ?? [],
     };
   })();
-
-/**
- * The same card in another language. Ordinary sets win over special reprints, then the closest release, then the
- * print whose rarity and number agree, because a set can contain a card twice.
- */
-export const counterpart = (ctx: Pick<AppContext, 'db'>, printKey: string, lang: string): string | null => {
-  const id = printIds(ctx.db, [printKey]).get(printKey);
-  if (id === undefined) return null;
-  const key = ctx.db
-    .prepare(
-      `SELECT p.key FROM cat.print own
-       JOIN cat.card_set own_set ON own_set.id = own.set_id
-       JOIN cat.print p ON p.id = own.id OR p.card_group = own.card_group
-       JOIN cat.card_set s ON s.id = p.set_id
-       WHERE own.id = :id AND ${HAS_LANG}
-       ORDER BY p.id = own.id DESC, p.reprint, ${DISTANCE}, p.rarity_rank = own.rarity_rank DESC,
-         p.number_short IS own.number_short DESC, p.number_sort, p.id
-       LIMIT 1`,
-    )
-    .pluck()
-    .get({ id, lang }) as string | undefined;
-  return key ?? null;
-};

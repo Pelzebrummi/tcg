@@ -61,7 +61,6 @@ const set = (id: string, name: string, language: string, era: string, cards: Jso
   type: 'expansion',
   code: 'TST',
   era: { id: era, name: era.split('/')[1] },
-  printedTotal: 3,
   released: { date: '2026-03' },
   links: [],
   cards,

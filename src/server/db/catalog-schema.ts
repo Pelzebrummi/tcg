@@ -62,7 +62,6 @@ export const prepareCatalog = (db: Database): void => {
         code TEXT,
         series TEXT,
         released TEXT,
-        total INTEGER,
         prints INTEGER NOT NULL DEFAULT 0
       ) STRICT;
       CREATE INDEX set_list ON card_set(game, lang, released);

@@ -97,7 +97,6 @@ test('sets have German names and eras', async () => {
     code: 'TST',
     series: 'Original Series',
     released: '2026-03-01',
-    total: 3,
     prints: 3,
   });
   expect(set('english/alpha')).toMatchObject({ series: 'Mega-Entwicklung' });

@@ -39,7 +39,7 @@ test('returns prints in the requested order with variants and prices', () => {
     lang: 'de',
     langs: ['de'],
     owned: 0,
-    set: { name: 'Optimale Ordnung', nameAlt: 'Perfect Order', code: 'POR', total: 88 },
+    set: { name: 'Optimale Ordnung', nameAlt: 'Perfect Order', code: 'POR' },
     variants: [{ key: 'holo', isDefault: true, price: { value: 25000, origin: 'cardmarket', day: TODAY, flags: [] } }],
   });
   expect(spinarak!.variants.map((v) => [v.label, v.price.value])).toEqual([

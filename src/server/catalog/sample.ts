@@ -19,7 +19,7 @@ const card = (setKey: string, lang: string, id: string, name: string, more: Part
 const moreCards = async (out: CatalogWriter): Promise<void> => {
   await pokemonSample(out);
   const set = (key: string, lang: string, name: string, code: string | null, released: string | null) => {
-    out.set({ key: `pokemon/${key}`, lang, name, code, released, total: 165 });
+    out.set({ key: `pokemon/${key}`, lang, name, code, released });
     return `pokemon/${key}`;
   };
   const mew = set('german/151', 'de', '151', 'MEW', '2023-09-22');
@@ -29,6 +29,7 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   const promo = set('german/promos', 'de', 'EX-Promokarten', 'PR-SV', '2023-03-31');
   const later = set('german/reprints', 'de', 'Nachdrucke', null, '2023-06-20');
   const big = set('german/big', 'de', 'Riesenset', 'S-M', null);
+  const coded = set('english/coded', 'en', 'Numbers of other games', 'OP01', '2022-12-02');
   const zard = { group: 'charizard-1', aka: ['Charizard ex', 'Glurak'], rarityRank: 9 };
 
   out.print(card(mew, 'de', '199', 'Glurak ex', { ...zard, number: '199/165' }));
@@ -43,6 +44,7 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   out.print(card(promo, 'de', '500', 'Évoli', { number: 'No. 500' }));
   out.print(card(promo, 'de', '105', 'N', { number: '105/124' }));
   out.print(card(promo, 'de', '100', 'Nidoran ♀', { number: '100%"*' }));
+  for (const id of ['OP01-120', 'OP01-004', 'OP01-024']) out.print(card(coded, 'en', id, 'Usopp'));
   for (let i = 1; i <= 130; i++) out.print(card(big, 'de', String(i).padStart(3, '0'), `Testmon ${i % 7}`));
 };
 

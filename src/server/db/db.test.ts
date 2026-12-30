@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { CatalogWriter, VariantInput } from '#games/types.ts';
 import { createFolders, type Paths, paths } from '../config.ts';
 import { FAULT_MESSAGES } from '../faults.ts';
 import { pokemonSample } from '../testing.ts';
@@ -51,6 +52,17 @@ const overwritePage = (file: string, page: number) => {
   writeSync(fd, Buffer.alloc(size, 'x'), 0, size, (page - 1) * size);
   closeSync(fd);
 };
+const oneCard =
+  (image: string | null = null, variant: Partial<VariantInput> = {}) =>
+  async (out: CatalogWriter) => {
+    const setKey = 'pokemon/x';
+    out.set({ key: setKey, lang: 'de', name: 'X' });
+    out.print({
+      ...{ key: `${setKey}/1`, setKey, langs: ['de'], name: 'X', image },
+      variants: [{ key: 'a', label: 'A', ...variant }],
+    });
+  };
+
 /** Overwrites the first page of a table. */
 const damagePage = (file: string, table: string) => {
   const db = new BetterSqlite3(file, { readonly: true });
@@ -305,17 +317,7 @@ describe('catalog.db', () => {
     const db = openCatalogDb(p.catalogDb);
     await expect(importCatalog(db, 'pokemon', 100, pokemonSample)).rejects.toThrow(ImportRefused);
     await importCatalog(db, 'pokemon', 1, pokemonSample);
-    const single = importCatalog(db, 'pokemon', 1, async (out) => {
-      out.set({ key: 'pokemon/x', lang: 'de', name: 'X' });
-      out.print({
-        key: 'pokemon/x/1',
-        setKey: 'pokemon/x',
-        langs: ['de'],
-        name: 'X',
-        variants: [{ key: 'a', label: 'A' }],
-      });
-    });
-    await expect(single).rejects.toThrow(ImportRefused);
+    await expect(importCatalog(db, 'pokemon', 1, oneCard())).rejects.toThrow(ImportRefused);
     expect(db.prepare('SELECT count(*) FROM print').pluck().get()).toBe(6);
     db.close();
   });
@@ -323,6 +325,19 @@ describe('catalog.db', () => {
   test('refuses keys of another game', async () => {
     const db = openCatalogDb(p.catalogDb);
     await expect(importCatalog(db, 'cyberpunk', 1, pokemonSample)).rejects.toThrow('does not start with cyberpunk/');
+    db.close();
+  });
+
+  test('refuses names of pictures that the server would not deliver', async () => {
+    const db = openCatalogDb(p.catalogDb);
+    const importing = (...card: Parameters<typeof oneCard>) => importCatalog(db, 'pokemon', 1, oneCard(...card));
+    const allowed = 'Erlaubt sind A bis Z, a bis z, Ziffern, - und _, höchstens 100 Zeichen.';
+    await expect(importing('ST01-001.png')).rejects.toThrow(
+      `Ungültiger Bildname „ST01-001.png“ bei pokemon/x/1. ${allowed}`,
+    );
+    await expect(importing('ST01-001', { image: 'st01/001' })).rejects.toThrow(allowed);
+    await expect(importing('ST01-001', { foil: { effect: 'rays', mask: 'st01 001' } })).rejects.toThrow(allowed);
+    await expect(importing('ST01-001', { image: 'st01_001' })).resolves.toMatchObject({ prints: 1 });
     db.close();
   });
 

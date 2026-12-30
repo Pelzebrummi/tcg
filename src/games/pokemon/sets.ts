@@ -51,7 +51,6 @@ export const setInput = (set: RawSet, german: GermanSets): SetInput => {
     code: codeOf(set),
     series: german.eras.get(SAME_ERA[slug] ?? slug) ?? set.era?.englishName ?? set.era?.name ?? null,
     released: day(set.released?.date),
-    total: set.printedTotal ?? null,
   };
 };
 

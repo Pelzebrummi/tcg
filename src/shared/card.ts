@@ -14,8 +14,6 @@ export interface SetRef {
   /** Era or block, for example Mega-Entwicklung. */
   series: string | null;
   released: Day | null;
-  /** Number of cards printed after the slash. */
-  total: number | null;
 }
 
 /** Facts about a printed card. A print is one card of one set in one language. */
@@ -44,6 +42,8 @@ export interface CardFacts {
 export interface PriceInfo {
   /** For one piece. */
   value: Cents | null;
+  /** Market price before the deduction for the condition. Only there when something was deducted. */
+  full?: Cents;
   origin: 'own' | 'cardmarket' | 'tcgplayer' | null;
   /** Day the figure belongs to. */
   day: Day | null;
@@ -95,7 +95,6 @@ export interface PublishedPrice {
   variantKey: string;
   source: 'cardmarket' | 'tcgplayer';
   currency: 'EUR' | 'USD';
-  day: Day;
   trend: Cents | null;
   avg7: Cents | null;
   avg30: Cents | null;

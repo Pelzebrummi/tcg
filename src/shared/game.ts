@@ -2,8 +2,6 @@
 export interface GameMeta {
   id: string;
   name: string;
-  /** Short form for tight places. */
-  short: string;
   languages: LanguageMeta[];
   /** Game-specific properties that can be filtered, sorted and grouped by. */
   facets: FacetMeta[];
@@ -11,6 +9,8 @@ export interface GameMeta {
   categories: Record<string, string>;
   /** Shown where the data comes from, with links. */
   attribution: { label: string; url: string }[];
+  /** Every address the server asks for this game, and for what. The owner reads it, so none may be missing. */
+  requests: { host: string; about: string }[];
   /** Legal notice, for example that this is an unofficial app. */
   notice: string;
 }
