@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { useKept, useWide } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
+import { bringIntoView } from '../../ui/intoView.ts';
 import { SearchBox } from '../catalog/SearchBox.tsx';
 import { SearchResults } from '../catalog/SearchResults.tsx';
 import { type SearchWish, useCardSearch } from '../catalog/search.ts';
@@ -25,8 +26,7 @@ export const SearchPage = ({ id, onPick, onManual }: SearchPageProps) => {
   const box = useRef<HTMLElement>(null);
   /** The keyboard of the phone covers half of the sheet. The photo makes way, so that some results stay visible. */
   const makeRoom = () => {
-    const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!wide) box.current!.scrollIntoView({ behavior: isCalm ? 'auto' : 'smooth' });
+    if (!wide) bringIntoView(box.current!, 'start');
   };
   const pick = ({ key }: PrintSummary) => onPick({ printKey: key, lang: search.wish.lang || null });
   const manual = <Button onClick={onManual}>Selbst eintragen</Button>;

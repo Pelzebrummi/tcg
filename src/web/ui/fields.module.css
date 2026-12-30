@@ -12,6 +12,7 @@
   column-gap: 16px;
   min-height: 52px;
   padding: 4px 16px;
+  scroll-margin-block: 8px;
 }
 .field + .field::before {
   content: "";

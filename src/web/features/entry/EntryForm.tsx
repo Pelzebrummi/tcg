@@ -20,6 +20,7 @@ import {
   TextArea,
   TextField,
 } from '../../ui/fields.tsx';
+import { bringIntoView } from '../../ui/intoView.ts';
 import { GRADED_NOTE } from '../../ui/Price.tsx';
 import { WorthOf } from '../collection/Worth.tsx';
 import { variantTitle } from './draft.ts';
@@ -118,9 +119,7 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
   const toggle = () => {
     // What keeps the form from being saved stays in sight.
     flushSync(() => setOpen(!isOpen || wrong.length > 0));
-    // Nearest: not at all when they fit already, and never so far that the link above them is gone.
-    const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    details.current!.scrollIntoView({ block: 'nearest', behavior: isCalm ? 'auto' : 'smooth' });
+    bringIntoView(details.current!);
   };
 
   return (

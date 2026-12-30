@@ -23,6 +23,7 @@ import {
   TextArea,
   TextField,
 } from '../../ui/fields.tsx';
+import { bringIntoView } from '../../ui/intoView.ts';
 import { GRADED_NOTE } from '../../ui/Price.tsx';
 import { Sheet, type SheetControl, SheetFooter, useCloseSheet } from '../../ui/Sheet.tsx';
 import { usePlaces } from '../entry/EntryForm.tsx';
@@ -74,13 +75,25 @@ const Switched = ({ label, isOn, onSwitch, children }: SwitchedProps) => (
 
 const FIELDS = 'input:not([type=radio]), input:checked, select, textarea';
 
+/** The line of a form around one of its fields. */
+const lineOf = (field: Element, other: Element): Element => {
+  let line = field;
+  while (!line.parentElement!.contains(other)) line = line.parentElement!;
+  return line;
+};
+
 /** Goes on to the field that a switch has just brought up, so that one can type at once. A phone keeps its keyboard away. */
 const goOn = ({ target, currentTarget: form }: FormEvent<HTMLElement>) => {
-  if (isTouch() || !(target as Element).matches('[role=switch]:checked')) return;
+  const changed = target as HTMLInputElement;
+  if (!changed.matches('[role=switch]:checked')) return;
   // Only this brings up the field.
   flushSync(() => {});
   const fields = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(FIELDS)];
-  const next = fields[fields.indexOf(target as HTMLInputElement) + 1]!;
+  const next = fields[fields.indexOf(changed) + 1]!;
+  if (isTouch()) {
+    bringIntoView(lineOf(next, changed));
+    return;
+  }
   next.focus();
   // The new entry replaces the one that all cards have in common.
   if ('select' in next) next.select();

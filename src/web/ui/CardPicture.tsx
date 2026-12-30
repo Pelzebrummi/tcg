@@ -64,6 +64,7 @@ export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictu
         {isBlank && <span className={css.blank}>{width >= 90 && <span>{name}</span>}</span>}
         {image !== null && hasSmall && arrived !== image && (
           <img
+            key={image}
             src={loaded.get(key) ?? pictureUrl(game, image, 240)}
             alt=""
             decoding="async"
@@ -74,6 +75,8 @@ export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictu
         )}
         {image !== null && isShown && (
           <img
+            // Browsers go on painting the picture before, until the new one is there.
+            className={isLarge && arrived !== null && arrived !== image ? css.before : undefined}
             src={pictureUrl(game, image, isLarge ? 480 : 240)}
             srcSet={`${pictureUrl(game, image, 240)} 240w, ${pictureUrl(game, image, 480)} 480w, ${pictureUrl(game, image, 960)} 960w`}
             sizes={`${width}px`}

@@ -51,6 +51,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.back svg {
+  flex: none;
+}
 .back:active {
   opacity: 0.45;
 }

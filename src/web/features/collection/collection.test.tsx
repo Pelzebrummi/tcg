@@ -419,9 +419,19 @@ test('one types at once into the field a switch has brought up, but a phone keep
   expect(document.activeElement).toBe(screen.getByRole('radio', { checked: true }));
 
   const touch = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
-  await user.click(screen.getByRole('switch', { name: 'Notiz' }));
-  expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Notiz' }));
-  touch.mockRestore();
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+  onTestFinished(() => {
+    touch.mockRestore();
+    scroll.mockRestore();
+  });
+  const note = screen.getByRole('switch', { name: 'Notiz' });
+  await user.click(note);
+  expect(document.activeElement).toBe(note);
+  // It may lie behind the button, and an empty field deletes what was there. So one has to see it.
+  expect(scroll).toHaveBeenCalledTimes(1);
+  const shown = scroll.mock.contexts[0] as Element;
+  expect(shown.contains(screen.getByLabelText('Neue Notiz'))).toBe(true);
+  expect(shown.textContent).toBe('Neue Notiz');
 });
 
 describe('without the detour over its page', () => {
@@ -770,6 +780,7 @@ test('while cards are being chosen, a click never leads away from them', () => {
 });
 
 test('with room beside the table a click shows the details there', () => {
+  fakeServer();
   open(few, { width: WITH_DETAILS });
   const [first] = tableIds();
   fireEvent.click(row(first!));

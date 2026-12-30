@@ -74,8 +74,13 @@
       min-height: 52px;
       padding: 3px 14px;
       /* Three lines have to fit, and the longest word beside the button. */
-      font-size: min(0.8825 * var(--size-bar), 19px);
+      font-size: min(0.8825 * var(--size-bar), 19px, 4.7vw);
+      /* The finger that pulls the sheet away begins here. */
+      pointer-events: none;
       animation-name: appear;
+    }
+    .toast button {
+      pointer-events: auto;
     }
     .text {
       flex: 1;

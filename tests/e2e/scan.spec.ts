@@ -28,6 +28,25 @@ const choosePhotos = async (page: Page, files: Awaited<ReturnType<typeof photo>>
   await (await choosing).setFiles(files);
 };
 
+/** The message is where the title of the sheet is, and covers nothing one taps. */
+const liesOnTheTitle = async (page: Page) => {
+  const { covered, ...place } = await page.locator('html').evaluate((root) => {
+    const status = root.querySelector('[role="status"]')!;
+    const message = status.firstElementChild!.getBoundingClientRect();
+    const covered = [...root.querySelectorAll('[role="dialog"] :is(button, input, label)')]
+      .filter((control) => {
+        const { left, right, top, bottom } = control.getBoundingClientRect();
+        return left < message.right && right > message.left && top < message.bottom && bottom > message.top;
+      })
+      .map((control) => control.textContent);
+    return { covered, areaTop: status.parentElement!.getBoundingClientRect().top, bottom: message.bottom };
+  });
+  expect(covered).toEqual([]);
+  // Right at the upper edge iOS 27 looks for the colour of the page.
+  expect(place.areaTop).toBeGreaterThanOrEqual(8);
+  expect(place.bottom).toBeLessThan(120);
+};
+
 const owned = async (page: Page): Promise<{ name: string; quantity: number; lang: string }[]> =>
   (await (await page.request.get('/api/collection')).json()).rows;
 
@@ -73,20 +92,21 @@ test('the message about a card lies on nothing one taps for the next one', async
   await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
   await expect(sheet.getByRole('heading', { name: 'Webarak' })).toBeVisible();
 
-  const { covered, areaTop } = await page.locator('html').evaluate((root) => {
-    const status = root.querySelector('[role="status"]')!;
-    const message = status.firstElementChild!.getBoundingClientRect();
-    const covered = [...root.querySelectorAll('[role="dialog"] :is(button, input, label)')]
-      .filter((control) => {
-        const { left, right, top, bottom } = control.getBoundingClientRect();
-        return left < message.right && right > message.left && top < message.bottom && bottom > message.top;
-      })
-      .map((control) => control.textContent);
-    return { covered, areaTop: status.parentElement!.getBoundingClientRect().top };
-  });
-  expect(covered).toEqual([]);
-  // Right at the upper edge iOS 27 looks for the colour of the page.
-  expect(areaTop).toBeGreaterThanOrEqual(8);
+  await liesOnTheTitle(page);
+});
+
+test('nor does the message about a card from the search', async ({ open, isMobile }) => {
+  test.skip(!isMobile, 'On the desktop it lies beside the sheet');
+  const page = await open('/suchen');
+  await page.getByRole('searchbox').fill('silvarro 012');
+  const add = page.getByRole('button', { name: 'Silvarro ex hinzufügen' }).first();
+  const sheet = page.getByRole('dialog', { name: 'Hinzufügen' });
+  await add.click();
+  await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
+  await expect(sheet).toBeHidden();
+  await add.click();
+  await expect(sheet.getByRole('button', { name: 'Eins mehr' })).toBeVisible();
+  await liesOnTheTitle(page);
 });
 
 test('a photo the server does not know leads to the search', async ({ open, person }) => {

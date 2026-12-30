@@ -70,6 +70,24 @@ test('a large picture shows a small one until it has arrived', async () => {
   await waitFor(() => expect(pictures()).toEqual([large]));
 });
 
+test('another picture in the same place takes over at once, but the one before does not stay when it takes long', async () => {
+  const card = (image: string) => <CardPicture game="pokemon" image={image} name="Pikachu" width={300} />;
+  const { container, rerender } = render(card('g'));
+  const pictures = () => [...container.querySelectorAll('img')];
+  fireEvent.load(pictures()[1]!);
+  await waitFor(() => expect(pictures()).toHaveLength(1));
+  const [large] = pictures();
+  expect(large!.className).toBe('');
+  rerender(card('h'));
+  // Browsers go on painting the picture before in the same element.
+  expect(pictures()[1]).toBe(large);
+  expect(large!.src).toContain('/h');
+  expect(large!.className).not.toBe('');
+  fireEvent.load(large!);
+  await waitFor(() => expect(pictures()).toEqual([large]));
+  expect(large!.className).toBe('');
+});
+
 test('without a connection a large picture stays the one a list has shown, and is blank only without that', async () => {
   fakeServer({ 'GET /api/health': new Response(null, { status: 502 }) });
   const [listed] = showOne('d', 107)();
