@@ -35,24 +35,37 @@ const storedValues = (db: Db, valued: readonly ValuedEntry[], target: number): M
   return new Map(comparable);
 };
 
-/** Published value on that day, by entry. price_day has one row per change, so the newest one until then counts. */
-export const publishedValues = (db: Db, valued: readonly ValuedEntry[], target: number): Map<number, Cents> => {
+/**
+ * Published value on that day, by entry. price_day has one row per change, so the newest one until then counts. If
+ * nobody knew one yet, it is the first of the days that follow, up to `latest`.
+ */
+export const publishedValues = (
+  db: Db,
+  valued: readonly ValuedEntry[],
+  target: number,
+  latest = target,
+): Map<number, Cents> => {
   const wanted = valued.flatMap(({ entry, product: p }) => (p ? [[entry.id, p.source, p.product, p.sub]] : []));
   if (wanted.length === 0) return new Map();
   const rows = db
     .prepare(
-      `SELECT value ->> 0, (SELECT d.value FROM cat.price_day d
-         WHERE d.source = wanted.value ->> 1 AND d.product = wanted.value ->> 2 AND d.sub = wanted.value ->> 3
-           AND d.day <= ? ORDER BY d.day DESC LIMIT 1)
+      `SELECT value ->> 0, coalesce(
+         (SELECT d.value FROM cat.price_day d
+          WHERE d.source = wanted.value ->> 1 AND d.product = wanted.value ->> 2 AND d.sub = wanted.value ->> 3
+            AND d.day <= ? ORDER BY d.day DESC LIMIT 1),
+         (SELECT d.value FROM cat.price_day d
+          WHERE d.source = wanted.value ->> 1 AND d.product = wanted.value ->> 2 AND d.sub = wanted.value ->> 3
+            AND d.day BETWEEN ? AND ? AND d.value IS NOT NULL ORDER BY d.day LIMIT 1))
        FROM json_each(?) wanted`,
     )
     .raw()
-    .all(target, JSON.stringify(wanted)) as [number, Cents | null][];
+    .all(target, target + 1, latest, JSON.stringify(wanted)) as [number, Cents | null][];
   return new Map(rows.filter((row): row is [number, Cents] => row[1] !== null));
 };
 
 /**
- * Change of one piece since `back` days ago, by entry. Entries without one are left out.
+ * Change of one piece since `back` days ago, or since the first price anybody knows if that is younger, by entry.
+ * Entries without one are left out.
  *
  * Only figures of the same kind are compared, otherwise a corrected card, another source, another condition or a
  * switched deduction would look like a movement of the market. The stored value counts only if the entry has been
@@ -67,6 +80,7 @@ const changesSince = (db: Db, valued: readonly ValuedEntry[], today: Day, back: 
     db,
     priced.filter((v) => !stored.has(v.entry.id)),
     target,
+    dayNumber(today) - 1,
   );
   const changes = new Map<number, Cents>();
   for (const { entry, price, percent } of priced) {

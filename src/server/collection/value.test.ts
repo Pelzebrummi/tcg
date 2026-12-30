@@ -185,6 +185,21 @@ describe('change of the value', () => {
     expect(add({ printKey: SPINARAK })).toMatchObject({ change7: null, change30: null });
   });
 
+  test('starts with the first price anybody knows, as long as none is old enough', () => {
+    factors(true, { EX: 50 });
+    published(1012, TODAY, 450);
+    const [mint, played] = [add(), add({ condition: 'EX' })];
+    // Today's price has nothing to be compared with.
+    expect(row(mint.id)).toMatchObject({ change7: null, change30: null });
+    published(1012, addDays(TODAY, 1), 500);
+    night(addDays(TODAY, 1), { 1012: 500 });
+    expect(row(mint.id)).toMatchObject({ change7: 50, change30: 50 });
+    expect(row(played.id)).toMatchObject({ change7: 25, change30: 25 });
+    published(1012, addDays(TODAY, 9), 600);
+    night(addDays(TODAY, 9), { 1012: 600 });
+    expect(row(mint.id)).toMatchObject({ change7: 100, change30: 150 });
+  });
+
   test('is unknown for own prices and without a price', () => {
     published(1012, addDays(TODAY, -40), 100);
     expect(add({ ownPrice: 100 })).toMatchObject({ change7: null, change30: null });
