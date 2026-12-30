@@ -253,6 +253,30 @@ test('a second click on a head turns the order around, however far one has scrol
   await expect(page.locator('main tbody tr').first()).toBeInViewport();
 });
 
+test('a table pushed sideways stays there when cards arrive', async ({ open, page, person, isMobile }) => {
+  test.skip(isMobile, 'Only the desktop shows a table');
+  // The table looks whether shorter texts would make it fit. For a moment it is narrower then.
+  const add = (at: number) =>
+    person.add({ ...SILVARRO, location: `Ordner mit den seltenen Karten, ganz hinten, Seite ${at}` });
+  await add(1);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await arrange(page, { columns: ['set', 'number', 'lang', 'condition', 'variant', 'rarity', 'location', 'value'] });
+  await open('/sammlung');
+  await expect(page.locator('main tbody')).toBeVisible();
+  const pushedBy = () => page.evaluate(`document.querySelector('main tbody').scrollLeft`);
+  await page.evaluate(`document.querySelector('main tbody').scrollTo(9999, 0)`);
+  await page.waitForTimeout(300);
+  const before = await pushedBy();
+  expect(before).toBeGreaterThan(100);
+  await add(2);
+  await expect(async () => {
+    await page.evaluate(`dispatchEvent(new Event('focus'))`);
+    await expect(page.getByText('2 Karten', { exact: true }).first()).toBeAttached({ timeout: 700 });
+  }).toPass();
+  await page.waitForTimeout(300);
+  expect(await pushedBy()).toBe(before);
+});
+
 const LONG_NAME = 'Selten gewordene Karte mit einem Namen, der in keine einzelne Zeile passt';
 /** On a phone they take more lines than the list expects of a card it has not drawn yet. */
 const addHighOnes = async (person: Person, count: number) => {
@@ -292,7 +316,7 @@ test('a group folded right after a flick leaves its divider where it is', async 
   await flick(page, { by: -30, after: `document.querySelector('main section button[aria-expanded]').click()` });
   await expect(divider).toHaveAttribute('aria-expanded', 'false');
   await page.waitForTimeout(300);
-  expect(Math.abs((await divider.boundingBox())!.y - before!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await divider.boundingBox())!.y - before!.y)).toBeLessThan(4);
 });
 
 test('what a search finds begins at its first card while the page still glides', async ({

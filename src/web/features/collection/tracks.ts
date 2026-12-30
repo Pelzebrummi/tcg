@@ -22,7 +22,13 @@ export const useTracks = (table: RefObject<HTMLTableElement | null>, columns: re
       element.style.setProperty('--columns', tracksOf(columns, isTight));
       return element.tBodies[0]!.scrollWidth <= room.clientWidth;
     };
-    const adjust = () => fits(false) || fits(true) || fits(false);
+    const adjust = () => {
+      const parts = [...element.querySelectorAll('[data-sideways]')];
+      const pushed = parts.map(({ scrollLeft }) => scrollLeft);
+      fits(false) || fits(true) || fits(false);
+      // While it was narrower for a moment, the browser has pushed the table back.
+      for (const [at, part] of parts.entries()) part.scrollLeft = pushed[at]!;
+    };
     adjust();
     const observer = new ResizeObserver(adjust);
     observer.observe(room);
