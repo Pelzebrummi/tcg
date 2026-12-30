@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import { cardPath, createRouter, matchPath, type Router, type RouterWindow } from './router.ts';
+import { cardPath, createMemory, createRouter, matchPath, type Router, type RouterWindow } from './router.ts';
 
 /** A browser history that works immediately, with a scroll position. */
 const fakeWindow = (path = '/') => {
-  const entries: { path: string; state: unknown }[] = [{ path, state: null }];
+  const entries: { path: string; state: unknown; restoration: ScrollRestoration }[] = [
+    { path, state: null, restoration: 'auto' },
+  ];
   let at = 0;
   let pop: (event: PopStateEvent) => void = () => {};
   const go = (steps: number, hasUAVisualTransition = false) => {
@@ -19,11 +21,17 @@ const fakeWindow = (path = '/') => {
       },
       pushState: (state: unknown, _title: string, url?: string | URL | null) => {
         entries.splice(at + 1);
-        entries.push({ path: url ? String(url) : entries[at]!.path, state });
+        entries.push({ ...entries[at]!, path: url ? String(url) : entries[at]!.path, state });
         at++;
       },
       replaceState: (state: unknown, _title: string, url?: string | URL | null) => {
-        entries[at] = { path: url ? String(url) : entries[at]!.path, state };
+        entries[at] = { ...entries[at]!, path: url ? String(url) : entries[at]!.path, state };
+      },
+      get scrollRestoration() {
+        return entries[at]!.restoration;
+      },
+      set scrollRestoration(mode) {
+        entries[at]!.restoration = mode;
       },
       back: () => go(-1),
       go: (steps?: number) => go(steps ?? 0),
@@ -109,11 +117,35 @@ describe('screens', () => {
     expect(motions).toEqual(['none', 'forward', 'back']);
   });
 
-  test('the edge swipe is not animated a second time', () => {
+  test('the edge swipe is not animated a second time, neither for a screen nor for a sheet', () => {
     router.push('/mehr/konto');
     win.swipeBack();
     expect(router.place().path).toBe('/');
     expect(motions).toEqual(['forward', 'none']);
+    router.openSheet('edit');
+    win.swipeBack();
+    expect(router.place().sheets).toEqual([]);
+    expect(motions.at(-1)).toBe('swiped');
+  });
+
+  test('are visible under the finger that drags the next one away, and yet the browser scrolls none of them', () => {
+    // WebKit shows its picture of a screen when it is to scroll there itself, and does so after the event.
+    const whoScrolls = () => win.entries.map(({ restoration }) => restoration);
+    router.push('/sammlung/7');
+    router.openSheet('edit');
+    expect(whoScrolls()).toEqual(['auto', 'auto', 'manual']);
+    win.swipeBack();
+    expect(whoScrolls().slice(0, 2)).toEqual(['auto', 'manual']);
+    win.swipeBack();
+    expect(whoScrolls()[0]).toBe('manual');
+  });
+
+  test('know which one was opened from them last', () => {
+    router.push('/sammlung/7');
+    router.back('/');
+    router.push('/sammlung/8');
+    router.back('/');
+    expect(router.openedFrom(router.place())).toBe('/sammlung/8');
   });
 
   test('an app that was started on a deep screen still has a way back', () => {
@@ -160,15 +192,139 @@ describe('tabs', () => {
     expect(win.scrollY).toBe(0);
     expect(win.entries).toHaveLength(1);
   });
+
+  test('lead to their root also when the same screen was opened from another tab', () => {
+    router.push('/sammlung');
+    router.tab('/sammlung');
+    expect(router.place()).toMatchObject({ path: '/sammlung', index: 0, below: [] });
+  });
 });
 
-test('a screen belongs to the tab it was opened from', () => {
+describe('the tab bar of the phone', () => {
+  beforeEach(() => {
+    router.switchTab('/auswertung');
+    win.scrollY = 300;
+    router.push('/auswertung/a');
+    router.push('/karte/a');
+    win.scrollY = 700;
+  });
+
+  test('finds every tab as it was left, with the way back', () => {
+    router.switchTab('/sammlung');
+    expect(router.place()).toMatchObject({ path: '/sammlung', index: 0, below: [] });
+    router.push('/sammlung/7');
+    router.switchTab('/auswertung');
+    expect(router.place()).toMatchObject({ path: '/karte/a', index: 2, sheets: [] });
+    expect(win.scrollY).toBe(700);
+    win.swipeBack();
+    expect(router.place()).toMatchObject({ path: '/auswertung/a', index: 1 });
+    router.back('/auswertung');
+    expect(router.place()).toMatchObject({ path: '/auswertung', index: 0 });
+    expect(win.scrollY).toBe(300);
+    router.switchTab('/sammlung');
+    expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 1 });
+  });
+
+  test('puts screens back below the visible one of which the browser has no picture', () => {
+    // It would show the tab that was on screen in that moment.
+    router.switchTab('/sammlung');
+    router.push('/sammlung/7');
+    router.switchTab('/mehr');
+    router.switchTab('/sammlung');
+    expect(router.place().path).toBe('/sammlung/7');
+    expect(win.entries.map(({ restoration }) => restoration)).toEqual(['manual', 'manual']);
+  });
+
+  test('leads to the root on a second tap, and what was open above it is gone', () => {
+    const { key } = router.place();
+    router.switchTab('/auswertung');
+    expect(router.place()).toMatchObject({ path: '/auswertung', index: 0 });
+    expect(win.scrollY).toBe(300);
+    expect(router.holds(key)).toBe(false);
+    router.switchTab('/auswertung');
+    expect(win.scrollY).toBe(0);
+  });
+
+  test('knows a screen by the address it has now, and not its sheets', () => {
+    router.back('/auswertung');
+    router.rename('/auswertung/b');
+    router.openSheet('filter');
+    router.switchTab('/mehr');
+    router.switchTab('/auswertung');
+    expect(router.place()).toMatchObject({ path: '/auswertung/b', index: 1, sheets: [] });
+    expect(win.location.pathname).toBe('/auswertung/b');
+  });
+
+  test('can start a tab anew without losing the other ones', () => {
+    router.switchTab('/scannen');
+    router.push('/sammlung/7');
+    router.switchTab('/mehr');
+    router.switchTab('/scannen', true);
+    expect(router.place()).toMatchObject({ path: '/scannen', index: 0 });
+    router.switchTab('/auswertung');
+    expect(router.place()).toMatchObject({ path: '/karte/a', index: 2 });
+  });
+});
+
+test('a screen knows the ones it was opened from', () => {
   router.tab('/auswertung');
   router.push('/karte/a');
+  router.openSheet('add');
   router.push('/karte/b');
-  expect(router.place().tab).toBe('/auswertung');
+  expect(router.place().below.map(({ path }) => path)).toEqual(['/auswertung', '/karte/a']);
   win.swipeBack();
-  expect(router.place()).toMatchObject({ path: '/karte/a', tab: '/auswertung' });
+  expect(router.place().below.map(({ path }) => path)).toEqual(['/auswertung']);
+});
+
+describe('a form that was closed too early', () => {
+  test('opens again with its sheets on the screen where it was', () => {
+    router.push('/sammlung/7');
+    win.scrollY = 300;
+    router.openSheet('list');
+    router.openSheet('edit', { id: 7 });
+    const was = router.place();
+    router.closeSheet();
+    router.reopen(was);
+    expect(router.place()).toMatchObject({ index: 3, key: was.key, sheets: was.sheets });
+    expect(win.scrollY).toBe(300);
+    router.closeSheet(2);
+    expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 1, sheets: [] });
+  });
+
+  test('comes with its screen when one is somewhere else by now', () => {
+    router.push('/sammlung/7');
+    router.openSheet('edit', { id: 7 });
+    const was = router.place();
+    router.tab('/mehr');
+    expect(router.holds(was.key)).toBe(false);
+    router.reopen(was);
+    expect(router.place()).toMatchObject({ path: '/sammlung/7', index: 2, sheets: was.sheets });
+    router.closeSheet();
+    router.back('/');
+    expect(router.place().path).toBe('/mehr');
+  });
+});
+
+test('after a reload the way back, the other tabs and the scroll positions are still there', () => {
+  const memory = createMemory();
+  const show = (_motion: string, render: () => void, scroll: () => void) => {
+    render();
+    scroll();
+  };
+  const load = () => createRouter(win, show, memory);
+  router = load();
+  router.switchTab('/sammlung');
+  win.scrollY = 800;
+  router.push('/sammlung/7');
+  router.switchTab('/suchen');
+  win.scrollY = 90;
+  router.noteScroll();
+  router = load();
+  expect(router.scrollOf(router.place())).toBe(90);
+  router.switchTab('/sammlung');
+  router.back('/');
+  expect(router.place().path).toBe('/sammlung');
+  expect(win.scrollY).toBe(800);
 });
 
 test('two quick taps on tabs do not lead out of the app', () => {
@@ -202,6 +358,24 @@ describe('sheets', () => {
     router.closeSheet();
     router.closeSheet();
     expect(router.place()).toMatchObject({ path: '/', index: 0, sheets: [] });
+  });
+
+  test('that are told to close twice in the same moment go back once', () => {
+    router.push('/sammlung');
+    router.openSheet('selection');
+    router.openSheet('edit');
+    const { go } = win.history;
+    const steps: number[] = [];
+    // The browser takes a moment to go back.
+    win.history.go = (count = 0) => void steps.push(count);
+    router.closeSheet(2);
+    router.closeSheet();
+    expect(steps).toEqual([-2]);
+    go(-2);
+    expect(router.place()).toMatchObject({ path: '/sammlung', index: 1, sheets: [] });
+    router.openSheet('edit');
+    router.closeSheet();
+    expect(steps).toEqual([-2, -1]);
   });
 
   test('with several pages close in one step', () => {

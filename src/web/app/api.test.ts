@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { ApiFailure, api, connection, serverVersion, signInNeeded, withQuery } from './api.ts';
+import { ApiFailure, api, connection, newRequestId, serverVersion, signInNeeded, withQuery } from './api.ts';
 
 const answer = (status: number, body?: unknown, headers?: Record<string, string>) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
@@ -51,6 +51,11 @@ describe('requests', () => {
   });
 });
 
+test('request ids differ', () => {
+  expect(newRequestId()).toMatch(/^[0-9a-f]{32}$/);
+  expect(newRequestId()).not.toBe(newRequestId());
+});
+
 describe('failures', () => {
   test('carry the German message of the server', async () => {
     fetchMock.mockResolvedValue(answer(409, { code: 'conflict', message: 'Der Eintrag wurde inzwischen geändert.' }));
@@ -98,6 +103,22 @@ describe('lost connections', () => {
     expect(await failure(api.post('/api/changes/1/undo'))).toMatchObject({ status: 0, code: 'offline' });
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(connection.get()).toBe(false);
+  });
+
+  test('writing that may be repeated names itself, so that the server knows it again', async () => {
+    const keys = () => fetchMock.mock.calls.map(([, init]) => new Headers(init!.headers).get('idempotency-key'));
+    fetchMock.mockRejectedValueOnce(new TypeError('Load failed'));
+    fetchMock.mockImplementation(async () => answer(200, {}));
+    const request = api.patch('/api/entries/7', {}, { repeatable: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await request).toEqual({});
+    await api.patch('/api/entries/7', {}, { repeatable: true });
+    const [first, second, other] = keys();
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
+    await api.get('/api/collection');
+    expect(keys()[3]).toBeNull();
   });
 
   test('a proxy answers for a server that is away', async () => {

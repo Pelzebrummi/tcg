@@ -7,7 +7,8 @@ const NEAR_PX = 30;
 
 /**
  * The second of two quick taps does not count when a sheet, a page or a question has opened or closed since the first
- * one. It was not meant for what is under the finger now, for example the button that adds a card.
+ * one. It was not meant for what is under the finger now, for example the button that adds a card. A report that only
+ * writes a change into its address is still the same screen.
  */
 export const useSecondTapGuard = (): void =>
   useEffect(() => {
@@ -17,7 +18,7 @@ export const useSecondTapGuard = (): void =>
     const onDown = ({ timeStamp: at, clientX: x, clientY: y }: PointerEvent) => {
       const place = router.place();
       const isSecond = at - last.at < QUICK_MS && Math.hypot(x - last.x, y - last.y) < NEAR_PX;
-      isMistake = isSecond && place !== last.place;
+      isMistake = isSecond && (place.key !== last.place.key || place.sheets !== last.place.sheets);
       last = { at, x, y, place };
     };
     const onClick = (event: MouseEvent) => {

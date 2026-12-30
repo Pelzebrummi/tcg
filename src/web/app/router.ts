@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { beforeSaving, remembered } from './memory.ts';
 
 /**
  * Navigation in the way iOS apps do it, on top of the browser history.
@@ -8,32 +9,45 @@ import { flushSync } from 'react-dom';
  * always do what one expects. Tabs replace each other: going back never walks through the tabs one has visited.
  */
 
+/** A screen in the history, without what is open above it. */
+export interface Step {
+  path: string;
+  /** Identifies a screen for its scroll position and everything else it remembers. */
+  key: string;
+}
+
 export interface SheetState {
   name: string;
   /** Small and serialisable, because it lives in the browser history. */
   data?: unknown;
 }
 
-/** What is on screen. */
-export interface Place {
-  path: string;
+/** What is on screen. Sheets share the key of the screen below them. */
+export interface Place extends Step {
   /** Number of entries of this app below the current one. */
   index: number;
-  /** Identifies a screen for its scroll position. Sheets share the key of the screen below them. */
-  key: string;
-  /** Path of the tab this screen was opened from. Null when the app was started with its address. */
-  tab: string | null;
+  /** The screens this one was opened from, beginning with the root of its tab. */
+  below: readonly Step[];
   sheets: readonly SheetState[];
 }
 
-type Motion = 'forward' | 'back' | 'none';
+/** What the router has to know again after the page was loaded anew. */
+export interface RouterMemory {
+  /** Scroll positions by key. */
+  scrolls: Map<string, number>;
+  /** What is open in the tabs that are not on screen, by the path of the tab. */
+  tabs: Map<string, readonly Step[]>;
+}
+
+export const createMemory = (): RouterMemory => ({ scrolls: new Map(), tabs: new Map() });
+
+/** swiped: iOS has already moved the sheet away under the finger. */
+type Motion = 'forward' | 'back' | 'swiped' | 'none';
 type Stored = Omit<Place, 'path'>;
 
 /** The parts of `window` the router needs. */
 export interface RouterWindow {
-  history: Pick<History, 'state' | 'pushState' | 'replaceState' | 'back' | 'go'> & {
-    scrollRestoration?: ScrollRestoration;
-  };
+  history: Pick<History, 'state' | 'pushState' | 'replaceState' | 'back' | 'go' | 'scrollRestoration'>;
   location: Pick<Location, 'pathname'>;
   scrollY: number;
   scrollTo(x: number, y: number): void;
@@ -64,8 +78,19 @@ export interface Router {
    * was started above it, the lowest screen gives way to `path`.
    */
   backTo(fits: (path: string) => boolean, path: string): void;
-  /** Shows a root screen. A second tap on the active tab scrolls to the top. */
+  /** Shows the root of a tab, and scrolls to its top when it is there already. What was open before is left for good. */
   tab(path: string): void;
+  /**
+   * For the tab bar of the phone: shows a tab as it was left. The one that is on screen goes back to its root, and so
+   * does another one that is to start `anew`.
+   */
+  switchTab(path: string, anew?: boolean): void;
+  /** Whether a screen can be returned to: it is on screen, below it or open in another tab. */
+  holds(key: string): boolean;
+  /** Path of the screen that was opened last from this one. */
+  openedFrom(place: Place): string | undefined;
+  /** Opens a place again that one has left. When its screen is gone, too, it comes as a new one above the current. */
+  reopen(was: Place): void;
   openSheet(name: string, data?: unknown): void;
   /** Shows something else on the topmost sheet, or on the one `count` steps back, without a new step. */
   exchangeSheet(data: unknown, count?: number): void;
@@ -73,22 +98,25 @@ export interface Router {
   closeSheet(count?: number): void;
   /** Scroll position a screen had when it was left. Lists start with it so they render the right rows at once. */
   scrollOf(place: Place): number;
+  /** Writes down where the current screen is scrolled to. */
+  noteScroll(): void;
 }
 
 export const createRouter = (
   win: RouterWindow,
   /** Renders the new place, then lets the router scroll. Without an animation both must happen immediately. */
   transition: (motion: Motion, render: () => void, scroll: () => void) => void,
+  { scrolls, tabs }: RouterMemory = createMemory(),
 ): Router => {
   const listeners = new Set<() => void>();
-  const scrollByKey = new Map<string, number>();
-  const tabs = new Map<string, string>();
+  const opened = new Map<string, string>();
   /** Current addresses by key, where the history may still hold an older one, see rename(). */
   const renamed = new Map<string, string>();
-  let count = 0;
   /** What to do once the router has gone back, instead of showing the screen that is there. */
   let arrive: (() => void) | null = null;
-  const newKey = () => `${Date.now().toString(36)}.${count++}`;
+  /** How many sheets are about to close, until the browser has gone back. */
+  let closing = 0;
+  const newKey = () => Math.random().toString(36).slice(2);
 
   const read = (): Place => {
     const stored = win.history.state as Partial<Stored> | null;
@@ -97,19 +125,21 @@ export const createRouter = (
       path: renamed.get(key) ?? win.location.pathname,
       index: stored?.index ?? 0,
       key,
-      tab: stored?.tab ?? null,
+      below: stored?.below ?? [],
       sheets: stored?.sheets ?? [],
     };
   };
   const store = ({ path: _path, ...rest }: Place): Stored => rest;
+  /** The way to a screen: the ones below it and itself. */
+  const wayTo = ({ below, path, key }: Place): readonly Step[] => [...below, { path, key }];
 
   // A sheet belongs to what happened before a reload, so the app starts with the screen below it.
   const start = read();
   const leftOpen = start.sheets.length;
   let place: Place = { ...start, index: start.index - leftOpen, sheets: [] };
   win.history.replaceState(store(place), '');
-  if (place.index === 0) tabs.set(place.path, place.key);
-  if (win.history.scrollRestoration) win.history.scrollRestoration = 'manual';
+  // The browser would scroll before the screen is there that belongs to the position.
+  win.history.scrollRestoration = 'manual';
 
   /** Where the history is. The screen follows a moment later, when the browser has a picture of the old one. */
   let goal = place;
@@ -119,7 +149,7 @@ export const createRouter = (
     // An open sheet keeps the page from scrolling. WebKit crashes when that ends in the middle of a transition.
     const isHeld = place.sheets.length > 0;
     transition(
-      isHeld ? 'none' : motion,
+      isHeld && motion !== 'swiped' ? 'none' : motion,
       () => {
         // In that moment one may have gone on or back again.
         if (goal !== next) return;
@@ -131,20 +161,70 @@ export const createRouter = (
       },
     );
   };
-  const remember = () => scrollByKey.set(place.key, win.scrollY);
+  const remember = () => {
+    if (place.sheets.length === 0) scrolls.set(place.key, win.scrollY);
+  };
   const correctAddress = (here: Place) => {
     if (here.path !== win.location.pathname) win.history.replaceState(store(here), '', here.path);
   };
 
-  const setTab = (path: string) => {
-    const key = tabs.get(path) ?? newKey();
-    tabs.set(path, key);
-    const next: Place = { path, index: 0, key, tab: path, sheets: [] };
-    win.history.replaceState(store(next), '', path);
-    show(next, 'none', scrollByKey.get(key) ?? 0);
+  /**
+   * Leaves what is on screen for something above it. While a finger drags that away again, iOS shows its picture of
+   * what lies below, but not if it is somewhere else on its page and iOS is not to scroll there. So this stands in
+   * every entry one leaves, and is taken back on the return, before the browser gets to it.
+   */
+  const addEntry = (next: Place, path?: string) => {
+    win.history.scrollRestoration = 'auto';
+    win.history.pushState(store(next), '', path);
+    win.history.scrollRestoration = 'manual';
+  };
+  /** Writes the entry of a new screen above the current one. From a sheet it takes the place of the sheet. */
+  const putAbove = (path: string): Place => {
+    const isFromSheet = place.sheets.length > 0;
+    const index = isFromSheet ? place.index : place.index + 1;
+    const next: Place = { path, index, key: newKey(), below: wayTo(place), sheets: [] };
+    if (isFromSheet) win.history.replaceState(store(next), '', path);
+    else addEntry(next, path);
+    return next;
+  };
+
+  const changeTab = (path: string, isKept: boolean, anew: boolean) => {
+    const here = wayTo(place);
+    const [root] = here;
+    const isActive = root!.path === path;
+    const known = isActive ? here : (tabs.get(path) ?? [{ path, key: newKey() }]);
+    const way = isActive || anew ? known.slice(0, 1) : known;
+    if (place.index === 0 && way[0]!.key === place.key) {
+      win.scrollTo(0, 0);
+      return;
+    }
+    remember();
+    if (!isActive) tabs.set(root!.path, isKept ? here : [root!]);
+    const build = () => {
+      const { index } = read();
+      if (index > 0) {
+        arrive = build;
+        win.history.go(-index);
+        return;
+      }
+      tabs.delete(path);
+      let next = place;
+      for (const [at, step] of way.entries()) {
+        const now = renamed.get(step.key) ?? step.path;
+        next = { path: now, index: at, key: step.key, below: way.slice(0, at), sheets: [] };
+        if (at === 0) win.history.replaceState(store(next), '', now);
+        else win.history.pushState(store(next), '', now);
+      }
+      show(next, 'none', scrolls.get(next.key) ?? 0);
+    };
+    // A second tap may come before the browser has gone back. Going twice would lead out of the app.
+    if (arrive) arrive = build;
+    else build();
   };
 
   win.addEventListener('popstate', (event) => {
+    win.history.scrollRestoration = 'manual';
+    closing = 0;
     if (arrive) {
       const run = arrive;
       arrive = null;
@@ -153,15 +233,15 @@ export const createRouter = (
     }
     const next = read();
     correctAddress(next);
+    // While a finger drags the page back, iOS animates by itself.
+    const isSwiped = event.hasUAVisualTransition === true;
     if (next.key === place.key) {
-      show(next, 'none', null);
+      show(next, isSwiped ? 'swiped' : 'none', null);
       return;
     }
-    // While a finger drags the page back, iOS animates by itself.
-    const animated = event.hasUAVisualTransition === true;
-    const motion = animated ? 'none' : next.index < place.index ? 'back' : 'forward';
-    if (place.sheets.length === 0) remember();
-    show(next, motion, scrollByKey.get(next.key) ?? 0);
+    const motion = isSwiped ? 'none' : next.index < place.index ? 'back' : 'forward';
+    remember();
+    show(next, motion, scrolls.get(next.key) ?? 0);
   });
 
   // Their steps would otherwise lead back to nothing.
@@ -177,12 +257,8 @@ export const createRouter = (
       // The second tap of two quick ones, before the first one shows.
       if (goal !== place && goal.path === path) return;
       remember();
-      const fromSheet = place.sheets.length > 0;
-      const index = fromSheet ? place.index : place.index + 1;
-      const next: Place = { path, index, key: newKey(), tab: place.tab, sheets: [] };
-      if (fromSheet) win.history.replaceState(store(next), '', path);
-      else win.history.pushState(store(next), '', path);
-      show(next, 'forward', 0);
+      opened.set(place.key, path);
+      show(putAbove(path), 'forward', 0);
     },
     replace: (path) => {
       const next: Place = { ...place, path, key: newKey(), sheets: [] };
@@ -204,13 +280,14 @@ export const createRouter = (
     finish: (path, from) => {
       const own = place.path;
       const open = () => {
-        const below = read();
-        const isOver = below.path === from || below.path === own;
-        const index = isOver ? below.index : below.index + 1;
-        const next: Place = below.path === path ? below : { ...below, path, index, key: newKey() };
+        const under = read();
+        const isOver = under.path === from || under.path === own;
+        const index = isOver ? under.index : under.index + 1;
+        const below = isOver ? under.below : wayTo(under);
+        const next: Place = under.path === path ? under : { ...under, path, index, below, key: newKey() };
         if (isOver) win.history.replaceState(store(next), '', path);
         else win.history.pushState(store(next), '', path);
-        show(next, isOver ? 'back' : 'forward', scrollByKey.get(next.key) ?? 0);
+        show(next, isOver ? 'back' : 'forward', scrolls.get(next.key) ?? 0);
       };
       const steps = Math.min(place.index, place.sheets.length + 1);
       if (steps > 0) {
@@ -223,7 +300,7 @@ export const createRouter = (
         win.history.back();
         return;
       }
-      const next: Place = { path: parent, index: 0, key: newKey(), tab: null, sheets: [] };
+      const next: Place = { path: parent, index: 0, key: newKey(), below: [], sheets: [] };
       win.history.replaceState(store(next), '', parent);
       show(next, 'back', 0);
     },
@@ -232,7 +309,7 @@ export const createRouter = (
         const here = read();
         if (here.sheets.length === 0 && fits(here.path)) {
           correctAddress(here);
-          show(here, 'back', scrollByKey.get(here.key) ?? 0);
+          show(here, 'back', scrolls.get(here.key) ?? 0);
         } else if (here.index > 0) {
           arrive = look;
           win.history.back();
@@ -242,32 +319,28 @@ export const createRouter = (
           show(next, 'back', 0);
         }
       };
-      if (place.sheets.length === 0) remember();
+      remember();
       look();
     },
-    tab: (path) => {
-      if (place.path === path && place.sheets.length === 0) {
-        win.scrollTo(0, 0);
-        return;
+    tab: (path) => changeTab(path, false, true),
+    switchTab: (path, anew = false) => changeTab(path, true, anew),
+    holds: (key) => [wayTo(place), ...tabs.values()].some((way) => way.some((step) => step.key === key)),
+    openedFrom: ({ key }) => opened.get(key),
+    reopen: (was) => {
+      const isHere = place.key === was.key;
+      remember();
+      let next = isHere ? place : putAbove(was.path);
+      const firstGone = was.sheets.findIndex(({ name }, at) => next.sheets[at]?.name !== name);
+      for (const sheet of firstGone < 0 ? [] : was.sheets.slice(firstGone)) {
+        next = { ...next, index: next.index + 1, sheets: [...next.sheets, sheet] };
+        win.history.pushState(store(next), '');
       }
-      // The key of a tab's root screen keeps its scroll position while other tabs are visible.
-      if (place.index === 0) tabs.set(place.path, place.key);
-      if (place.sheets.length === 0) remember();
-      const descend = () => {
-        const { index } = read();
-        if (index === 0) setTab(path);
-        else {
-          arrive = descend;
-          win.history.go(-index);
-        }
-      };
-      // A second tap may come before the browser has gone back. Going twice would lead out of the app.
-      if (arrive) arrive = descend;
-      else descend();
+      show(next, isHere ? 'none' : 'forward', isHere ? null : 0);
     },
     openSheet: (name, data) => {
+      remember();
       const next: Place = { ...place, index: place.index + 1, sheets: [...place.sheets, { name, data }] };
-      win.history.pushState(store(next), '');
+      addEntry(next);
       show(next, 'none', null);
     },
     exchangeSheet: (data, count = 0) => {
@@ -283,31 +356,49 @@ export const createRouter = (
       } else exchange();
     },
     closeSheet: (count = 1) => {
-      const open = Math.min(count, place.sheets.length);
-      if (open > 0) win.history.go(-open);
+      const more = Math.min(count, place.sheets.length) - closing;
+      if (more <= 0) return;
+      closing += more;
+      win.history.go(-more);
     },
-    scrollOf: (p) => scrollByKey.get(p.key) ?? 0,
+    scrollOf: ({ key }) => scrolls.get(key) ?? 0,
+    noteScroll: remember,
   };
 };
+
+/** While something new is rendered: true when a finger has already moved it into its place. */
+export const isSwiped = (): boolean => document.documentElement.dataset.motion === 'swiped';
 
 /** On the desktop screens change without travelling across the window. */
 const still = () => matchMedia('(min-width: 1024px), (prefers-reduced-motion: reduce)').matches;
 
 const animate = (motion: Motion, render: () => void, scroll: () => void): void => {
+  const { dataset } = document.documentElement;
   const apply = () => {
     flushSync(render);
     scroll();
   };
+  if (motion === 'swiped') {
+    dataset.motion = motion;
+    apply();
+    // Two pictures later the sheet has reached its end.
+    requestAnimationFrame(() => requestAnimationFrame(() => delete dataset.motion));
+    return;
+  }
   if (motion === 'none' || !document.startViewTransition || still()) {
     apply();
     return;
   }
-  document.documentElement.dataset.motion = motion;
+  dataset.motion = motion;
   const transition = document.startViewTransition(apply);
-  transition.finished.finally(() => delete document.documentElement.dataset.motion);
+  transition.finished.finally(() => delete dataset.motion);
 };
 
-export const router: Router = createRouter(window, animate);
+export const router: Router = createRouter(window, animate, {
+  scrolls: remembered('scrolls'),
+  tabs: remembered('tabs'),
+});
+beforeSaving.on(router.noteScroll);
 
 export const usePlace = (): Place => useSyncExternalStore(router.subscribe, router.place);
 

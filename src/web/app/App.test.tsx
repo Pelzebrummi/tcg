@@ -4,14 +4,21 @@ import userEvent from '@testing-library/user-event';
 import { get } from 'idb-keyval';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Collection } from '#shared/api.ts';
-import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { sampleRow } from '#shared/report/sample.ts';
 import { bootstrap, fakeServer, refusal } from '../testing.tsx';
 import { App } from './App.tsx';
 import { connection } from './api.ts';
-import { bootstrapQuery, collectionQuery, createPersister, persistOptions, queryClient } from './queries.ts';
+import {
+  bootstrapQuery,
+  collectionQuery,
+  createPersister,
+  forgetEverything,
+  persistOptions,
+  queryClient,
+} from './queries.ts';
 import { router } from './router.ts';
 
-const collection: Collection = { day: SAMPLE_DAY, rows: [sampleRow({ quantity: 3 })] };
+const collection: Collection = { rows: [sampleRow({ quantity: 3 })] };
 const answers = {
   'GET /api/bootstrap': bootstrap,
   'GET /api/collection': collection,
@@ -25,14 +32,19 @@ const absences = [
   ['a proxy in front of it answers', () => Promise.resolve(new Response('Bad Gateway', { status: 502 }))],
 ] as const;
 
-/** Leaves on the device what the app stores while it runs. */
+/** Closes the app. What it stores while it runs stays on the device. */
+const closeApp = async (buster = persistOptions.buster!) => {
+  const clientState = dehydrate(queryClient, persistOptions.dehydrateOptions);
+  const timestamp = Date.now();
+  await createPersister(0).persistClient({ timestamp, buster, clientState });
+  await waitFor(async () => expect((await get('kartei-cache'))?.timestamp).toBe(timestamp));
+  queryClient.clear();
+};
+
 const storeOnDevice = async () => {
   await queryClient.fetchQuery(bootstrapQuery);
   await queryClient.fetchQuery(collectionQuery);
-  const clientState = dehydrate(queryClient, persistOptions.dehydrateOptions);
-  await createPersister(0).persistClient({ timestamp: Date.now(), buster: persistOptions.buster!, clientState });
-  await waitFor(async () => expect(await get('kartei-cache')).toBeTruthy());
-  queryClient.clear();
+  await closeApp();
 };
 
 beforeEach(async () => {
@@ -42,15 +54,22 @@ beforeEach(async () => {
 });
 
 describe.each(absences)('while the server is away and %s', (_, away) => {
-  test('the app starts with the stored collection and says how old it is', async () => {
+  test('the app starts with the stored collection as often as it is opened, and says how old it is', async () => {
     fakeServer(answers);
     await storeOnDevice();
     vi.stubGlobal('fetch', away);
-    render(<App />);
+    const first = render(<App />);
     expect(await screen.findByRole('heading', { name: 'Übersicht' })).toBeTruthy();
     expect(await screen.findByText('3 Karten', { exact: false })).toBeTruthy();
     const line = await screen.findByText(/^Nicht verbunden/);
     expect(line.textContent).toMatch(/^Nicht verbunden, Stand \d\d:\d\d Uhr$/);
+
+    // By now the refresh has failed as well, which must not cost the next start its data.
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    first.unmount();
+    await closeApp();
+    render(<App />);
+    expect(await screen.findByText('3 Karten', { exact: false })).toBeTruthy();
   });
 
   test('the app notices by itself that it is back, and asks it for everything on screen', async () => {
@@ -75,6 +94,41 @@ describe.each(absences)('while the server is away and %s', (_, away) => {
   });
 });
 
+test('after an update that changes the answers of the server nothing of the old ones is read', async () => {
+  fakeServer(answers);
+  expect(persistOptions.buster).toBe(__DATA_SHAPE__);
+  await queryClient.fetchQuery(bootstrapQuery);
+  await closeApp('another shape');
+  vi.stubGlobal('fetch', absences[0][1]);
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Das ließ sich nicht laden' })).toBeTruthy();
+});
+
+test('a storage of the device that does not answer holds up nobody, and what it has stays there', async () => {
+  fakeServer(answers);
+  await storeOnDevice();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  const read = vi.spyOn(IDBObjectStore.prototype, 'get').mockReturnValue({} as IDBRequest);
+  onTestFinished(() => read.mockRestore());
+  vi.stubGlobal('fetch', absences[0][1]);
+  render(<App />);
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(screen.getByRole('heading', { name: 'Das ließ sich nicht laden' })).toBeTruthy();
+  read.mockRestore();
+  expect((await get('kartei-cache')).clientState.queries).toHaveLength(2);
+
+  const remove = vi.spyOn(IDBDatabase.prototype, 'transaction').mockReturnValue({
+    objectStore: () => ({ delete: () => {}, transaction: {} }),
+  } as unknown as IDBTransaction);
+  onTestFinished(() => remove.mockRestore());
+  const isForgotten = vi.fn();
+  void forgetEverything().then(isForgotten);
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(isForgotten).toHaveBeenCalled();
+});
+
 test('when the session has ended, signing in leads back to the same screen', async () => {
   const user = userEvent.setup();
   const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
@@ -92,11 +146,11 @@ test('when the session has ended, signing in leads back to the same screen', asy
   expect(await get('kartei-cache')).toBe(undefined);
   first.unmount();
 
-  server.on('GET /api/session', { state: 'login', user: null });
+  server.on('GET /api/session', { state: 'login' });
   server.on('POST /api/login', () => {
     server.on('GET /api/bootstrap', bootstrap);
-    server.on('GET /api/status', { games: [], jobs: [], warnings: [], lastBackup: null });
-    return { state: 'ready', user: bootstrap.user };
+    server.on('GET /api/status', { games: [], jobs: [], danger: null, warnings: [], lastBackup: null });
+    return { state: 'ready' };
   });
   render(<App />);
   await user.type(await screen.findByLabelText('Name'), 'Anna');

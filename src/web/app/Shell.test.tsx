@@ -15,6 +15,7 @@ const status = {
   recognition: { state: 'ready', progress: null, message: null },
   jobs: [],
   backupDay: null,
+  danger: null,
   warnings: [],
 };
 
@@ -77,6 +78,51 @@ describe.each([
   });
 });
 
+describe('another tab and back', () => {
+  /** Opens a page of "Mehr", looks at another tab and returns. */
+  const wander = async (width: number) => {
+    happyDOM.setViewport({ width, height: 844 });
+    onTestFinished(() => happyDOM.setViewport({ width: 1024, height: 768 }));
+    const user = userEvent.setup();
+    const tabs = await open('/mehr');
+    await user.click(await screen.findByRole('link', { name: /^Konto/ }));
+    await heading('Konto');
+    lookAround();
+    await user.click(tabs.getByRole('link', { name: 'Sammlung' }));
+    await heading('Sammlung');
+    lookAround(5000);
+    await user.click(tabs.getByRole('link', { name: 'Mehr' }));
+  };
+
+  test('finds what was open there on the phone', async () => {
+    await wander(390);
+    await heading('Konto');
+    expect(router.place()).toMatchObject({ path: '/mehr/konto', index: 1 });
+  });
+
+  test('begins with the start of the area on the desktop', async () => {
+    await wander(1440);
+    await heading('Mehr');
+    expect(router.place()).toMatchObject({ path: '/mehr', index: 0 });
+  });
+});
+
+test('the tab for scanning always leads to the camera', async () => {
+  happyDOM.setViewport({ width: 390, height: 844 });
+  onTestFinished(() => happyDOM.setViewport({ width: 1024, height: 768 }));
+  vi.stubGlobal('isSecureContext', false);
+  const user = userEvent.setup();
+  const tabs = await open('/scannen');
+  act(() => router.push('/mehr/konto'));
+  await heading('Konto');
+  expect(tabs.getByRole('link', { name: /^Scannen/ }).getAttribute('aria-current')).toBe('page');
+  await user.click(tabs.getByRole('link', { name: 'Mehr' }));
+  await heading('Mehr');
+  lookAround();
+  await user.click(tabs.getByRole('link', { name: /^Scannen/ }));
+  await waitFor(() => expect(router.place()).toMatchObject({ path: '/scannen', index: 0 }));
+});
+
 test('an address that does not exist leads back to the overview', async () => {
   const user = userEvent.setup();
   await open('/gibt/es/nicht');
@@ -137,6 +183,18 @@ test('the second of two quick taps does not reach what the first one has brought
   lookAround();
   await user.click(back);
   await heading('Mehr');
+});
+
+test('the second of two quick taps counts when the first one has changed nothing but the address', async () => {
+  const user = userEvent.setup();
+  await open('/mehr');
+  const count = vi.fn(() => router.rename('/mehr'));
+  const button = document.body.appendChild(document.createElement('button'));
+  onTestFinished(() => button.remove());
+  button.addEventListener('click', count);
+  await user.click(button);
+  await user.click(button);
+  expect(count).toHaveBeenCalledTimes(2);
 });
 
 test('a tap right after typing is meant, however close to the one before', async () => {

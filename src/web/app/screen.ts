@@ -1,4 +1,5 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { remembered } from './memory.ts';
 import { router } from './router.ts';
 import { createStore, type Store, useStore } from './store.ts';
 
@@ -15,14 +16,35 @@ export const useWide = (): boolean => useSyncExternalStore(followWide, () => wid
 export const isInstalled = (): boolean =>
   (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches;
 
-const kept = new Map<string, unknown>();
+/** A device with the keyboard on its screen, where it covers half of everything. */
+export const isTouch = (): boolean => matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+/** Runs when a part of the screen is left, in whatever way: by a tap, with the history or for another app. */
+export const useOnLeave = (leave: () => void): void => {
+  const run = useEffectEvent(leave);
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && run();
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      run();
+    };
+  }, []);
+};
+
+const kept = remembered<unknown>('kept');
 
 /**
  * useState that survives leaving the screen, for example filters or open groups. The value belongs to the history
- * entry: it is there again after going back or switching tabs, and a newly opened screen starts fresh.
+ * entry: it is there again after going back, switching tabs or loading the page anew, and a newly opened screen starts
+ * fresh. With an owner it belongs to that instead, wherever it is shown. Only what JSON can hold, and sets.
  */
-export const useKept = <T>(name: string, initial: T | (() => T)): [T, (next: T | ((current: T) => T)) => void] => {
-  const [id] = useState(() => `${router.place().key}/${name}`);
+export const useKept = <T>(
+  name: string,
+  initial: T | (() => T),
+  owner?: string,
+): [T, (next: T | ((current: T) => T)) => void] => {
+  const [id] = useState(() => `${owner ?? router.place().key}/${name}`);
   const [value, setValue] = useState<T>(() =>
     kept.has(id) ? (kept.get(id) as T) : initial instanceof Function ? initial() : initial,
   );

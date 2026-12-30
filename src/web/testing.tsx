@@ -24,7 +24,6 @@ export const bootstrap: Bootstrap = {
   user: { id: 1, name: 'Anna', admin: true },
   settings,
   games: SAMPLE_GAMES,
-  version: '1.0.0',
 };
 
 /** Someone looks at the screen, so that the next tap is not the second one of a double tap. Then the clock stands still. */
@@ -50,7 +49,7 @@ export const show = (element: ReactNode, change: Partial<Bootstrap> = {}): Rende
 
 /** The collection as if the server had just sent it. */
 export const setCollection = (rows: CollectionRow[]): void => {
-  queryClient.setQueryData(collectionQuery.queryKey, { day: SAMPLE_DAY, rows, etag: null });
+  queryClient.setQueryData(collectionQuery.queryKey, { rows, etag: null });
 };
 
 export interface Call {

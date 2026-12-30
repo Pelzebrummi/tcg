@@ -3,7 +3,7 @@ import { CaretLeftIcon } from '@phosphor-icons/react/CaretLeft';
 import { XIcon } from '@phosphor-icons/react/X';
 import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { useSheet } from '../app/router.ts';
+import { isSwiped, type useSheet } from '../app/router.ts';
 import { useWide } from '../app/screen.ts';
 import { holdUpdates } from '../app/update.ts';
 import { Button, IconButton } from './Button.tsx';
@@ -31,11 +31,25 @@ export const SheetFooter = ({ children }: { children: ReactNode }) => {
   return place && createPortal(children, place);
 };
 
+const CloseSheet = createContext<(before?: () => void) => void>(() => {});
+
+/**
+ * For a form that closes its sheet when the server has answered. The function calls `before` and closes the sheet. It
+ * does nothing if the sheet was closed in the meantime, also when the same sheet has been opened again since.
+ */
+export const useCloseSheet = () => useContext(CloseSheet);
+
 /** A component of its own, so the content is only worked out while the sheet is on screen. */
 const Content = <T,>({ render, data }: { render: (data: T) => ReactNode; data: T }) => render(data);
 
+interface PagesProps<T> extends Pick<SheetProps<T>, 'sheet' | 'title' | 'children'> {
+  /** False as soon as the sheet slides out. */
+  isOpen: boolean;
+  onClose: () => void;
+}
+
 /** Everything on the sheet. Exists only while the sheet is on screen, so nothing is left over from the last time. */
-const Pages = <T,>({ sheet, title, children }: Pick<SheetProps<T>, 'sheet' | 'title' | 'children'>) => {
+const Pages = <T,>({ sheet, title, isOpen, onClose, children }: PagesProps<T>) => {
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const body = useRef<HTMLDivElement>(null);
   /** Scroll position of every page, so that going back ends where one was. */
@@ -43,13 +57,27 @@ const Pages = <T,>({ sheet, title, children }: Pick<SheetProps<T>, 'sheet' | 'ti
   // While the sheet slides out it has no level and no data any more, but must keep its looks.
   const [page, setPage] = useState({ level: sheet.level, data: sheet.data as T, motion: '' });
   if (sheet.isOpen && (sheet.level !== page.level || sheet.data !== page.data)) {
-    const motion = sheet.level === page.level ? page.motion : sheet.level > page.level ? 'deeper' : 'back';
+    const change = isSwiped() ? '' : sheet.level > page.level ? 'deeper' : 'back';
+    const motion = sheet.level === page.level ? page.motion : change;
     setPage({ level: sheet.level, data: sheet.data as T, motion });
   }
   useLayoutEffect(() => {
     tops.current.length = page.level;
     body.current?.scrollTo(0, tops.current[page.level - 1] ?? 0);
   }, [page.level]);
+
+  const isHere = useRef(false);
+  useLayoutEffect(() => {
+    isHere.current = isOpen;
+    return () => {
+      isHere.current = false;
+    };
+  }, [isOpen]);
+  const close = (before?: () => void) => {
+    if (!isHere.current) return;
+    before?.();
+    onClose();
+  };
 
   return (
     <>
@@ -68,9 +96,11 @@ const Pages = <T,>({ sheet, title, children }: Pick<SheetProps<T>, 'sheet' | 'ti
         }}
       >
         <FooterPlace value={footer}>
-          <div key={page.level} className={css.page} data-motion={page.motion}>
-            {typeof children === 'function' ? <Content render={children} data={page.data} /> : children}
-          </div>
+          <CloseSheet value={close}>
+            <div key={page.level} className={css.page} data-motion={page.motion}>
+              {typeof children === 'function' ? <Content render={children} data={page.data} /> : children}
+            </div>
+          </CloseSheet>
         </FooterPlace>
       </Drawer.Content>
       <footer ref={setFooter} className={css.foot} />
@@ -92,9 +122,15 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
   const [isClosing, setClosing] = useState(false);
   if (!sheet.isOpen && isClosing) setClosing(false);
   const isOpen = sheet.isOpen && !isClosing;
+  const close = () => {
+    setClosing(true);
+    sheet.close();
+  };
   // Base UI looks for the focus too late when a field of the sheet takes it at once with autoFocus.
-  const [last, setLast] = useState<{ isOpen: boolean; before: Element | null }>({ isOpen: false, before: null });
-  if (isOpen !== last.isOpen) setLast({ isOpen, before: isOpen ? document.activeElement : last.before });
+  const [last, setLast] = useState({ isOpen: false, before: null as Element | null, times: 0 });
+  if (isOpen !== last.isOpen) {
+    setLast(isOpen ? { isOpen, before: document.activeElement, times: last.times + 1 } : { ...last, isOpen });
+  }
 
   const openedAt = useRef(0);
   useEffect(() => {
@@ -111,8 +147,7 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
         if (next) return;
         // The second click of a double click on what opened the sheet lands beside it.
         if (reason === 'outside-press' && performance.now() - openedAt.current < 500) return;
-        setClosing(true);
-        sheet.close();
+        close();
       }}
       swipeDirection={sideways ? 'right' : 'down'}
     >
@@ -123,7 +158,8 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
           <Drawer.Viewport className={cx(css.viewport, wide && (sideways ? css.atSide : css.atCentre))}>
             <Drawer.Popup className={cx(css.popup, tall && css.tall)} finalFocus={() => focusAfter(last.before)}>
               {!wide && <div className={css.grabber} aria-hidden />}
-              <Pages sheet={sheet} title={title}>
+              {/* Opened again while it still slides out, the sheet must not go on with what was there before. */}
+              <Pages key={last.times} sheet={sheet} title={title} isOpen={isOpen} onClose={close}>
                 {children}
               </Pages>
             </Drawer.Popup>

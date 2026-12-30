@@ -19,14 +19,19 @@ export const holdUpdates = (): (() => void) => {
   return () => holds.delete(hold);
 };
 
-const typing = () => document.activeElement?.matches('input, textarea, select') ?? false;
-const isQuiet = () => holds.size === 0 && !typing() && !document.querySelector('[role=dialog], [role=alertdialog]');
+/** Somebody is in a field, or has typed what to search for. A reload would lose that. */
+const isTyped = () =>
+  document.activeElement?.matches('input, textarea, select') ||
+  [...document.querySelectorAll<HTMLInputElement>('[type=search]')].some(({ value }) => value !== '');
+const isQuiet = () => holds.size === 0 && !isTyped() && !document.querySelector('[role=dialog], [role=alertdialog]');
 
 const RELOADED_FOR = 'kartei-reloaded-for';
 let registration: ServiceWorkerRegistration | undefined;
 let newest = __VERSION__;
 let lastCheck = 0;
 let isReloading = false;
+/** Whether the new version was asked for in this window. */
+let isWanted = false;
 
 const reload = () => {
   if (isReloading) return;
@@ -38,7 +43,7 @@ const ignore = () => {};
 
 let asked: Promise<unknown> | null = null;
 /** Asks the server whether it is there, and which version it has. */
-const askServer = (): Promise<unknown> => {
+export const askServer = (): Promise<unknown> => {
   asked ??= api.get('/api/health', { timeout: 4000 }).finally(() => {
     asked = null;
   });
@@ -53,6 +58,7 @@ const ensureReturn = async (): Promise<unknown> => navigator.serviceWorker?.cont
 
 const switchOver = () => {
   sessionStorage.setItem(RELOADED_FOR, newest);
+  isWanted = true;
   // With a waiting service worker the reload follows on controllerchange.
   if (registration?.waiting) registration.waiting.postMessage('activate');
   else reload();
@@ -82,11 +88,20 @@ const onReturn = () => {
 /** A part of the app that is loaded later is missing. Only a new version is a reason to reload, not a lost connection. */
 const onMissingPart = () => void askServer().then(() => newest !== __VERSION__ && mayReload() && switchOver(), ignore);
 
+/**
+ * The browser has stored the app anew. In WebKit a renewed certificate of the address is reason enough for that, so the
+ * version of the server decides. It comes with every answer.
+ */
+const offer = () => {
+  if (newest === __VERSION__) askServer().catch(ignore);
+  else updateReady.set(true);
+};
+
 const follow = (worker: ServiceWorker | null) =>
   worker?.addEventListener('statechange', () => {
     const { controller } = navigator.serviceWorker;
     // In WebKit the first worker can be in control already. It is not a new version.
-    if (worker.state === 'installed' && controller && controller !== worker) updateReady.set(true);
+    if (worker.state === 'installed' && controller && controller !== worker) offer();
   });
 
 export const startUpdates = async (): Promise<void> => {
@@ -95,7 +110,7 @@ export const startUpdates = async (): Promise<void> => {
   serverVersion.on((version) => {
     if (version === __VERSION__ || version === newest) return;
     newest = version;
-    if (registration) {
+    if (registration && !registration.waiting) {
       lastCheck = 0;
       void check();
     } else updateReady.set(true);
@@ -108,12 +123,14 @@ export const startUpdates = async (): Promise<void> => {
   // The first installation takes over the page it came with. Every change after that means another version.
   let isControlled = navigator.serviceWorker.controller !== null;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (isControlled) reload();
-    isControlled = true;
+    // It happens in all windows at once. What is open or typed in the others must not get lost.
+    if (!isControlled) isControlled = true;
+    else if (isWanted || isQuiet()) reload();
+    else updateReady.set(true);
   });
   registration = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => undefined);
   if (!registration) return;
-  if (registration.waiting && isControlled) updateReady.set(true);
+  if (registration.waiting && isControlled) offer();
   follow(registration.installing);
   registration.addEventListener('updatefound', () => follow(registration?.installing ?? null));
 };

@@ -39,9 +39,12 @@ const start = async ({ isControlled }: { isControlled: boolean }) => {
   };
   Object.defineProperty(navigator, 'serviceWorker', { value: container, configurable: true });
   vi.stubEnv('PROD', true);
+  let served = __VERSION__;
+  vi.stubGlobal('fetch', async () => Response.json({}, { headers: { 'x-kartei-version': served } }));
   onTestFinished(() => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
   const app = await load();
   return {
@@ -56,15 +59,16 @@ const start = async ({ isControlled }: { isControlled: boolean }) => {
       container.controller = worker;
       worker.dispatchEvent(new Event('statechange'));
     },
-    /** The server says it has this version, and the browser has stored another one than it runs. */
-    deploy: (version: string) => {
-      app.serverVersion.emit(version);
+    /** The server has this version now, and the browser has stored a file for it that is not the one in use. */
+    deploy: async (version: string) => {
+      served = version;
       const worker: Worker = Object.assign(new EventTarget(), { state: 'installing', postMessage: takeOver });
       registration.installing = worker;
       registration.dispatchEvent(new Event('updatefound'));
       worker.state = 'installed';
       registration.waiting = worker;
       worker.dispatchEvent(new Event('statechange'));
+      await new Promise((resolve) => setTimeout(resolve));
     },
   };
 };
@@ -73,7 +77,7 @@ beforeEach(() => sessionStorage.clear());
 
 test('a new version is offered at once and loads by itself when one comes back to the app', async () => {
   const app = await start({ isControlled: true });
-  app.deploy('1.1.0');
+  await app.deploy('1.1.0');
   expect(app.updateReady.get()).toBe(true);
   expect(app.reload).not.toHaveBeenCalled();
   await app.comeBack();
@@ -82,7 +86,7 @@ test('a new version is offered at once and loads by itself when one comes back t
 
 test('it waits while a sheet is open, while somebody types and while a task is not finished', async () => {
   const app = await start({ isControlled: true });
-  app.deploy('1.1.0');
+  await app.deploy('1.1.0');
   const sheet = document.body.appendChild(document.createElement('div'));
   sheet.setAttribute('role', 'dialog');
   await app.comeBack();
@@ -99,11 +103,39 @@ test('it waits while a sheet is open, while somebody types and while a task is n
   expect(app.reload).toHaveBeenCalledTimes(1);
 });
 
+test('a version loaded in another window waits here for an open form and for typed text', async () => {
+  const app = await start({ isControlled: true });
+  onTestFinished(() => document.body.replaceChildren());
+  const sheet = document.body.appendChild(document.createElement('div'));
+  sheet.setAttribute('role', 'dialog');
+  app.takeOver();
+  expect(app.reload).not.toHaveBeenCalled();
+  expect(app.updateReady.get()).toBe(true);
+  sheet.remove();
+  const search = document.body.appendChild(document.createElement('input'));
+  Object.assign(search, { type: 'search', value: 'Glurak' });
+  app.takeOver();
+  await app.comeBack();
+  expect(app.reload).not.toHaveBeenCalled();
+  search.value = '';
+  await app.comeBack();
+  expect(app.reload).toHaveBeenCalledTimes(1);
+});
+
+test('who asks for the new version gets it, also with a field in use', async () => {
+  const app = await start({ isControlled: true });
+  onTestFinished(() => document.body.replaceChildren());
+  await app.deploy('1.1.0');
+  document.body.appendChild(document.createElement('input')).focus();
+  await app.applyUpdate();
+  expect(app.reload).toHaveBeenCalledTimes(1);
+});
+
 test('the first installation leaves the page alone, an update after it does not', async () => {
   const app = await start({ isControlled: false });
   app.takeOver();
   expect(app.reload).not.toHaveBeenCalled();
-  app.deploy('1.1.0');
+  await app.deploy('1.1.0');
   await app.applyUpdate();
   expect(app.reload).toHaveBeenCalledTimes(1);
 });
@@ -114,22 +146,30 @@ test('the first installation is no new version', async () => {
   expect(app.updateReady.get()).toBe(false);
 });
 
-test('the version after one that was loaded this way loads as well, even if only the browser knows about it', async () => {
+test('the version after one that was loaded this way loads as well', async () => {
   sessionStorage.setItem('kartei-reloaded-for', __VERSION__);
   const app = await start({ isControlled: true });
-  app.deploy(__VERSION__);
+  await app.deploy('1.1.0');
   await app.comeBack();
   expect(app.reload).toHaveBeenCalledTimes(1);
 });
 
+test('the same version stored anew is no news, as after the certificate of the address was renewed', async () => {
+  const app = await start({ isControlled: true });
+  await app.deploy(__VERSION__);
+  expect(app.updateReady.get()).toBe(false);
+  await app.comeBack();
+  expect(app.reload).not.toHaveBeenCalled();
+});
+
 test('a version that does not arrive is not loaded again and again', async () => {
   const before = await start({ isControlled: true });
-  before.deploy('1.1.0');
+  await before.deploy('1.1.0');
   await before.comeBack();
   // The page starts anew and is still the old version.
   const after = await start({ isControlled: true });
   after.reload.mockClear();
-  after.deploy('1.1.0');
+  await after.deploy('1.1.0');
   await after.comeBack();
   expect(after.reload).not.toHaveBeenCalled();
   await after.applyUpdate();

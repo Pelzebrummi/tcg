@@ -12,7 +12,7 @@ export default defineConfig({
         },
       },
       {
-        define: { __VERSION__: '"1.0.0"' },
+        define: { __VERSION__: '"1.0.0"', __DATA_SHAPE__: '"shape of the tests"' },
         test: {
           name: 'web',
           environment: 'happy-dom',

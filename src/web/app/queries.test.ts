@@ -87,7 +87,7 @@ test('an answer from before the change does not bring the old value back', async
 test('deductions change values, so the collection and its history are fetched again', async () => {
   fakeServer({ 'PATCH /api/settings': saving() });
   start();
-  queryClient.setQueryData(collectionQuery.queryKey, { day: '2026-12-29', rows: [], etag: null });
+  queryClient.setQueryData(collectionQuery.queryKey, { rows: [], etag: null });
   queryClient.setQueryData(historyQuery(null).queryKey, []);
   const outdated = () =>
     [collectionQuery.queryKey, historyQuery(null).queryKey].map((key) => queryClient.getQueryState(key)!.isInvalidated);

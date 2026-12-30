@@ -11,10 +11,15 @@ import type {
   ScanInfo,
   Settings,
   Status,
+  ValueChange,
 } from '#shared/api.ts';
 import type { CollectionRow, PrintDetail } from '#shared/card.ts';
+import type { Day } from '#shared/days.ts';
 import type { GameMeta } from '#shared/game.ts';
 import { api, send, withQuery } from './api.ts';
+import { forgetScreens } from './memory.ts';
+import { useStore } from './store.ts';
+import { unansweredChanges, withChanges } from './unanswered.ts';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,6 +35,10 @@ export const queryClient = new QueryClient({
 const offline = { meta: { offline: true }, gcTime: Number.POSITIVE_INFINITY } as const;
 const STORE = 'kartei-cache';
 
+/** The storage of iOS sometimes never answers. Nobody waits for it longer than two seconds. */
+export const inTime = <T>(answer: Promise<T>): Promise<T | undefined> =>
+  Promise.race([answer, new Promise<undefined>((resolve) => setTimeout(resolve, 2000))]).catch(() => undefined);
+
 /** Writes at most every two seconds, because a large collection takes a moment to store. */
 export const createPersister = (delay = 2000): Persister => {
   let latest: PersistedClient | undefined;
@@ -41,15 +50,17 @@ export const createPersister = (delay = 2000): Persister => {
   };
   return {
     persistClient: (client) => {
+      // An app without any data yet must not replace a copy that was only too slow to be read.
+      if (client.clientState.queries.length === 0) return;
       latest = client;
       timer ??= setTimeout(write, delay);
     },
-    restoreClient: () => get<PersistedClient>(STORE).catch(() => undefined),
+    restoreClient: () => inTime(get<PersistedClient>(STORE)),
     removeClient: () => {
       clearTimeout(timer);
       timer = undefined;
       latest = undefined;
-      return del(STORE).catch(() => {});
+      return inTime(del(STORE));
     },
   };
 };
@@ -59,15 +70,17 @@ export const persister = createPersister();
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister,
   maxAge: Number.POSITIVE_INFINITY,
-  // Raise the number when the shape of stored answers changes.
-  buster: '1',
+  // A copy from before an update that changed the answers of the server is not read.
+  buster: __DATA_SHAPE__,
   dehydrateOptions: {
-    shouldDehydrateQuery: (query) => query.meta?.offline === true && query.state.status === 'success',
+    // A query whose refresh has failed counts as failed, but the data it still has is all the next start may get.
+    shouldDehydrateQuery: (query) => query.meta?.offline === true && query.state.data !== undefined,
   },
 };
 
 /** Forgets everything about the person who was signed in. */
 export const forgetEverything = async (): Promise<void> => {
+  forgetScreens();
   queryClient.clear();
   await persister.removeClient();
   if ('caches' in window)
@@ -116,6 +129,13 @@ export const historyQuery = (entryIds: number[] | null) =>
       return (await api.post<{ points: HistoryPoint[] }>('/api/history', body, { signal, repeatable: true })).points;
     },
     ...(entryIds === null ? offline : {}),
+  });
+
+/** What has changed the value of the collection since a day. Out of date as soon as the history is. */
+export const valueChangeQuery = (from: Day) =>
+  queryOptions({
+    queryKey: ['history', 'change', from],
+    queryFn: ({ signal }) => api.get<ValueChange>(withQuery('/api/history/change', { from }), { signal }),
   });
 
 /** Everything about one card of the catalogue. */
@@ -172,11 +192,11 @@ export const useGame = (id: string): GameMeta => {
 const unknownGame = (id: string): GameMeta => ({
   id,
   name: id,
-  short: id,
   languages: [],
   facets: [],
   categories: {},
   attribution: [],
+  requests: [],
   notice: '',
 });
 
@@ -212,7 +232,7 @@ export const saveSettings = async (change: SettingsChange): Promise<void> => {
   unanswered.push(change);
   showSettings();
   // One after the other, so that the last choice is also the last one on the server.
-  const request = lastRequest.then(() => api.patch<Settings>('/api/settings', change));
+  const request = lastRequest.then(() => api.patch<Settings>('/api/settings', change, { repeatable: true }));
   lastRequest = request.catch(() => {});
   try {
     confirmed = await request;
@@ -240,8 +260,9 @@ export interface CollectionState {
 
 export const useCollection = (): CollectionState => {
   const { data, error, dataUpdatedAt, refetch } = useQuery(collectionQuery);
+  const changes = useStore(unansweredChanges);
   return {
-    rows: data?.rows ?? NO_ROWS,
+    rows: withChanges(data?.rows ?? NO_ROWS, changes),
     isLoaded: data !== undefined,
     error,
     updatedAt: dataUpdatedAt ? new Date(dataUpdatedAt) : null,

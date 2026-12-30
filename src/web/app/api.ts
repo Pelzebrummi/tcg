@@ -26,7 +26,10 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Milliseconds until the request counts as failed. */
   timeout?: number;
-  /** Send again after a lost connection. Always on for reading; for writing only when repeating it is harmless. */
+  /**
+   * Send again after a lost connection. Always on for reading; for writing only when repeating it is harmless. Changes
+   * of the collection are: the server knows them again by the header idempotency-key.
+   */
   repeatable?: boolean;
   /** The browser delivers it even if the page is closed meanwhile. Only for small bodies, 64 KB are the limit. */
   keepalive?: boolean;
@@ -34,6 +37,10 @@ export interface RequestOptions {
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Also works over plain HTTP, where crypto.randomUUID does not exist. */
+export const newRequestId = (): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /** The sign-in page in front of Kartei lets the browser through but not the app. */
 let isShutOut = false;
@@ -66,6 +73,7 @@ export const send = async (method: string, path: string, options: RequestOptions
   const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
   const raw = body instanceof Blob;
   if (body !== undefined) headers['content-type'] = raw ? body.type : 'application/json';
+  if (repeatable && method !== 'GET') headers['idempotency-key'] = newRequestId();
   const init: RequestInit = {
     method,
     headers,
@@ -140,6 +148,17 @@ export const withQuery = (path: string, values: Record<string, string | number |
   const text = query.toString();
   return text ? `${path}?${text}` : path;
 };
+
+/**
+ * Kartei has looked at the request and said no. After any other failure it may have been carried out all the same: the
+ * answer got lost, or a proxy has spoken for a server that is just starting.
+ */
+export const isRefused = (error: unknown): boolean =>
+  error instanceof ApiFailure &&
+  error.status >= 400 &&
+  error.status < 500 &&
+  error.status !== 401 &&
+  error.code !== 'unknown';
 
 /** What to tell the person about any error. */
 export const messageOf = (error: unknown): string =>

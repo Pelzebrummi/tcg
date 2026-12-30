@@ -57,7 +57,6 @@ const bootstrap: Bootstrap = {
     {
       id: 'pokemon',
       name: 'Pokémon',
-      short: 'PKM',
       languages: [
         { code: 'de', name: 'Deutsch', short: 'DE' },
         { code: 'ja', name: 'Japanisch', short: 'JP' },
@@ -65,10 +64,10 @@ const bootstrap: Bootstrap = {
       facets: [],
       categories: {},
       attribution: [],
+      requests: [],
       notice: '',
     },
   ],
-  version: '1.0.0',
 };
 
 const RANGES = { '30': '30 Tage', '90': '90 Tage', '365': '1 Jahr', all: 'Alles' } as const;

@@ -1,5 +1,5 @@
 import { CaretLeftIcon } from '@phosphor-icons/react/CaretLeft';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { router } from '../app/router.ts';
 import { useWide } from '../app/screen.ts';
 import { cx } from './cx.ts';
@@ -33,6 +33,61 @@ const measurePinned = (part: HTMLDivElement) => {
   };
 };
 
+/** For so long, content that arrives late may still lead back to where one was. */
+const PATIENCE_MS = 8000;
+const TOUCHES = ['pointerdown', 'wheel', 'keydown'] as const;
+
+/** Calls `end` when that time is over, at the first touch or when the function it returns is called. */
+const patiently = (end: () => void): (() => void) => {
+  const stop = () => {
+    clearTimeout(limit);
+    for (const type of TOUCHES) removeEventListener(type, stop);
+    end();
+  };
+  const limit = setTimeout(stop, PATIENCE_MS);
+  for (const type of TOUCHES) addEventListener(type, stop, { passive: true });
+  return stop;
+};
+
+/**
+ * Goes on scrolling to where one was while the page is still too short for that. What comes from the server is only
+ * there a moment later, for example after iOS has thrown the page out of memory.
+ */
+const reachPlace = (screen: HTMLElement) => {
+  const top = router.scrollOf(router.place());
+  if (top === 0) return;
+  const root = document.documentElement;
+  let wasShort = false;
+  const observer = new ResizeObserver(() => {
+    if (wasShort) window.scrollTo(0, top);
+    wasShort = root.scrollHeight - root.clientHeight < top;
+    if (!wasShort) stop();
+  });
+  const stop = patiently(() => observer.disconnect());
+  observer.observe(screen);
+  return stop;
+};
+
+/**
+ * Puts the focus on the title of a new screen, which screen readers then announce. Back on a screen one goes on at the
+ * link one has followed. In a long list that is only there once its lines are drawn.
+ */
+const focusStart = (screen: HTMLElement, title: HTMLElement) => {
+  const last = router.openedFrom(router.place());
+  const find = () => last !== undefined && screen.querySelector<HTMLElement>(`a[href="${CSS.escape(last)}"]`);
+  const link = find();
+  (link || title).focus({ preventScroll: true });
+  if (link || last === undefined) return;
+  const observer = new MutationObserver(() => {
+    const late = document.activeElement === title && find();
+    if (late) late.focus({ preventScroll: true });
+    if (document.activeElement !== title) stop();
+  });
+  const stop = patiently(() => observer.disconnect());
+  observer.observe(screen, { childList: true, subtree: true });
+  return stop;
+};
+
 /**
  * Frame of every screen: title bar, large title and content. On the phone the large title moves into the bar while
  * scrolling, as in the apps of iOS. The page itself scrolls, so a tap on the status bar leads back to the top.
@@ -49,11 +104,16 @@ export const Screen = ({ title, back, actions, pinned, width = 'full', children 
     document.title = title === 'Kartei' ? title : `${title} – Kartei`;
   }, [title]);
 
+  useLayoutEffect(() => {
+    // Loading the page anew has scrolled it to the top.
+    if (screensShown === 0) window.scrollTo(0, router.scrollOf(router.place()));
+    return reachPlace(screen.current!);
+  }, []);
+
   useEffect(() => {
-    // Screen readers announce the new screen. At the start of the app the focus stays where the browser puts it, and a
-    // field with autoFocus keeps it.
-    const isNew = screensShown++ > 0 && !screen.current?.contains(document.activeElement);
-    if (isNew) heading.current?.focus({ preventScroll: true });
+    // At the start of the app the focus stays where the browser puts it, and a field with autoFocus keeps it.
+    const isNew = screensShown++ > 0 && !screen.current!.contains(document.activeElement);
+    if (isNew) return focusStart(screen.current!, heading.current!);
   }, []);
 
   useEffect(() => {

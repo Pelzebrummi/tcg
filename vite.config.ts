@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -5,6 +6,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 const build = process.env.KARTEI_BUILD;
+/** The files that describe what the app keeps of the server's answers for the next start. */
+const shapes = ['api', 'card', 'game', 'report/config'].map((name) =>
+  readFileSync(`src/shared/${name}.ts`, 'utf8').replaceAll('\r', ''),
+);
 
 export default defineConfig({
   root: 'src/web',
@@ -13,8 +18,11 @@ export default defineConfig({
     port: 5173, // The server compares the address the browser used with its own, so the host stays as it is.
     proxy: { '/api': { target: `http://localhost:${process.env.KARTEI_PORT ?? 4280}`, changeOrigin: false } },
   },
-  // Must read exactly like the version in src/server/config.ts, because the app compares the two.
-  define: { __VERSION__: JSON.stringify(build ? `${version}+${build.slice(0, 7)}` : version) },
+  define: {
+    // Must read exactly like the version in src/server/config.ts, because the app compares the two.
+    __VERSION__: JSON.stringify(build ? `${version}+${build.slice(0, 7)}` : version),
+    __DATA_SHAPE__: JSON.stringify(createHash('sha256').update(shapes.join()).digest('hex').slice(0, 12)),
+  },
   plugins: [
     react(),
     VitePWA({

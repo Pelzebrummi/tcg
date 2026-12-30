@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test, vi } from 'vitest';
+import { useState } from 'react';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { router, useSheet } from '../app/router.ts';
 import { SearchField } from './fields.tsx';
 import { ConfirmSheet, Sheet } from './Sheet.tsx';
@@ -42,6 +43,45 @@ test('a press beside the sheet closes it, but not the second click of a double c
   await user.click(document.body);
   clock.mockRestore();
   await waitFor(() => expect(router.place().sheets).toHaveLength(0));
+});
+
+const Draft = ({ name }: { name: string }) => {
+  const [draft] = useState(name);
+  return <p>Karte {draft}</p>;
+};
+
+const Add = () => {
+  const sheet = useSheet<{ name: string }>('add');
+  return (
+    <>
+      <button type="button" onClick={() => sheet.open({ name: 'Glurak' })}>
+        Glurak
+      </button>
+      <button type="button" onClick={() => sheet.open({ name: 'Bauz' })}>
+        Bauz
+      </button>
+      <Sheet sheet={sheet} title="Hinzufügen">
+        {({ name }) => <Draft name={name} />}
+      </Sheet>
+    </>
+  );
+};
+
+test('opened for another card while it still slides out, a sheet starts anew', async () => {
+  // As in a browser: it stays on screen until its movement is over.
+  Object.assign(Element.prototype, { getAnimations: () => [{ finished: new Promise(() => {}) }] });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'getAnimations');
+    router.closeSheet();
+  });
+  render(<Add />);
+  fireEvent.click(screen.getByText('Glurak'));
+  await screen.findByText('Karte Glurak');
+  act(() => router.closeSheet());
+  await waitFor(() => expect(router.place().sheets).toHaveLength(0));
+  expect(screen.getByText('Karte Glurak')).toBeTruthy();
+  fireEvent.click(screen.getByText('Bauz'));
+  expect(await screen.findByText('Karte Bauz')).toBeTruthy();
 });
 
 const Steps = () => {

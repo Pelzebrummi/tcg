@@ -40,7 +40,6 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .tabs .tab {
   position: relative;
@@ -50,7 +49,8 @@
   gap: 1px;
   height: 100%;
   border-radius: 0 0 12px 12px;
-  font-size: 0.66rem;
+  /* No larger than the width of a tab and the height of the bar allow, whatever text size is set in iOS. */
+  font-size: min(0.66rem, 3.1vw, 15px);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -86,11 +86,13 @@
 /* Bars and messages at the bottom of a screen make room for this line. */
 .bottom .offline {
   overflow: hidden;
+  font-size: var(--size-offline);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 :root:has(.bottom .offline) {
-  --bottom-inset: calc(var(--bar) + 1.35 * var(--size-small) + 10px + env(safe-area-inset-bottom, 0px));
+  --size-offline: min(var(--size-small), 18px, 5.1vw);
+  --bottom-inset: calc(var(--bar) + 1.35 * var(--size-offline) + 10px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ---- Desktop: dividers in a card box, the active one is part of the page ------------------------------------------ */

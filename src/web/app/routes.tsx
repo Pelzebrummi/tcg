@@ -5,7 +5,7 @@ type Screen = ComponentType<Params>;
 
 export interface Route {
   path: string;
-  /** Tab that is marked when the app was started with this address. */
+  /** Tab that is marked when the app was started with an address that is no tab itself. */
   tab: string;
   load: () => Promise<void>;
   /** To be called when the screen could not be fetched. For React it has failed for good, now the next visit tries again. */

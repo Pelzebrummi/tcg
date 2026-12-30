@@ -16,6 +16,7 @@ import { EmptyState, Waiting } from '../ui/states.tsx';
 import { toast } from '../ui/Toaster.tsx';
 import { useAction } from './action.ts';
 import { connection, signInNeeded } from './api.ts';
+import { forgetScreens } from './memory.ts';
 import { BootstrapContext, forgetEverything, useCollection } from './queries.ts';
 import { matchPath, type Params, router, usePlace } from './router.ts';
 import { ROUTES, type Route, RouteScreen } from './routes.tsx';
@@ -46,9 +47,14 @@ const Navigation = ({ active, wide, user }: { active: string | null; wide: boole
   const open = (event: MouseEvent, path: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
+    if (wide) {
+      router.tab(path);
+      return;
+    }
+    const isCamera = path === '/scannen';
     // The camera may only be started in a tap.
-    if (path === '/scannen' && !wide) startWithTab();
-    router.tab(path);
+    if (isCamera) startWithTab();
+    router.switchTab(path, isCamera);
   };
   return (
     <nav className={wide ? css.side : css.tabs} aria-label="Bereiche">
@@ -131,6 +137,8 @@ class Boundary extends Component<{ children: ReactNode; onFail?: () => void }, {
     return { failed: true };
   }
   override componentDidCatch() {
+    // What the screen remembers may be the reason. Loading the app anew would bring it back.
+    forgetScreens();
     this.props.onFail?.();
   }
   override render() {
@@ -143,6 +151,8 @@ export const Shell = ({ bootstrap }: { bootstrap: Bootstrap }) => {
   const wide = useWide();
   const hasUpdate = useStore(updateReady);
   const found = findRoute(place.path);
+  const root = place.below[0]?.path ?? place.path;
+  const active = TABS.some(({ path }) => path === root) ? root : (found?.route.tab ?? null);
   useSecondTapGuard();
 
   useEffect(() => {
@@ -180,7 +190,7 @@ export const Shell = ({ bootstrap }: { bootstrap: Bootstrap }) => {
   return (
     <BootstrapContext value={bootstrap}>
       <div className={cx(css.shell, wide && css.wide)}>
-        {wide && <Navigation active={place.tab ?? found?.route.tab ?? null} wide user={bootstrap.user.name} />}
+        {wide && <Navigation active={active} wide user={bootstrap.user.name} />}
         <CameraView isShown={place.path === '/scannen' && !wide} />
         <main>
           <Boundary key={place.key} onFail={found?.route.renew}>
@@ -200,7 +210,7 @@ export const Shell = ({ bootstrap }: { bootstrap: Bootstrap }) => {
         {!wide && (
           <div className={css.bottom}>
             <Offline />
-            <Navigation active={place.tab ?? found?.route.tab ?? null} wide={false} user={bootstrap.user.name} />
+            <Navigation active={active} wide={false} user={bootstrap.user.name} />
           </div>
         )}
       </div>
