@@ -26,9 +26,11 @@ const syncFolder = (dir: string): void => {
   }
 };
 
+const partOf = (file: string): string => `${file}.${randomBytes(6).toString('hex')}.part`;
+
 /** Writes a part next to `file` and returns its name. */
 export const writePart = async (file: string, bytes: Buffer): Promise<string> => {
-  const part = `${file}.${randomBytes(6).toString('hex')}.part`;
+  const part = partOf(file);
   try {
     const handle = await open(part, 'wx');
     try {
@@ -51,14 +53,20 @@ export const finishPart = (part: string, file: string): void => {
 };
 
 export const copyPhoto = (from: string, to: string): void => {
-  copyFileSync(from, to);
-  const fd = openSync(to, 'r+');
+  const part = partOf(to);
   try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
+    copyFileSync(from, part);
+    const fd = openSync(part, 'r+');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    finishPart(part, to);
+  } catch (error) {
+    dropFile(part);
+    throw error;
   }
-  syncFolder(path.dirname(to));
 };
 
 /** Removes a file nobody needs any more. What cannot be removed now is left to tidy(). */

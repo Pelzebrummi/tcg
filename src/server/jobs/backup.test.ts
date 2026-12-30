@@ -81,3 +81,16 @@ test('finds the newest copy this version can open, also after two updates that c
   rmSync(ctx.paths.backups, { recursive: true });
   expect(usableCopy(ctx.paths, TODAY)).toBeNull();
 });
+
+test('finds a copy also while the clock is wrong', () => {
+  const copy = (name: string) => writeFileSync(path.join(ctx.paths.backups, name), ctx.db.serialize());
+  for (const day of ['2026-12-26', '2026-12-28', '2031-01-01']) copy(`kartei-${day}.db`);
+  expect(usableCopy(ctx.paths, TODAY)).toBe('kartei-2026-12-28.db');
+  for (const name of files().slice(0, 2)) rmSync(path.join(ctx.paths.backups, name));
+  expect(usableCopy(ctx.paths, TODAY)).toBe('kartei-2031-01-01.db');
+  // After a power cut a server can begin in the year 2015.
+  copy('kartei-2026-12-28.db');
+  rmSync(path.join(ctx.paths.backups, 'kartei-2031-01-01.db'));
+  copy('kartei-2026-12-26.db');
+  expect(usableCopy(ctx.paths, '2015-01-01')).toBe('kartei-2026-12-28.db');
+});

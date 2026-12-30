@@ -23,8 +23,17 @@ const write = (dir: string, name: string, hours: number) => {
   writeFileSync(file, 'x');
   utimesSync(file, time, time);
 };
-/** Tidies up so many days after today. */
-const tidyIn = (days: number) => tidy({ ...server.ctx, now: () => new Date(NOW.getTime() + days * DAY) });
+const after = (days: number) => new Date(NOW.getTime() + days * DAY);
+/** The daily tasks have run at a time. */
+const worked = (time: Date) =>
+  server.ctx.db
+    .prepare(`INSERT OR REPLACE INTO main.job (id, state, finished_at) VALUES ('backup', 'done', ?)`)
+    .run(time.toISOString());
+/** Tidies up so many days after today, on a server that has been running since. */
+const tidyIn = (days: number) => {
+  worked(after(days - 1));
+  tidy({ ...server.ctx, now: () => after(days) });
+};
 /** What lies in the folders of the photos, without the ending. */
 const folders = () => {
   const { scans, photos, oldPhotos } = server.ctx.paths;
@@ -51,6 +60,27 @@ test('a photo nobody mentions goes 30 days after it was found, a part after an h
   expect(folders().old).toEqual(['2', '5']);
   tidyIn(31);
   expect(folders()).toEqual({ ...kept, old: [] });
+});
+
+test('a wrong clock does not cost a photo that waits for another database', () => {
+  const at = (time: Date) => tidy({ ...server.ctx, now: () => time });
+  write(server.ctx.paths.photos, `${idOf(1)}.jpg`, 0);
+  // After a power cut a server may begin in the year 2015 until the network has told it the time.
+  worked(after(0));
+  at(new Date('2015-01-01T00:00:10Z'));
+  expect(folders().old).toEqual(['1']);
+  tidyIn(1);
+  expect(folders().old).toEqual(['1']);
+  // One start with a clock far ahead. The day after shows whether it was right.
+  at(after(400));
+  expect(folders().old).toEqual(['1']);
+  tidyIn(2);
+  expect(folders().old).toEqual(['1']);
+  // The server was off for so long. Then the photo goes a day later.
+  at(after(60));
+  expect(folders().old).toEqual(['1']);
+  tidyIn(61);
+  expect(folders().old).toEqual([]);
 });
 
 test('another database does not cost a photo: what is missing comes back', async () => {

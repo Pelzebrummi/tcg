@@ -12,8 +12,8 @@ import { JobError } from './errors.ts';
 const DAILY = /^kartei-(\d{4}-\d{2}-\d{2})\.db$/;
 const BEFORE_UPDATE = /^vor-update-(\d{4}-\d{2}-\d{2})T\d{2}-\d{2}-\d{2}-\d{3}Z\.db$/;
 
-/** Newest first. A day that is still to come was written with a wrong clock and does not count. */
-const copiesOf = (dir: string, kind: RegExp, today: Day): { name: string; day: Day }[] => {
+/** Newest first. */
+const copiesOf = (dir: string, kind: RegExp): { name: string; day: Day }[] => {
   let names: string[] = [];
   try {
     names = readdirSync(dir).sort().reverse();
@@ -22,13 +22,16 @@ const copiesOf = (dir: string, kind: RegExp, today: Day): { name: string; day: D
   }
   return names.flatMap((name) => {
     const day = kind.exec(name)?.[1];
-    return day && day <= today ? { name, day } : [];
+    return day ? { name, day } : [];
   });
 };
 
+/** Without days that are still to come, because those were written with a wrong clock. */
+const copiesUntil = (today: Day, dir: string, kind: RegExp) => copiesOf(dir, kind).filter(({ day }) => day <= today);
+
 /** Day of the newest daily backup. */
 export const lastBackup = ({ backups }: Paths, today: Day): Day | null =>
-  copiesOf(backups, DAILY, today)[0]?.day ?? null;
+  copiesUntil(today, backups, DAILY)[0]?.day ?? null;
 
 /** Whether this version of the app can go on with a copy. */
 const isUsable = (file: string): boolean => {
@@ -48,10 +51,12 @@ const isUsable = (file: string): boolean => {
 
 /** Name of the newest copy this version of the app can go on with, null when there is none. */
 export const usableCopy = ({ backups }: Paths, today: Day): string | null => {
-  const copies = [...copiesOf(backups, BEFORE_UPDATE, today), ...copiesOf(backups, DAILY, today)];
+  const copies = [...copiesOf(backups, BEFORE_UPDATE), ...copiesOf(backups, DAILY)];
+  // Days that are still to come go last: the clock was wrong when they were written, or it is wrong now.
+  const isToCome = (day: Day) => Number(day > today);
   // By day, because weeks after an update last night's copy is the better one. Of the same day, the one from before the
   // update stays first: it holds what was added since the night.
-  copies.sort((a, b) => b.day.localeCompare(a.day));
+  copies.sort((a, b) => isToCome(a.day) - isToCome(b.day) || b.day.localeCompare(a.day));
   return copies.find(({ name }) => isUsable(path.join(backups, name)))?.name ?? null;
 };
 
@@ -68,8 +73,8 @@ export const runBackup = (
     }
   });
   const old = [
-    ...copiesOf(paths.backups, DAILY, day).slice(14),
-    ...copiesOf(paths.backups, BEFORE_UPDATE, day).slice(5),
+    ...copiesUntil(day, paths.backups, DAILY).slice(14),
+    ...copiesUntil(day, paths.backups, BEFORE_UPDATE).slice(5),
   ];
   for (const { name } of old) rmSync(path.join(paths.backups, name), { force: true });
   return `Sicherung vom ${formatDay(day)} erstellt.`;

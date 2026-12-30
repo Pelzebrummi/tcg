@@ -36,6 +36,9 @@ const dropParts = (dir: string): void => {
  * That nobody mentions a photo does not mean that nobody needs it. After a backup was restored, the database does not
  * know the photos taken since, and they may be the only trace of their cards. So they are put aside for a while, and
  * what the database misses is taken back from there. Only what has just lost its account has to go `atOnce`.
+ *
+ * After a power cut the clock of a server may be years off until the network has told it the time. That must not cost
+ * a photo either.
  */
 export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'>, atOnce = false): void => {
   const { scans, photos, oldPhotos } = paths;
@@ -47,8 +50,9 @@ export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'
     for (const name of photosIn(dir)) {
       if (needed.has(name)) continue;
       const file = path.join(dir, name);
-      // The days count from now, however old the photo is.
-      utimesSync(file, time, time);
+      // The days count from now, however old the photo is. Only a clock that is behind makes it newer than now.
+      const found = new Date(Math.max(time.getTime(), statSync(file).mtimeMs));
+      utimesSync(file, found, found);
       renameSync(file, path.join(oldPhotos, name));
       justFound.add(name);
     }
@@ -56,6 +60,7 @@ export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'
 
   try {
     dropParts(scans);
+    dropParts(photos);
     const forget = db.prepare('DELETE FROM main.scan WHERE closed_at < ? RETURNING id').pluck();
     // Their photos have long been copied to the entries, or nobody wanted to keep them.
     for (const id of forget.all(daysAgo(CLOSED_DAYS).toISOString()) as string[])
@@ -79,9 +84,13 @@ export const tidy = ({ db, paths, now }: Pick<AppContext, 'db' | 'paths' | 'now'
       if (source) copyPhoto(source, path.join(scans, name));
     }
 
+    // When the last job seems to be that long ago as well, the next day's run decides. By then the jobs have worked
+    // again, or the clock is right.
+    const worked = db.prepare('SELECT max(finished_at) FROM main.job').pluck().get() as string | null;
+    const isOff = (worked ?? '') < daysAgo(OLD_DAYS).toISOString();
     for (const name of photosIn(oldPhotos)) {
       const file = path.join(oldPhotos, name);
-      const isOver = atOnce ? justFound.has(name) : statSync(file).mtimeMs < daysAgo(OLD_DAYS).getTime();
+      const isOver = atOnce ? justFound.has(name) : !isOff && statSync(file).mtimeMs < daysAgo(OLD_DAYS).getTime();
       if (isOver) dropFile(file);
     }
   } catch (error) {

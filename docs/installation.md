@@ -77,23 +77,24 @@ Pool (die SSD), nicht hinter die gemeinsamen Freigaben unter `/mnt/user`. Dafür
 Arbeitsspeicher an, und beim nächsten Neustart des Servers ist alles darin weg. Gib im Terminal ein:
 
 ```bash
-df -h /mnt/POOL/appdata
+df -h /mnt/POOL
 ```
 
-Ganz rechts muss ein Pfad stehen, der mit `/mnt/POOL` beginnt. Kommt etwas anderes oder eine Fehlermeldung, stimmt der
-Name nicht.
+Ganz rechts muss `/mnt/POOL` stehen. Steht dort nur `/` oder kommt eine Fehlermeldung, stimmt der Name nicht.
 
 Liegt der Ordner ungünstig, warnt die App unter **Mehr**, **Daten und Preise**, und wenn die ganze Sammlung in Gefahr
 ist, auch oben auf der Übersicht. Mit einem neuen Pfad allein finge Kartei leer an. Kopiere den Ordner deshalb zuerst:
 
 ```bash
 docker stop kartei
+mkdir -p /mnt/POOL/appdata
 docker cp kartei:/config/. /mnt/POOL/appdata/kartei-daten
 ```
 
 Trage dann unter **Edit** bei `/config` den Pfad `/mnt/POOL/appdata/kartei-daten` ein und klicke auf **Apply**, damit
-startet Kartei wieder. Erscheint „Deine Kartei einrichten“, stimmt der Pfad nicht. Lösche den alten Ordner erst, wenn
-alles da ist.
+startet Kartei wieder. Gibt es dort kein Feld dafür, lege es mit **Add another Path, Port, …** an, wie in der Tabelle
+unter [Von Hand](#von-hand). Erscheint „Deine Kartei einrichten“, stimmt der Pfad nicht. Lösche den alten Ordner erst,
+wenn alles da ist.
 
 ## 2. Erstes Konto
 
@@ -200,7 +201,8 @@ Seite zum Anmelden aufrufen.
 1. Öffne die endgültige Adresse mit `https://` in **Safari** und melde dich an. Bei Tailscale muss die Tailscale-App
    eingeschaltet sein.
 2. Tippe auf **Teilen** und dann auf **Zu Home-Bildschirm hinzufügen**, in älteren Versionen **Zum Home-Bildschirm**. Je
-   nach Einstellung von Safari steckt **Teilen** hinter der Taste **Seitenmenü**.
+   nach Einstellung von Safari steckt **Teilen** hinter der Taste **Seitenmenü**. Neuere Versionen zeigen den Eintrag
+   erst, wenn du in der unteren Reihe auf den Pfeil **Mehr anzeigen** tippst.
 3. Lass **Als Web-App öffnen** eingeschaltet, falls iOS danach fragt, und tippe auf **Hinzufügen**.
 4. Öffne Kartei ab jetzt über das neue Symbol, und melde dich an, falls sie danach fragt. Beim Scannen fragt iOS, ob die
    Kamera benutzt werden darf, nach jedem Neustart der App erneut.
