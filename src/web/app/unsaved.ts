@@ -22,6 +22,8 @@ interface Left {
   /** Of the card. */
   name: string;
   message: string;
+  /** It got no answer. */
+  isSent?: boolean;
 }
 
 /** Tells a form from the next one of its kind: the sheet it was opened in, or its screen. */
@@ -29,16 +31,15 @@ const subjectOf = ({ key, sheets }: Place) => sheets.at(-1) ?? key;
 
 /** The form that is opened again. */
 let returning: Left | null = null;
+/** It may not have come after all, because its entry is gone, and the next form is about something else. */
+const isReturning = (form: string) =>
+  returning?.form === form && subjectOf(returning.was) === subjectOf(router.place());
 /** The same for what is around a form on a screen that is still there. */
 export const comingBack = createSignal<Pick<Left, 'form' | 'entered'>>();
 
 /** What was entered in the form before, when it is being brought back. Everything in it starts with that. */
 export const useReturned = <T>(form: string): T | undefined => {
-  const [entered] = useState(() => {
-    // It may not have come after all, because its entry is gone, and the next form is about something else.
-    const isBack = returning?.form === form && subjectOf(returning.was) === subjectOf(router.place());
-    return isBack ? (returning!.entered as T) : undefined;
-  });
+  const [entered] = useState(() => (isReturning(form) ? (returning!.entered as T) : undefined));
   return entered;
 };
 
@@ -67,7 +68,8 @@ beforeSaving.on(() => {
 
 /** Offers to bring a form back. When that does not follow on closing it, the message has to stay for longer. */
 const offer = (left: Left, isLate: boolean, isOver?: () => boolean) => {
-  const text = isUnanswered(left.about) ? 'Kartei hat nicht geantwortet' : left.message;
+  const isSent = isUnanswered(left.about);
+  const text = isSent ? 'Kartei hat nicht geantwortet' : left.message;
   const bringBack = () => {
     forget(({ was }) => was === left.was);
     renewAttempts(left.about);
@@ -76,7 +78,7 @@ const offer = (left: Left, isLate: boolean, isOver?: () => boolean) => {
     router.reopen(left.was);
   };
   const action = { label: 'Zurückholen', run: bringBack };
-  offers.set(action, left);
+  offers.set(action, { ...left, isSent });
   const kind = isLate ? 'error' : 'info';
   toast(left.name ? `${left.name}: ${text}` : text, { kind, action, isKept: true, isOver });
 };
@@ -96,6 +98,8 @@ const saving = createStore<ReadonlySet<unknown>>(new Set());
 export interface FormState {
   /** Everything the form has to start with when it is brought back. A screen of its own keeps that with useKept. */
   entered?: unknown;
+  /** It adds a card, of which another copy may be meant the next time. */
+  isNew?: boolean;
   /** There is something to lose. */
   isChanged: boolean;
   /** Of the card, for a message that comes when the form is long gone. */
@@ -113,15 +117,20 @@ export interface FormState {
  */
 export const useUnsaved = (
   form: string,
-  { entered, isChanged, name, message, about, isOver }: FormState,
+  { entered, isNew, isChanged, name, message, about, isOver }: FormState,
 ): [isSaving: boolean, run: (save: () => Promise<unknown>) => Promise<void>] => {
   const [was] = useState(router.place);
   const subject = subjectOf(was);
   const isSaving = useStore(saving).has(subject);
+  // Someone wanted it back, even if it is just as it comes.
+  const [isBack] = useState(() => isReturning(form));
   const isSaved = useRef(false);
+  const isSent = useRef(false);
   const isLeft = useRef(false);
   const left: Left = { form, was, entered, about, name, message };
-  const hasSomething = () => !isSaved.current && !isOver?.() && (isChanged || isUnanswered(about));
+  // Another form about the same card may have sent something without an answer. That was said when it was closed.
+  const hasSomething = () =>
+    !isSaved.current && !isOver?.() && (isChanged || isBack || (isSent.current && isUnanswered(about)));
 
   const leave = useEffectEvent((isLate: boolean) => {
     if (hasSomething()) offer(left, isLate, isOver);
@@ -130,8 +139,13 @@ export const useUnsaved = (
     // A screen of its own will still be there.
     if (was.sheets.length > 0 && (hasSomething() || isSaving)) keep(left);
   });
+  const begin = useEffectEvent(() => {
+    // On a screen of its own it can come back filled in after a long time.
+    if (isChanged) renewAttempts(about);
+  });
   useEffect(() => {
     returning = null;
+    begin();
     const stopKeeping = beforeSaving.on(() => hide());
     const stop = router.subscribe(() => {
       const { key, sheets } = router.place();
@@ -155,16 +169,27 @@ export const useUnsaved = (
   const run = async (save: () => Promise<unknown>) => {
     if (saving.get().has(subject)) return;
     saving.set(saving.get().union(new Set([subject])));
+    isSent.current = true;
+    // Closed by now, it is not offered yet, and the page may go before there is an answer.
+    const stopKeeping = beforeSaving.on(() => {
+      if (isLeft.current && was.sheets.length > 0) keep(left);
+    });
+    // It would come back once the message about this one has gone.
+    const isEarlierTry = (other: Left) => {
+      if (other.about.card !== about.card || other.name !== name) return false;
+      // Whether another copy has arrived is still unknown.
+      return !(isNew && other.isSent) || JSON.stringify(other.entered) === JSON.stringify(entered);
+    };
     try {
       await save();
       isSaved.current = true;
-      // An earlier try about the same card would come back once the message about this one has gone.
-      forget((other) => other.was === was || (other.about.card === about.card && other.name === name));
+      forget((other) => other.was === was || isEarlierTry(other));
     } catch (error) {
       if (isOver?.()) return;
       if (isLeft.current || router.place().key !== was.key) offer(left, true, isOver);
       else toast(messageOf(error), { kind: 'error' });
     } finally {
+      stopKeeping();
       saving.set(saving.get().difference(new Set([subject])));
     }
   };

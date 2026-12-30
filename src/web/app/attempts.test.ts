@@ -114,6 +114,18 @@ test('once a later one is saved, nothing before it counts any more', async () =>
   expect(sent).toEqual(['Kiste 7 a', 'Ordner 1 b', 'Kiste 7 c']);
 });
 
+test('an added card only ends what was tried for the same one', async () => {
+  const { sent, send } = track();
+  const add = (stand: string, content: string) => sendOnce({ ...form, stand }, content, send, 60_000);
+  answer.mockRejectedValueOnce(lost);
+  await expect(add('Montag', 'NM')).rejects.toThrow();
+  await add('Dienstag', 'LP');
+  // Whether the first one has arrived is as unknown as before.
+  await add('Mittwoch', 'NM');
+  await add('Mittwoch', 'NM');
+  expect(sent).toEqual(['NM a', 'LP b', 'NM a', 'NM c']);
+});
+
 test('what was refused is over, and the next attempt is a new one', async () => {
   const { sent, send } = track();
   answer.mockRejectedValueOnce(refused);

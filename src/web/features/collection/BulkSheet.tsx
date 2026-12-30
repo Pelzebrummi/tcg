@@ -46,6 +46,7 @@ const PARTS = {
 } as const satisfies Record<string, readonly (keyof Values)[]>;
 type Part = keyof typeof PARTS;
 interface Entered extends Bulk {
+  stand: string;
   on: ReadonlySet<Part>;
   values: Values;
 }
@@ -109,6 +110,7 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
   /** When the last of them was changed. */
   const [stand] = useState(
     () =>
+      again?.stand ??
       rows
         .map(({ updatedAt }) => updatedAt)
         .sort()
@@ -133,7 +135,7 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
   const cards = cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0));
   const about: About = { card: `bulk/${ids}`, stand };
   const [isSaving, run] = useUnsaved('bulk', {
-    entered: { ids, on, values } satisfies Entered,
+    entered: { ids, stand, on, values } satisfies Entered,
     isChanged: on.size > 0,
     name: cards,
     message: 'Änderungen nicht gespeichert',

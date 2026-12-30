@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
@@ -129,6 +129,29 @@ test('a card that has arrived and is already shown stays when the form is used f
   await screen.findByText('1 × Sonderdruck hinzugefügt');
   const sent = server.calls.filter(({ method }) => method === 'POST').map(({ body }) => body.manual?.name);
   expect(sent).toEqual(['Werbekarte', 'Sonderdruck']);
+});
+
+test('a card that got no answer counts once, also when its form is still there much later', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [ADD]: () => new Response('Bad gateway', { status: 502 }) });
+  setCollection([]);
+  const { unmount } = show(<ManualCardScreen />);
+  await user.type(screen.getByLabelText('Name'), 'Werbekarte');
+  await user.click(save());
+  await screen.findByText(/nicht bereit/);
+  // The phone was put away, and iOS has thrown the page out of memory.
+  unmount();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20 * 60_000);
+  onTestFinished(() => now.mockRestore());
+  const card = sampleRow({ name: 'Werbekarte' });
+  setCollection([card]);
+  server.on(ADD, { changeId: 5, rows: [card], removed: [] });
+  show(<ManualCardScreen />);
+  lookAround();
+  await user.click(save());
+  await screen.findByText('1 × Werbekarte war schon hinzugefügt');
+  const [first, again] = server.sent(ADD).map(({ body }) => body.requestId);
+  expect(again).toBe(first);
 });
 
 test('a half-filled form can be brought back after going back, but nothing is said about an empty one', async () => {

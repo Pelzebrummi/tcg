@@ -36,7 +36,7 @@ const lostOf = (card: string) => [...attempts].filter(([id, attempt]) => attempt
 /** Whether Kartei has not answered what this form has sent. */
 export const isUnanswered = ({ card, stand }: About): boolean => lostOf(card).some(([, lost]) => lost.stand === stand);
 
-/** For a form that is brought back: what it has sent is as good as new, however long ago that was. */
+/** For a form that is there again: what it has sent is as good as new, however long ago that was. */
 export const renewAttempts = ({ card }: About): void => {
   for (const [id, attempt] of lostOf(card)) attempts.set(id, { ...attempt, at: Date.now() });
 };
@@ -88,7 +88,9 @@ export const sendOnce = async <T, R extends ChangeResult>(
   const id = again ?? newRequestId();
   attempts.set(id, { ...about, content, at: Date.now() });
   const result = await settle(id, () => send(content, id));
-  for (const [before] of lostOf(about.card)) attempts.delete(before);
+  // Another copy of a new card says nothing about the first one.
+  for (const [before, lost] of lostOf(about.card))
+    if (!lasts || JSON.stringify(lost.content) === text) attempts.delete(before);
   return result;
 };
 

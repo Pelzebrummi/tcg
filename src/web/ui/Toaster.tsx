@@ -7,8 +7,8 @@ import css from './Toaster.module.css';
 export interface ToastOptions {
   /** error stays longer and is read out at once. With an action, a second try, it stays for a minute. */
   kind?: 'info' | 'error';
-  /** With the label "Rückgängig", Ctrl+Z does the same. */
-  action?: { label: string; run: () => void };
+  /** With the label "Rückgängig", Ctrl+Z does the same. The message stays until a promise from `run` is settled. */
+  action?: { label: string; run: () => unknown };
   /** Stays for a minute, too. Not on the phone, where a message lies on top of the list. */
   stays?: boolean;
   /** Without this message something would be lost. When others cover it, it waits below them for up to a minute. */
@@ -25,6 +25,8 @@ interface Toast extends ToastOptions {
   time: number;
   /** When others have covered it, it comes back until then. */
   until: number;
+  /** What its button does is not done yet. */
+  isBusy?: boolean;
 }
 
 const MINUTE = 60_000;
@@ -55,6 +57,15 @@ const drop = (gone: number): void => {
   messages.set(messages.get().filter(comesBack));
 };
 
+/** What the button does says itself how it went. Until then a second tap must not hit the message below this one. */
+const act = ({ id, action }: Toast): void => {
+  const work = action?.run();
+  if (work instanceof Promise) {
+    messages.set(messages.get().map((message) => (message.id === id ? { ...message, isBusy: true } : message)));
+    void work.finally(() => drop(id));
+  } else drop(id);
+};
+
 /** Takes the message with this action away for good, or all of them. */
 export const dismissToast = (action?: ToastOptions['action']): void =>
   messages.set(action ? messages.get().filter((message) => message.action !== action) : []);
@@ -74,12 +85,13 @@ followVisibility(() => {
   else messages.set(messages.get().map((message) => ({ ...message, until: message.until + Date.now() - hiddenAt })));
 });
 
-/** In a text field the same keys take back what was typed there. */
+/** In a text field the same keys take back what was typed there, and in an open form they are meant for that. */
 const isUndo = ({ key, ctrlKey, metaKey, shiftKey, altKey, target }: KeyboardEvent): boolean =>
   (ctrlKey || metaKey) &&
   !shiftKey &&
   !altKey &&
   key.toLowerCase() === 'z' &&
+  !document.querySelector('[role=dialog][data-open]') &&
   !(target instanceof Element && target.matches('input:not([type=checkbox], [type=radio]), textarea'));
 
 const useUndoKeys = (isOn: boolean, undo: () => void): void => {
@@ -97,11 +109,12 @@ const useUndoKeys = (isOn: boolean, undo: () => void): void => {
   }, [isOn]);
 };
 
-const Message = ({ id, text, kind, action, time, until }: Toast) => {
+const Message = ({ message }: { message: Toast }) => {
+  const { id, text, kind, action, time, until, isBusy = false } = message;
   const isHidden = useSyncExternalStore(followVisibility, () => document.hidden);
   const [hasPointer, setHasPointer] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
-  const isHeld = hasPointer || hasFocus || isHidden;
+  const isHeld = hasPointer || hasFocus || isHidden || isBusy;
   // A finger may be after what the message lies on. That must not make it stay for longer and longer.
   const [hasFinger, setHasFinger] = useState(false);
   const follow = (isOn: boolean) => (event: PointerEvent) =>
@@ -119,11 +132,7 @@ const Message = ({ id, text, kind, action, time, until }: Toast) => {
     };
   }, [id, isHeld, hasFinger, time]);
 
-  const act = () => {
-    drop(id);
-    action?.run();
-  };
-  useUndoKeys(action?.label === 'Rückgängig', act);
+  useUndoKeys(action?.label === 'Rückgängig' && !isBusy, () => act(message));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: only waits for whoever is about to press the button
     <div
@@ -136,7 +145,7 @@ const Message = ({ id, text, kind, action, time, until }: Toast) => {
       {kind === 'error' && <WarningIcon size={20} weight="fill" aria-hidden />}
       <span className={css.text}>{text}</span>
       {action && (
-        <button type="button" onClick={act}>
+        <button type="button" aria-disabled={isBusy} onClick={() => isBusy || act(message)}>
           {action.label}
         </button>
       )}
@@ -150,10 +159,10 @@ export const Toaster = () => {
   return (
     <div className={css.place}>
       <div role="status" aria-live="polite">
-        {message && message.kind !== 'error' && <Message key={message.id} {...message} />}
+        {message && message.kind !== 'error' && <Message key={message.id} message={message} />}
       </div>
       <div role="alert" aria-live="assertive">
-        {message?.kind === 'error' && <Message key={message.id} {...message} />}
+        {message?.kind === 'error' && <Message key={message.id} message={message} />}
       </div>
     </div>
   );

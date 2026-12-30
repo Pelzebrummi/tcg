@@ -224,6 +224,23 @@ test('a form that is still being saved is written down, also when it was sent as
   expect(written()).not.toContain('"form":"note"');
 });
 
+test('a form that was closed while it was saving is written down as well until the answer is there', async () => {
+  const { goAway } = onDevice();
+  const { user, field } = await openForm();
+  let arrive = () => {};
+  send.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+  await user.type(field, 'von Tante Erna');
+  await user.click(screen.getByText('Speichern'));
+  act(() => router.closeSheet());
+  await isClosed();
+  await goAway();
+  expect(written()).toContain('von Tante Erna');
+  await act(async () => arrive());
+  expect(written()).not.toContain('von Tante Erna');
+  await goAway();
+  expect(written()).not.toContain('von Tante Erna');
+});
+
 test('a form that is saved while the app is away is not offered any more after a reload', async () => {
   const { goAway } = onDevice();
   const { user, field } = await openForm();

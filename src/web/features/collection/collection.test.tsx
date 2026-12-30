@@ -356,6 +356,33 @@ test('a form that was closed too early can still be brought back while one choos
   expect((await screen.findByLabelText<HTMLInputElement>('Neuer Lagerort')).value).toBe('Ordner 9');
 });
 
+test('a form for several cards that comes back still knows what it has sent, so that all can be taken back', async () => {
+  const CHANGE = 'PATCH /api/entries';
+  const server = fakeServer({ [CHANGE]: new Response('Bad gateway', { status: 502 }) });
+  open(few);
+  press('a', { ctrlKey: true });
+  fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Lagerort' }));
+  fireEvent.change(screen.getByLabelText('Neuer Lagerort'), { target: { value: 'Kiste 7' } });
+  const save = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Speichern' });
+  fireEvent.click(save());
+  await screen.findByText(/nicht bereit/);
+  act(() => router.closeSheet());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  // It had arrived, and the collection shows it.
+  const moved = few.map((card) => ({ ...card, location: 'Kiste 7', updatedAt: '2' }));
+  act(() => setCollection(moved));
+  server.on(CHANGE, { changeId: 5, rows: moved, removed: [] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+  await screen.findByLabelText('Neuer Lagerort');
+  act(() => lookAround());
+  fireEvent.click(save());
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+  const [first, again] = server.sent(CHANGE);
+  // For another id, the server would put them where they are, and there would be nothing to take back.
+  expect(again!.id).toBe(first!.id);
+});
+
 test('several cards can be put back where an attempt without an answer had put them long ago', async () => {
   const CHANGE = 'PATCH /api/entries';
   const server = fakeServer({ [CHANGE]: new Response('Bad gateway', { status: 502 }) });

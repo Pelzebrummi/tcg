@@ -4,6 +4,7 @@ import type { ReportChange, ReportInput, SavedReport } from '#shared/api.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { isSame } from '#shared/report/same.ts';
 import { api, isRefused, messageOf } from '../../app/api.ts';
+import { UNDONE } from '../../app/changes.ts';
 import { queryClient, reportsQuery } from '../../app/queries.ts';
 import { toast } from '../../ui/Toaster.tsx';
 
@@ -35,7 +36,11 @@ const toastWithUndo = (text: string, undo: () => Promise<unknown>): void =>
   toast(text, {
     action: {
       label: 'Rückgängig',
-      run: () => undo().catch((error: unknown) => toast(messageOf(error), { kind: 'error' })),
+      run: () =>
+        undo().then(
+          () => toast(UNDONE),
+          (error: unknown) => toast(messageOf(error), { kind: 'error' }),
+        ),
     },
   });
 

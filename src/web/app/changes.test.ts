@@ -190,17 +190,19 @@ describe('"Rückgängig"', () => {
     server.on(UNDO, { changeId: 8, rows: [row(9)], removed: [] });
     await tap('Erneut versuchen');
     expect(rows()[0]!.id).toBe(9);
+    // Below it may lie the same words about the change before.
+    expect(screen.getByRole('status').textContent).toBe('Rückgängig gemacht');
   });
 
   test.each([
-    ['has arrived after all counts as done', 'already-undone', ''],
+    ['has arrived after all counts as done', 'already-undone', 'Rückgängig gemacht'],
     ['the server refuses is not offered again', 'conflict', 'Zu spät.'],
   ])('that %s', async (_name, code, message) => {
     fakeServer({ [UNDO]: refusal(409, code, 'Zu spät.') });
     show(null);
     act(() => toastWithUndo('Karte 9 gelöscht', { changeId: 7, rows: [], removed: [9] }));
     await tap('Rückgängig');
-    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.getByText(message)).toBeTruthy();
     expect(screen.queryByRole('button')).toBe(null);
   });
 

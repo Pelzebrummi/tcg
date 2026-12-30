@@ -101,6 +101,16 @@ test('Ctrl+Z in a text field takes back what was typed there, and Ctrl+Shift+Z m
   expect(run).toHaveBeenCalledTimes(1);
 });
 
+test('Ctrl+Z means the form as long as one is open', () => {
+  const { unmount } = render(<div role="dialog" data-open="" />);
+  say({ action: undo });
+  expect(pressUndo(document.body)).toBe(true);
+  expect(run).not.toHaveBeenCalled();
+  unmount();
+  pressUndo(document.body);
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
 /** What is on screen, and how long the button is still there. */
 const shown = () => screen.queryByRole('status')?.textContent || screen.queryByRole('alert')?.textContent || null;
 const sayAll = (...messages: [string, ToastOptions?][]) => {
@@ -160,6 +170,22 @@ test('several come back one after the other, the newest first, and each only onc
   fireEvent.click(button());
   expect(shown()).toBe(null);
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+test('a message stays until its action is done, so that a second tap does not hit the one below', async () => {
+  let finish = () => {};
+  const takeBack = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)).then(() => toast('Erledigt')));
+  sayAll(['Evoli geändert', { action: undo }], ['Glurak geändert', { action: { label: 'Rückgängig', run: takeBack } }]);
+  fireEvent.click(button());
+  fireEvent.click(button());
+  pressUndo(document.body);
+  // Also with a slow connection.
+  wait(20);
+  expect(shown()).toBe('Glurak geändertRückgängig');
+  expect(takeBack).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  expect(shown()).toBe('Erledigt');
+  expect(run).not.toHaveBeenCalled();
 });
 
 test('a message can be taken away with its action, also when others cover it', () => {

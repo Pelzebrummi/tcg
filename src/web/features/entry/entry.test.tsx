@@ -4,6 +4,7 @@ import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { NewEntry } from '#shared/api.ts';
 import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
 import { removeEntries } from '../../app/changes.ts';
+import { forgetScreens } from '../../app/memory.ts';
 import { collectionQuery, queryClient } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
 import {
@@ -17,6 +18,7 @@ import {
   show,
 } from '../../testing.tsx';
 import { GRADED_NOTE } from '../../ui/Price.tsx';
+import { dismissToast } from '../../ui/Toaster.tsx';
 import { AddSheet } from './AddSheet.tsx';
 import { type AddRequest, draftOf, editionsOf } from './draft.ts';
 import { type EditRequest, EditSheet } from './EditSheet.tsx';
@@ -72,6 +74,11 @@ describe('values a form starts with', () => {
       variantKey: 'reverse',
       condition: 'EX',
     });
+  });
+
+  test('make the same text, whatever of it was known before', () => {
+    const known = [{}, { lang: 'de' }, { variantKey: 'normal' }, { lang: 'de', variantKey: 'normal', quantity: 1 }];
+    expect(new Set(known.map((chosen) => JSON.stringify(draftOf(german, settings, chosen)))).size).toBe(1);
   });
 
   test('never name a variant or language the card does not have', () => {
@@ -227,6 +234,87 @@ describe('adding a card', () => {
       ['/api/entries', 'NM'],
       ['/api/entries', 'LP'],
     ]);
+  });
+
+  describe('closed after an answer got lost', () => {
+    /** One copy as the form comes, sent and closed. */
+    const loseOne = async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => void vi.useRealTimers());
+      const lost = () => new Response('Bad gateway', { status: 502 });
+      const server = fakeServer({ [PRINT]: german, 'POST /api/entries': lost });
+      setCollection([]);
+      show(<Add request={{ printKey: german.key }} />);
+      fireEvent.click(await openForm('In die Sammlung'));
+      await screen.findByText(/nicht bereit/);
+      act(() => router.closeSheet());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+      server.on('POST /api/entries', ({ body }: Call) => ({
+        changeId: body.condition === 'NM' ? 5 : 6,
+        rows: [sampleRow({ id: body.condition === 'NM' ? 1 : 2, condition: body.condition })],
+        removed: [],
+      }));
+      server.on('POST /api/changes/5/undo', { changeId: 7, rows: [], removed: [1] });
+      return server;
+    };
+    const add = async (condition?: string) => {
+      const save = await screen.findByRole('button', { name: 'In die Sammlung' });
+      if (condition) fireEvent.click(screen.getByRole('radio', { name: condition }));
+      lookAround();
+      fireEvent.click(save);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+    };
+    const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+    const sentBy = (server: ReturnType<typeof fakeServer>) =>
+      server.calls
+        .filter(({ method }) => method === 'POST')
+        .map(({ url, body }) => body?.condition ?? url.replace('/api/', ''));
+
+    test.each([
+      ['had arrived, and the collection shows it', [sampleRow({ condition: 'NM' })], ['NM', 'LP', 'NM']],
+      ['is not to be seen in the collection', null, ['NM', 'NM', 'changes/5/undo', 'LP', 'NM']],
+    ])('a copy that %s is offered again after another one was added, and counts once', async (_name, seen, sent) => {
+      const server = await loseOne();
+      if (seen) act(() => setCollection(seen));
+      fireEvent.click(screen.getByText('Öffnen'));
+      await add('LP');
+      expect(await screen.findByText('1 × Flammpfote hinzugefügt')).toBeTruthy();
+      await pass(8);
+      expect(screen.getByText('Flammpfote: Kartei hat nicht geantwortet')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Zurückholen' }));
+      await add();
+      expect(sentBy(server)).toEqual(sent);
+      const ids = server.sent('POST /api/entries').map(({ body }) => [body.condition, body.requestId]);
+      const [first, last] = [ids[0]![1], ids.at(-1)![1]];
+      // What was taken back in between is a new one.
+      expect(last === first).toBe(seen !== null);
+      await pass(8);
+      expect(screen.queryByRole('button', { name: 'Zurückholen' })).toBe(null);
+    });
+
+    test('is not offered any more once the same card was added, however its details came about', async () => {
+      const server = await loseOne();
+      act(() => setCollection([sampleRow({ condition: 'NM' })]));
+      fireEvent.click(screen.getByText('Öffnen'));
+      await screen.findByRole('dialog');
+      fireEvent.click(await screen.findByRole('radio', { name: 'LP' }));
+      await add('NM');
+      expect(await screen.findByText('1 × Flammpfote war schon hinzugefügt')).toBeTruthy();
+      expect(sentBy(server)).toEqual(['NM', 'NM']);
+      await pass(8);
+      expect(screen.queryByRole('button', { name: 'Zurückholen' })).toBe(null);
+    });
+
+    test('and brought back, it is offered again when it is closed once more', async () => {
+      await loseOne();
+      act(() => setCollection([]));
+      fireEvent.click(await screen.findByRole('button', { name: 'Zurückholen' }));
+      await screen.findByRole('button', { name: 'In die Sammlung' });
+      act(() => router.closeSheet());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+      expect(await screen.findByRole('button', { name: 'Zurückholen' })).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toContain('Flammpfote: ');
+    });
   });
 
   test('a form closed too early comes back with card, condition and number', async () => {
@@ -455,6 +543,30 @@ describe('editing an entry', () => {
       note: 'Vom Flohmarkt',
       seen: row.updatedAt,
     });
+  });
+
+  test('says nothing when it is opened after a lost answer only to look, and closed again', async () => {
+    onTestFinished(forgetScreens);
+    const user = userEvent.setup();
+    fakeServer({ [PRINT]: german, [PATCH]: () => new Response('Bad gateway', { status: 502 }) });
+    setCollection([row]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
+    await user.click(save);
+    await screen.findByText(/nicht bereit/);
+    const close = async () => {
+      act(() => router.closeSheet());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    };
+    await close();
+    expect(screen.getByRole('status').textContent).toContain('Kartei hat nicht geantwortet');
+    act(dismissToast);
+    lookAround();
+    await openForm('Speichern');
+    await close();
+    expect(screen.queryByRole('button', { name: 'Zurückholen' })).toBe(null);
   });
 
   test('takes back a wrong number that has arrived without an answer when it says the right one again', async () => {

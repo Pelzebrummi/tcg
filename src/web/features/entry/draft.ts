@@ -21,12 +21,13 @@ export const variantTitle = ({ label, stamp }: Pick<VariantInfo, 'label' | 'stam
 export const draftOf = (
   print: Pick<PrintSummary, 'game' | 'langs' | 'variants'>,
   settings: Pick<Settings, 'defaultCondition' | 'preferredLang'>,
-  chosen: Partial<EntryFields>,
+  { variantKey, lang, ...details }: Partial<EntryFields>,
 ): EntryFields => {
   const usual = print.variants.find(({ isDefault }) => isDefault) ?? print.variants[0];
   const preferred = settings.preferredLang[print.game];
-  const isPrinted = (lang: string | undefined): lang is string => lang !== undefined && print.langs.includes(lang);
+  const isPrinted = (code: string | undefined): code is string => code !== undefined && print.langs.includes(code);
   return {
+    // Always in this order, because attempts to add a card are compared as text.
     condition: settings.defaultCondition,
     grader: null,
     grade: null,
@@ -36,10 +37,10 @@ export const draftOf = (
     paid: null,
     paidOn: null,
     ownPrice: null,
-    ...chosen,
+    ...details,
     // The card may have been exchanged since the choice.
-    variantKey: print.variants.some(({ key }) => key === chosen.variantKey) ? chosen.variantKey! : (usual?.key ?? ''),
-    lang: isPrinted(chosen.lang) ? chosen.lang : isPrinted(preferred) ? preferred : (print.langs[0] ?? ''),
+    variantKey: print.variants.some(({ key }) => key === variantKey) ? variantKey! : (usual?.key ?? ''),
+    lang: isPrinted(lang) ? lang : isPrinted(preferred) ? preferred : (print.langs[0] ?? ''),
   };
 };
 

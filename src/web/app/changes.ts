@@ -120,17 +120,22 @@ export const undoChange = async (changeId: number): Promise<void> => {
   }
 };
 
+/** The change before may have the same words, and its message lies below this one. */
+export const UNDONE = 'Rückgängig gemacht';
+
 /** Takes several changes back, the newest first. */
 export const undoChanges = async (changes: readonly ChangeResult[]): Promise<void> => {
   for (const { changeId } of changes.toReversed()) await undoChange(changeId);
 };
 
 const takeBack = (changes: readonly ChangeResult[]): Promise<void> =>
-  undoChanges(changes).catch((error: unknown) =>
-    toast(messageOf(error), {
-      kind: 'error',
-      ...(!isRefused(error) && { action: { label: 'Erneut versuchen', run: () => takeBack(changes) } }),
-    }),
+  undoChanges(changes).then(
+    () => toast(UNDONE),
+    (error: unknown) =>
+      toast(messageOf(error), {
+        kind: 'error',
+        ...(!isRefused(error) && { action: { label: 'Erneut versuchen', run: () => takeBack(changes) } }),
+      }),
   );
 
 /** Says what happened and offers to take it back. Several results belong to one action that was done in parts. */

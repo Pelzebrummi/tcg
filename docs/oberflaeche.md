@@ -107,6 +107,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   Zeit wieder; mit `isKept` bleibt ihr dafür eine Minute, weil sonst etwas verloren wäre. Mit `waits` erscheint eine
   erst, wenn es an den anderen nichts mehr zu tun gibt. Solange jemand auf den Knopf zeigt oder die App im Hintergrund
   ist, läuft keine Zeit ab. Ein Finger hält sie nur an, solange er darauf liegt, denn er kann die Zeile darunter meinen.
+- Spricht der Knopf einer Meldung mit dem Server, gibt `run` das Promise zurück. Bis es erledigt ist, bleibt die Meldung
+  stehen, und danach sagt eine neue, was war, etwa „Rückgängig gemacht“. Sonst träfe ein zweiter Tipp die Meldung
+  darunter, die dasselbe über die Änderung davor sagen kann.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
   fängt Doppeltipps ab und zeigt Fehler an. Formulare, in denen etwas verloren gehen kann, nehmen stattdessen
   `const [isSaving, run] = useUnsaved(…)`.
@@ -116,9 +119,10 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Ein Blatt schließt sofort, auch mit Eingaben darin und während es speichert. `useUnsaved` sagt dann, dass nichts
   gespeichert wurde, nennt die Karte und bietet „Zurückholen“ an. Lädt iOS die Seite neu, kommt danach einmal alles
   wieder, was gerade angeboten wurde, dazu das Blatt, das offen war. „Zurückholen“ ersetzt das Blatt, das inzwischen
-  offen ist. Sobald dasselbe Formular für dieselbe Karte gespeichert ist, fallen ältere Angebote dafür weg. Mit
-  `useReturned` beginnt das Formular wieder mit dem, was darin stand; eine Ansicht mit einem Formular behält es mit
-  `useKept`.
+  offen ist. Sobald dasselbe Formular für dieselbe Karte gespeichert ist, fallen ältere Angebote dafür weg. Fügt es
+  eine Karte hinzu (`isNew`), kann aber ein anderes Exemplar gemeint sein: Was schon abgeschickt war, ohne dass eine
+  Antwort kam, wird dann weiter angeboten. Mit `useReturned` beginnt das Formular wieder mit dem, was darin stand,
+  auch mit seinem Stand; eine Ansicht mit einem Formular behält es mit `useKept`.
 - Was ein Formular schickt, geht über `sendOnce(about, …)`, eine neue Karte über `addCard(about, …)`, beide in
   `src/web/app/attempts.ts`. `about` nennt die Karte und den Stand, den das Formular zeigt. Ihn hält das Formular fest,
   wenn es sich öffnet, denn ein neuer Stand macht aus demselben Versuch einen zweiten. So zählt alles nur einmal, auch

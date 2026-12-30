@@ -29,7 +29,8 @@ const AddForm = ({ request, known, onAdded, autoFocus }: AddFormProps) => {
   const [isValid, setValid] = useState(true);
   const about: About = { card: `add/${request.printKey}`, stand };
   const [isSaving, run] = useUnsaved('add', {
-    entered: chosen,
+    entered: { printKey: chosen.printKey, fields: draft ?? chosen.fields } satisfies Chosen,
+    isNew: true,
     isChanged,
     name: print ? cardName(print) : '',
     message: 'Karte nicht hinzugefügt',
