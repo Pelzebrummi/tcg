@@ -15,12 +15,20 @@ export const fold = (text: string): string =>
     .trim();
 
 /** The code of the set before a number, "OP01-" in "OP01-004". Without a digit it is part of the number: "S-P 7". */
-const SET_CODE = /^.*\d.*-(?=\D*\d)/;
+const SET_CODE = /^\S*\d\S*-(?=[^\d\s]*\d)/;
+const codeIn = (number: string): string => SET_CODE.exec(number)?.[0] ?? '';
+
+/** Number and total: "012/088" is 012 of 088. A slash in the code of the set, as in "BD/W54-012", does not count. */
+export const splitNumber = (number: string): [number: string, total: string] => {
+  const code = codeIn(number);
+  const [own = '', total = ''] = number.slice(code.length).split('/');
+  return [(code + own).trim(), total.trim()];
+};
 
 /** The part a person would type: "012/088" becomes "12", "TG05/TG30" "TG5", "005a" "5A" and "OP01-004" "OP01-4". */
 export const shortNumber = (number: string): string => {
-  const printed = (number.split('/')[0] ?? '').trim().toUpperCase();
-  const code = SET_CODE.exec(printed)?.[0] ?? '';
+  const printed = splitNumber(number)[0].toUpperCase();
+  const code = codeIn(printed);
   return code + printed.slice(code.length).replace(/^([^\d]*)0+(?=\d)/, '$1');
 };
 

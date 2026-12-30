@@ -58,6 +58,15 @@ export const readPriceRefs = (db: Db, game: string): Map<string, PriceRef> => {
 };
 
 /**
+ * "012" of "7K012" in the set 7K. A code without letters or without digits may be the beginning of the number itself:
+ * SWSH001 is a number of the set SWSH.
+ */
+const behindCode = (number: string, code: string): string =>
+  /\d/.test(code) && /\p{L}/u.test(code) && number.toUpperCase().startsWith(code.toUpperCase())
+    ? number.slice(code.length).replace(/^[^\p{L}\d]+/u, '')
+    : number;
+
+/**
  * Replaces the catalogue of one game in a single transaction. Readers see the old catalogue until everything is
  * written, and an interrupted or implausible import leaves it as it was.
  */
@@ -99,7 +108,7 @@ export const importCatalog = async (
     const addText = db.prepare('INSERT OR REPLACE INTO card_text VALUES (?, ?)');
     const addMoved = db.prepare('INSERT OR REPLACE INTO moved VALUES (?, ?, ?)');
 
-    const sets = new Map<string, { id: number; prints: number }>();
+    const sets = new Map<string, { id: number; code: string; prints: number }>();
     const setOf = (key: string) => {
       const set = sets.get(key);
       if (!set) throw new Error(`Set ${key} was not written before its prints`);
@@ -122,7 +131,7 @@ export const importCatalog = async (
           s.series ?? null,
           s.released ?? null,
         );
-        sets.set(s.key, { id: Number(lastInsertRowid), prints: 0 });
+        sets.set(s.key, { id: Number(lastInsertRowid), code: s.code ?? '', prints: 0 });
         stats.sets++;
       },
       print: (p) => {
@@ -148,7 +157,7 @@ export const importCatalog = async (
             nameAlt,
             p.number ?? null,
             p.number ? shortNumber(p.number) : null,
-            numberSort(p.number ?? null),
+            numberSort(p.number ? behindCode(p.number, set.code) : null),
             p.rarity ?? null,
             p.rarityRank ?? 0,
             p.category ?? null,

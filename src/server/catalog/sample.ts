@@ -30,6 +30,8 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   const later = set('german/reprints', 'de', 'Nachdrucke', null, '2023-06-20');
   const big = set('german/big', 'de', 'Riesenset', 'S-M', null);
   const coded = set('english/coded', 'en', 'Numbers of other games', 'OP01', '2022-12-02');
+  const joined = set('english/joined', 'en', 'Numbers without a hyphen', '7K', '2022-12-01');
+  const slashed = set('english/slashed', 'en', 'Codes with a slash', 'BD/W54', '2022-11-30');
   const zard = { group: 'charizard-1', aka: ['Charizard ex', 'Glurak'], rarityRank: 9 };
 
   out.print(card(mew, 'de', '199', 'Glurak ex', { ...zard, number: '199/165' }));
@@ -45,6 +47,8 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   out.print(card(promo, 'de', '105', 'N', { number: '105/124' }));
   out.print(card(promo, 'de', '100', 'Nidoran ♀', { number: '100%"*' }));
   for (const id of ['OP01-120', 'OP01-004', 'OP01-024']) out.print(card(coded, 'en', id, 'Usopp'));
+  for (const id of ['7K120', '7K004', '7K024']) out.print(card(joined, 'en', id, 'Vivi'));
+  for (const id of ['120', '004', '024']) out.print(card(slashed, 'en', id, 'Saya', { number: `BD/W54-${id}` }));
   for (let i = 1; i <= 130; i++) out.print(card(big, 'de', String(i).padStart(3, '0'), `Testmon ${i % 7}`));
 };
 

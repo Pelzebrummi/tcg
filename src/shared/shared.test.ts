@@ -91,11 +91,13 @@ describe('text', () => {
     expect(numberSort(null)).toBeGreaterThan(numberSort('ZZZ999999'));
   });
   test('finds the number behind the code of a set', () => {
-    expect(['OP01-004', 'BT1-010', 'GD01-001', '2EPD-EN010'].map(shortNumber)).toEqual([
+    expect(['OP01-004', 'BT1-010', 'GD01-001', '2EPD-EN010', 'BD/W54-012', 'OGN-012/298'].map(shortNumber)).toEqual([
       'OP01-4',
       'BT1-10',
       'GD01-1',
       '2EPD-EN10',
+      'BD/W54-12',
+      'OGN-12',
     ]);
     const list = ['OP01-120', 'OP01-025', 'OP01-004', 'OP01-024'];
     expect(list.toSorted((a, b) => numberSort(a) - numberSort(b))).toEqual([
@@ -106,6 +108,9 @@ describe('text', () => {
     ]);
     // The search compares it with what is typed: 4 or 004.
     expect(numberSort('OP01-004')).toBe(numberSort('004'));
+    expect(numberSort('BD/W54-004')).toBe(numberSort('004'));
+    // One card of four parts, with four numbers.
+    expect(shortNumber('057/S-P 058/S-P 059/S-P 060/S-P')).toBe('57');
     // Without a number behind the hyphen, or a digit before it, there is no such code.
     expect([shortNumber('012-A'), numberSort('012-A')]).toEqual(['12-A', numberSort('12')]);
     expect([shortNumber('S-P 007'), numberSort('S-P 007')]).toEqual(['S-P 7', numberSort('SP7')]);

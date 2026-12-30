@@ -84,11 +84,18 @@ describe('finds cards the way people type them', () => {
     }
     expect(found('b11')).toEqual([]);
   });
-  test('by a number behind the code of the set, as One Piece prints it', () => {
-    for (const typed of ['OP01-004', 'op01-4', 'usopp 004', 'usopp 4'])
-      expect(found(typed), typed).toEqual(['english/coded/OP01-004']);
-    const inOrder = search('', { set: 'pokemon/english/coded' }).prints.map(({ number }) => number);
-    expect(inOrder).toEqual(['OP01-004', 'OP01-024', 'OP01-120']);
+  test.each([
+    ['as One Piece prints it', 'coded', ['OP01-004', 'OP01-024', 'OP01-120'], ['op01-4', 'usopp 004', 'usopp 4']],
+    ['without a hyphen', 'joined', ['7K004', '7K024', '7K120'], ['7k004', '7k 004', '7K 4', 'vivi 004', 'vivi 4']],
+    ['with a slash', 'slashed', ['BD/W54-004', 'BD/W54-024', 'BD/W54-120'], ['bd/w54-4', 'saya 004', 'saya 4']],
+  ])('by a number behind the code of the set, %s', (_, set, numbers, spellings) => {
+    const { prints } = search('', { set: `pokemon/english/${set}` });
+    expect(prints.map(({ number }) => number)).toEqual(numbers);
+    for (const typed of [numbers[0]!, ...spellings])
+      expect(
+        search(typed).prints.map(({ key }) => key),
+        typed,
+      ).toEqual([prints[0]!.key]);
   });
   test('by the name of the set', () => {
     expect(found('optimale 86')).toEqual(['german/perfect-order/086']);

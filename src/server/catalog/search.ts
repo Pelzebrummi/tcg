@@ -1,6 +1,6 @@
 import type { SearchResult } from '#shared/api.ts';
 import { dayOf } from '#shared/days.ts';
-import { fold, numberSort, shortNumber } from '#shared/text.ts';
+import { fold, numberSort, shortNumber, splitNumber } from '#shared/text.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { getSettings } from '../settings/service.ts';
@@ -55,21 +55,19 @@ const withBeta = (number: string): string => number.replace(/^(?:b|ss)(?=\d{3}[a
  * "199/1" already finds 199/165, because people see results while they type.
  */
 const byNumber = (db: Db, word: string): [id: number, exact: number][] => {
-  const [number = '', total = ''] = word.split('/');
+  const [number, total] = splitNumber(word);
   if (!/\d/.test(number)) return [];
   const spelled = [number, withBeta(number)].map(shortNumber);
-  const [column, values] = /^\d/.test(number)
-    ? ['number_sort % 100000000', [numberSort(number) % 1e8]]
-    : ['number_short', spelled];
+  const digits = /^\d/.test(number) ? [numberSort(number) % 1e8] : [];
   const start = shortNumber(total);
   const printed = `AND instr(number, '/') > 0 AND substr(ltrim(substr(number, instr(number, '/') + 1), '0'), 1, ?) = ?`;
   return db
     .prepare(
       `SELECT id, number_short IN (?, ?) FROM cat.print
-       WHERE ${column} IN (${values.map(() => '?')}) ${start ? printed : ''}`,
+       WHERE (number_short IN (?, ?) ${digits.length > 0 ? 'OR number_sort % 100000000 = ?' : ''}) ${start ? printed : ''}`,
     )
     .raw()
-    .all(...spelled, ...values, ...(start ? [start.length, start] : [])) as [number, number][];
+    .all(...spelled, ...spelled, ...digits, ...(start ? [start.length, start] : [])) as [number, number][];
 };
 
 /** Single letters and plain numbers must be a whole word of the set's name, or they would fit nearly every set. */
