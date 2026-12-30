@@ -24,12 +24,13 @@
   white-space: nowrap;
 }
 .stacked {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: 6.4em;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
 }
 .stacked .percent {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
+  justify-self: end;
   font-weight: 500;
 }
 .gain {

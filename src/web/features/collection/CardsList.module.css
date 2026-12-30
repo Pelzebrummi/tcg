@@ -24,6 +24,12 @@
 .divider button {
   scroll-margin-block: var(--covered) 84px;
 }
+/* With large letters it is so high that it would leave hardly any room for the cards. */
+@container style(--large-text: 1px) {
+  .divider {
+    position: static;
+  }
+}
 .sheet {
   flex: 1 0 auto;
   border-radius: var(--radius-card);

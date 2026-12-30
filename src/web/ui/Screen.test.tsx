@@ -109,6 +109,22 @@ test.each([
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Bauz' })));
 });
 
+test('whoever uses fingers sees no frame around the link that has the focus again', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole('link', { name: 'Bauz' }));
+  const touch = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  onTestFinished(() => {
+    touch.mockRestore();
+    focus.mockRestore();
+  });
+  act(() => router.back('/'));
+  const link = await screen.findByRole('link', { name: 'Bauz' });
+  await waitFor(() => expect(document.activeElement).toBe(link));
+  expect(focus.mock.lastCall).toEqual([{ preventScroll: true, focusVisible: false }]);
+});
+
 test('without that link it is the title again, and whoever has moved on is left alone', async () => {
   const user = userEvent.setup();
   render(<App isLate />);

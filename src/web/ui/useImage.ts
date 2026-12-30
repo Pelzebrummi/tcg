@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { connection } from '../app/api.ts';
 import { askServer } from '../app/update.ts';
 
@@ -18,7 +19,8 @@ export const useImage = (address: string | null): [isShown: boolean, onError: ()
   }, [failure]);
   return [
     address !== null && (own?.isRetried ?? true),
-    () => setFailure({ address, isFirst: !own, isRetried: false }),
+    // At once, or iOS draws a question mark until React has rendered.
+    () => flushSync(() => setFailure({ address, isFirst: !own, isRetried: false })),
     own !== null,
   ];
 };

@@ -49,9 +49,12 @@
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--dark) 48%, transparent);
 }
 
-/* A blank index card in place of the one that will lie there. The text is written on its ruling. */
+/*
+ * A blank index card in place of the one that will lie there. The text is written on its ruling, no larger than the card
+ * allows.
+ */
 .card {
-  --row: 1.5rem;
+  --row: min(1.5rem, 0.12 * var(--card-width));
   z-index: 1;
   overflow: hidden;
   background: var(--card);
@@ -63,7 +66,7 @@
 .card h2 {
   padding: 14px 16px 10px;
   border-bottom: 2px solid var(--margin);
-  font-size: var(--size-title);
+  font-size: min(var(--size-title), 0.1 * var(--card-width));
 }
 .card > div {
   height: 100%;
@@ -73,21 +76,9 @@
     var(--ruling) calc(var(--row) - 1px) var(--row)
   );
   color: var(--ink-2);
-  font-size: var(--size-note);
+  font-size: min(var(--size-note), 0.08 * var(--card-width));
   line-height: var(--row);
 }
 .card button {
   margin-top: calc(var(--row) / 2);
-}
-/* No larger than the card allows. */
-@container style(--large-text: 1px) {
-  .card {
-    --row: min(1.5rem, 0.12 * var(--card-width));
-  }
-  .card h2 {
-    font-size: min(var(--size-title), 0.1 * var(--card-width));
-  }
-  .card > div {
-    font-size: min(var(--size-note), 0.08 * var(--card-width));
-  }
 }

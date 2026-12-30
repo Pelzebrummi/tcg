@@ -17,6 +17,7 @@
 }
 .label {
   min-width: 0;
+  hyphens: auto;
 }
 /* A single long word has to fit. */
 @container style(--large-text: 1px) {
@@ -75,6 +76,8 @@
 }
 .filled {
   position: relative;
+  /* Keeps its ground above what lies behind the button. */
+  isolation: isolate;
   color: var(--ink-2);
 }
 .filled::before {

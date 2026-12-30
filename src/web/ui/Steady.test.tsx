@@ -35,32 +35,36 @@ const Page = () => {
   );
 };
 
-test('what is ticked stays under the finger while something above it grows or shrinks', () => {
-  const rect = vi
-    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockImplementation(() => ({ top: screen.queryAllByRole('button').length * LINE }) as DOMRect);
-  onTestFinished(() => rect.mockRestore());
+/** A layout as far as it matters here: every button is a line, and the page can be scrolled only as far as it goes. */
+const lay = () => {
   render(<Page />);
   const page = screen.getByTestId('page');
+  const part = screen.getByRole('group', { name: 'Karte' }).parentElement!;
+  const top = () => screen.queryAllByRole('button').length * LINE + Number.parseFloat(part.style.marginTop || '0');
+  part.getBoundingClientRect = () => ({ top: top() - page.scrollTop }) as DOMRect;
+  page.scrollBy = ((_: number, by: number) => {
+    page.scrollTop = Math.max(0, page.scrollTop + by);
+  }) as typeof page.scrollBy;
+  return { page, part, at: () => part.getBoundingClientRect().top };
+};
+const tick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
+
+test('what is ticked stays under the finger while something above it grows or shrinks', () => {
+  const { page, part, at } = lay();
   // Browsers do something similar by themselves, but not at the top of a page.
   expect(page.style.overflowAnchor).toBe('none');
-  const scrollBy = vi.fn();
-  page.scrollBy = scrollBy;
-  const scrolled = () => scrollBy.mock.calls.splice(0);
-  const tick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
-
-  tick('Sprache');
-  expect(scrolled()).toEqual([[0, LINE]]);
-  tick('Sprache');
-  expect(scrolled()).toEqual([[0, -LINE]]);
+  page.scrollTop = 20;
+  const before = at();
+  for (const name of ['Sprache', 'Sprache', 'Spiel', 'Set', 'Spiel']) {
+    tick(name);
+    expect(at(), name).toBe(before);
+  }
+  // Nothing is chosen any more. As far as the page cannot be scrolled back there is room above the choices instead,
+  expect([page.scrollTop, part.style.marginTop]).toEqual([0, '30px']);
+  // which goes first when something is chosen again.
   tick('Set');
-  expect(scrolled()).toEqual([[0, -LINE]]);
-  tick('Set');
-  tick('Sprache');
-  expect(scrolled()).toEqual([
-    [0, LINE],
-    [0, LINE],
-  ]);
+  expect(at()).toBe(before);
+  expect([page.scrollTop, part.style.marginTop]).toEqual([20, '0px']);
 });
 
 test('a tap above it moves nothing, also after one that was refused', async () => {

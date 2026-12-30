@@ -199,7 +199,8 @@
 .segment span {
   position: relative;
   display: grid;
-  place-items: center;
+  /* On a small phone a word is wider than what the padding leaves. It stays in the middle all the same. */
+  place-content: center;
   min-height: 34px;
   padding: 2px 12px;
   border-radius: 8px;

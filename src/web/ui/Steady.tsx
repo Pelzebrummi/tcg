@@ -25,9 +25,18 @@ export const Steady = ({ className, children }: { className?: string; children: 
   // After every rendering, because each of them may be the answer to the change.
   useLayoutEffect(() => {
     if (before.current === null) return;
+    const { style } = part.current!;
+    const scroller = scrollerOf(part.current!);
     const shift = part.current!.getBoundingClientRect().top - before.current;
     before.current = null;
-    if (shift !== 0) scrollerOf(part.current!).scrollBy(0, shift);
+    if (shift === 0) return;
+    // At its beginning a page cannot be scrolled back. There room above stands in for what is gone, and that is used
+    // up first when something is added again.
+    const room = Number.parseFloat(style.marginTop) || 0;
+    const used = Math.min(room, Math.max(0, shift));
+    const missing = Math.max(0, -shift - scroller.scrollTop);
+    style.marginTop = `${room - used + missing}px`;
+    scroller.scrollBy(0, shift - used + missing);
   });
   const note = () => {
     before.current = part.current!.getBoundingClientRect().top;

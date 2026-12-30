@@ -181,6 +181,13 @@
   .popup:has(:read-write) > .foot {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
+  /* As long as nobody types, the way out keeps its place here, too. */
+  .popup:has(:read-write):not(:has(:read-write:focus)) > :is(.head, .foot) {
+    position: sticky;
+    inset-block: 0;
+    z-index: 2;
+    background: var(--page);
+  }
 }
 
 /* ---- Desktop ---------------------------------------------------------------------------------------------------- */

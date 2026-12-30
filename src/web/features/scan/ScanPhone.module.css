@@ -4,7 +4,7 @@
   height: 100%;
   padding-inline: 12px;
   color: var(--ink-2);
-  font-size: 0.8825em;
+  font-size: min(0.8825em, 5.6cqi);
   line-height: 1.3;
   text-align: center;
   text-wrap: balance;

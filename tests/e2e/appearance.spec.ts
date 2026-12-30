@@ -144,10 +144,56 @@ test('on the phone held sideways the field one types into is in view above the k
   test.skip(!isMobile, 'The keyboard of the desktop covers nothing');
   const { rows } = await person.add(ZYGARDE);
   const page = await open(`/sammlung/${rows[0]!.id}`);
+  await page.setViewportSize({ width: 874, height: 402 });
   await page.getByRole('button', { name: 'Bearbeiten' }).click();
-  // So much the keyboard leaves of 402px.
-  await page.setViewportSize({ width: 874, height: 193 });
   const field = page.getByRole('dialog').getByRole('textbox', { name: 'Stückzahl' });
   await field.click();
+  // So much the keyboard leaves. A second tap has to reach the field, so nothing may lie above it.
+  await page.setViewportSize({ width: 874, height: 193 });
+  await field.click();
   await expect(field).toBeInViewport({ ratio: 1 });
+});
+
+test('at every usual text size the value of a group is whole below the filters', async ({ open, person, isMobile }) => {
+  test.skip(!isMobile, 'Only the phone takes over the text size of the device');
+  await person.add({ ...ZYGARDE, quantity: 12 });
+  const page = await open('/sammlung');
+  const head = page.getByRole('button', { name: /Optimale Ordnung.*3.000,00/ });
+  for (const size of [17, 19, 21, 23]) {
+    await page.evaluate(`document.documentElement.style.fontSize = '${size}px'`);
+    const highest = await head.evaluate((button) => {
+      const top = (one: { getBoundingClientRect(): { top: number } }) => one.getBoundingClientRect().top;
+      return Math.min(...[...button.querySelectorAll('*')].map(top)) - top(button);
+    });
+    expect(highest, `${size}px`).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test('on the smallest phone the card in the viewfinder has room for its words', async ({ open, page, isMobile }) => {
+  test.skip(!isMobile, 'The viewfinder is only on the phone');
+  await page.setViewportSize({ width: 320, height: 568 });
+  // The owner thinks for a moment and says no.
+  await page.addInitScript(`Object.defineProperty(navigator, 'mediaDevices', { value: {
+    getUserMedia: () => new Promise((_, no) => setTimeout(() => no(new DOMException('', 'NotAllowedError')), 200)),
+  } })`);
+  await open('/scannen');
+  await page.getByRole('button', { name: 'Kamera starten' }).click();
+  const again = page.getByRole('button', { name: 'Erneut versuchen' });
+  for (const size of [17, 23]) {
+    await page.evaluate(`document.documentElement.style.fontSize = '${size}px'`);
+    await expect(again).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('on the phone held sideways the way out of a long sheet stays in view', async ({ open, person, isMobile }) => {
+  test.skip(!isMobile, 'The desktop has room for the whole sheet');
+  const { rows } = await person.add({ ...ZYGARDE, location: 'Ordner 1' });
+  const page = await open(`/sammlung/${rows[0]!.id}`);
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.getByRole('button', { name: 'Bearbeiten' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Lagerort').scrollIntoViewIfNeeded();
+  await sheet.evaluate((popup) => popup.scrollBy(0, 40));
+  await expect(sheet.getByRole('button', { name: 'Schließen' })).toBeInViewport({ ratio: 0.99 });
+  await expect(sheet.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 0.99 });
 });

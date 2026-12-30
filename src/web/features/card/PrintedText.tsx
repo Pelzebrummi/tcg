@@ -5,21 +5,18 @@ import { Facts } from './Facts.tsx';
 import { cardFacts } from './facts.ts';
 import css from './PrintedText.module.css';
 
-const Block = ({ kind, title, cost, value, text }: CardTextBlock) => {
-  const note = kind === 'ability' ? 'Fähigkeit' : cost;
-  return (
-    <div className={css.block} data-kind={kind}>
-      {(title || value) && (
-        <h3>
-          <span>{title}</span>
-          {value && <span className={css.value}>{value}</span>}
-        </h3>
-      )}
-      {note && <p className={css.note}>{note}</p>}
-      {text && <p className={css.text}>{text}</p>}
-    </div>
-  );
-};
+const Block = ({ kind, title, cost, value, text }: CardTextBlock) => (
+  <div className={css.block} data-kind={kind}>
+    {(title || value) && (
+      <h3>
+        <span>{title}</span>
+        {value && <span className={css.value}>{value}</span>}
+      </h3>
+    )}
+    {cost && <p className={css.note}>{cost}</p>}
+    {text && <p className={css.text}>{text}</p>}
+  </div>
+);
 
 export interface PrintedTextProps {
   print: PrintDetail;

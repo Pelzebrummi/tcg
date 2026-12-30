@@ -1,7 +1,7 @@
 import { CaretLeftIcon } from '@phosphor-icons/react/CaretLeft';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { router } from '../app/router.ts';
-import { useWide } from '../app/screen.ts';
+import { isTouch, useWide } from '../app/screen.ts';
 import { cx } from './cx.ts';
 import css from './Screen.module.css';
 
@@ -76,11 +76,13 @@ const focusStart = (screen: HTMLElement, title: HTMLElement) => {
   const last = router.openedFrom(router.place());
   const find = () => last !== undefined && screen.querySelector<HTMLElement>(`a[href="${CSS.escape(last)}"]`);
   const link = find();
-  (link || title).focus({ preventScroll: true });
+  // WebKit would draw the frame for keys, because a tap on a link gives it no focus.
+  const quietly: FocusOptions = isTouch() ? { preventScroll: true, focusVisible: false } : { preventScroll: true };
+  (link || title).focus(quietly);
   if (link || last === undefined) return;
   const observer = new MutationObserver(() => {
     const late = document.activeElement === title && find();
-    if (late) late.focus({ preventScroll: true });
+    if (late) late.focus(quietly);
     if (document.activeElement !== title) stop();
   });
   const stop = patiently(() => observer.disconnect());

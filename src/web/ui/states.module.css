@@ -1,11 +1,13 @@
 .state {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 8px;
   max-width: 420px;
   margin: 8dvh auto;
   padding-inline: 12px;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 .state > svg {
   margin-bottom: 4px;

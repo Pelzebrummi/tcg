@@ -6,6 +6,8 @@ const GAP = 12;
 const EDGE = 12;
 /** As wide as a picture should be on the desktop at least. */
 const COMFORTABLE = 138;
+/** As wide as it is on a phone, where three of them fill the line. */
+const HANDY = 107;
 
 export interface PictureGrid {
   /** How many pictures stand next to each other. */
@@ -27,6 +29,7 @@ export const usePictureGrid = (place: HTMLElement | null): PictureGrid => {
     return () => observer.disconnect();
   }, [place]);
   const inside = room - 2 * EDGE + GAP;
-  const perLine = wide ? Math.max(3, Math.floor(inside / (COMFORTABLE + GAP))) : 3;
+  const fitting = wide ? Math.floor(inside / (COMFORTABLE + GAP)) : Math.round(inside / (HANDY + GAP));
+  const perLine = Math.max(3, fitting);
   return { perLine, width: Math.max(60, Math.floor(inside / perLine) - GAP) };
 };

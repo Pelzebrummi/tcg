@@ -47,6 +47,14 @@ test('the blank card stays while its picture is tried again', async () => {
   expect(document.body.textContent).toBe('Pikachu');
 });
 
+test('a picture that fails is gone before the browser can draw its sign for that', () => {
+  fakeServer({ 'GET /api/health': {} });
+  const pictures = showTwo();
+  // Outside of act() React would render a moment later.
+  pictures()[0]!.dispatchEvent(new Event('error'));
+  expect(pictures()).toHaveLength(1);
+});
+
 const showOne = (image: string, width: number) => {
   const { container } = render(<CardPicture game="pokemon" image={image} name="Pikachu" width={width} />);
   return () => [...container.querySelectorAll('img')];
