@@ -36,14 +36,15 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `form` | `goToNextField`, `goToProblem` | Eingabetaste springt ins nächste leere Feld, nach einem Fehler steht der Cursor im falschen Feld |
 | `Button` | `Button`, `IconButton` | Pro Ansicht höchstens ein `primary` |
 | `Chip` | `Chip`, `Chips` | Filter und schnelle Auswahl |
-| `Sheet` | `Sheet`, `SheetFooter`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
+| `Sheet` | `Sheet`, `SheetFooter`, `useCloseSheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
 | `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage |
 | `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
 | `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte |
 | `Price` | `Amount`, `Change`, `PriceNote` | Beträge, Veränderungen und Herkunft; Namen und Erklärungen der Hinweise stehen in `PRICE_FLAGS` in `src/shared/valuation.ts` |
 | `HeroAmount` | `HeroAmount` | Der eine große Betrag einer Karteikarte, wird kleiner statt umzubrechen |
 | `LangBadge` | `LangBadge` | Sprache in zwei Buchstaben |
-| `SwipeRow` | `SwipeRow` | Zusätzliche Wischaktionen, die es auch woanders gibt |
+| `SwipeRow` | `SwipeRow` | Zusätzliche Wischaktionen, höchstens eine Zeile ist offen. Tastatur und Bildschirmvorleser übergehen sie, deshalb gibt es jede auch auf der Seite dahinter |
+| `Steady` | `Steady` | Was man darin ankreuzt, bleibt unter dem Finger, auch wenn darüber eine Liste mitwächst |
 | `Progress` | `Progress` | Schmaler Balken für einen Anteil; die Zahlen stehen daneben |
 | `states` | `EmptyState`, `ErrorState`, `Waiting` | Leer, Fehler, dauert länger |
 | `chart` | `HistoryChart`, `BarList`, `BarRow` | Verlauf und Vergleich; `BarRow` ist eine einzelne Zeile für lange Listen |
@@ -55,7 +56,8 @@ Bausteine, die mehrere Bereiche brauchen, aber mehr wissen als `ui`:
 | Ordner | Bausteine | Wofür |
 | --- | --- | --- |
 | `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `VariantChoice`, `EditionField`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Sprache, Zustand, Stückzahl, Kauf, Lagerort |
-| `features/card` | `Caption`, `ValueHead`, `useQuantity`, `useBack` | Set und Nummer unter dem Bild, Wert als Überschrift einer Karteikarte, Stückzahl mit einem Mal speichern, Zurück für Ansichten, die man von vielen Stellen öffnet |
+| `app/useBack` | `useBack` | Zurück für Ansichten, die man von vielen Stellen öffnet |
+| `features/card` | `Caption`, `ValueHead`, `useQuantity` | Set und Nummer unter dem Bild, Wert als Überschrift einer Karteikarte, Stückzahl mit einem Mal speichern |
 | `features/filter` | `FilterBar`, `FilterSheet`, `useReportFields`, `fieldSections` | Filter für alles, was eine `ReportConfig` hat, und geordnete Feldlisten |
 | `features/catalog` | `useCardSearch`, `useKeptCardSearch`, `SearchBox`, `SearchResults`; `ManualCardForm` | Karten im Katalog suchen, in einem Blatt oder als Ansicht, die ihre Suche behält; Karten, die der Katalog nicht kennt |
 | `features/reports/link` | `reportPath(config)` | Öffnet die Auswertung mit genau diesem Filter |
@@ -78,35 +80,55 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   darunter. Zurück führt danach zu keiner von beiden mehr.
 - `router.rename(path)` ändert die Adresse der offenen Ansicht, ohne sie neu aufzubauen, für Einstellungen, die in der
   Adresse stehen. `router.backTo(passt, path)` geht über mehrere Schritte zurück zur nächsten Ansicht, die passt.
+- Am Telefon merkt sich jeder Reiter, wo man in ihm war (`router.switchTab(path)`). Ein Tipp auf den offenen führt an
+  seinen Anfang. `router.tab(path)` beginnt einen Bereich von vorn, wie die Seitenleiste am Desktop.
 - Ansichten stehen in `src/web/app/routes.tsx` und bekommen die Teile der Adresse als Props.
 - Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useWindowVirtualizer` mit
   `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet.
 - Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
-  und `pinned`.
-- `useKept` behält Filter und Ähnliches, solange die Ansicht im Verlauf liegt. `usePreference` merkt sich eine
-  Einstellung auf dem Gerät.
+  und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
+  unten verdeckt.
+- `useKept` behält Filter und Ähnliches, solange die Ansicht im Verlauf liegt, auch wenn iOS die Seite inzwischen neu
+  lädt. Mit einem dritten Wert gehört es zu einer Sache statt zur Ansicht, zum Beispiel zu einem Foto. `usePreference`
+  merkt sich eine Einstellung auf dem Gerät.
 
 ## Daten
 
 - `useCollection()` liefert alle Einträge aus dem Speicher, auch offline. Filtern, sortieren und gruppieren passiert auf
   dem Gerät mit `src/shared/report`.
-- Änderungen nur über `src/web/app/changes.ts`. Danach `toastWithUndo('…', ergebnis)`.
+- Änderungen nur über `src/web/app/changes.ts`. Danach `toastWithUndo('…', ergebnis)`. Lehnt der Server eine Änderung
+  ab, ist die Sammlung schon neu geladen, wenn der Fehler kommt.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
   fängt Doppeltipps ab und zeigt Fehler an.
+- Ein Formular schließt erst nach der Antwort des Servers, mit `useCloseSheet()`. Bis dahin ist es `inert`, und nach
+  einem Fehler steht alles noch da. Mit `seen` schickt es den Stand, den es zeigt. So überschreibt es nichts, was
+  inzwischen auf einem anderen Gerät gespeichert wurde.
+- Ein Blatt schließt sofort, auch mit Eingaben darin. `useUnsaved` sagt dann, dass nichts gespeichert wurde, und bietet
+  „Zurückholen“ an. Mit `useReturned` beginnt das Formular danach wieder mit dem, was darin stand.
+- Zum Hinzufügen `const [add] = useState(createAdder)`. Damit zählt eine Karte auch dann nur einmal, wenn eine Antwort
+  verloren geht.
 - Abfragen stehen in `src/web/app/queries.ts`: `collectionQuery`, `historyQuery`, `printQuery`, `scansQuery`,
   `priceHistoryQuery`, `reportsQuery`, `statusQuery`.
 - Namen: `cardName(karte)` in Listen, `fullCardName` mit dem gedruckten Namen in Klammern, wo Platz ist, ebenso
   `setName` und `fullSetName` (`src/shared/names.ts`).
 - `useGame(id)`, `useSettings()`, `saveSettings()` stehen in `src/web/app/queries.ts`. Was zwischen den Spielen
   verschieden ist, kommt immer aus `GameMeta`, nie aus einer Abfrage auf `'pokemon'`.
+- Was erst später vom Server kommt, hat seinen Platz schon vorher. Beim Eintreffen rückt nichts, auch nicht am ersten
+  Tag oder nach einem Fehler.
 - `saveSettings()` gilt sofort und nimmt die Änderung zurück, wenn der Server sie ablehnt.
 - Fehlertexte vom Server sind deutsch und fertig: `messageOf(error)`.
-- `holdUpdates()` verhindert, dass eine neue App-Version mitten in einer Aufgabe lädt. Offene Blätter tun das von selbst.
+- `holdUpdates()` verhindert, dass eine neue App-Version mitten in einer Aufgabe lädt. Offene Blätter, ein Feld in
+  Benutzung und ein eingetippter Suchbegriff tun das von selbst.
 
 ## iPhone
 
 - Tippflächen mindestens 44 × 44 Punkte, Eingaben mindestens 16 Pixel Schrift. Beides bringen die Bausteine mit.
+- Was man antippt, bleibt unter dem Finger. Wächst darüber etwas mit, hilft `Steady`.
+- Liegt eine vergrößerte Tippfläche mit `z-index` über einer Leiste, wird sie beim Drücken über `color` blasser, nie über
+  `opacity`: Sonst fällt sie mitten im Tippen hinter die Leiste, und der Tipp geht verloren.
 - `100dvh`, nie `100vh`. Abstand nach unten über `var(--bottom-inset)`.
+- Hat eine feste Leiste ein Eingabefeld, hebt `useAboveKeyboard(leiste)` sie über die Tastatur. Seit iOS 27 bliebe sie
+  sonst dahinter. Felder in Blättern brauchen nichts, das Blatt weicht selbst aus.
 - Hover nur in `@media (hover: hover) and (pointer: fine)`, gedrückt über `:active`.
 - Kein `alert`, `confirm`, `window.print`. `crypto.randomUUID`, Kamera, Teilen und Service Worker gibt es nur mit HTTPS;
   ohne muss die Ansicht trotzdem funktionieren.

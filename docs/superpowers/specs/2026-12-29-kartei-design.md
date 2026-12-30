@@ -17,8 +17,8 @@ später per Commit dazu.
    nichts gespeichert.
 2. **Sammlung**: jede Karte in Sprache, Variante und Zustand mit Stückzahl.
 3. **Preise**: einmal täglich automatisch für alle Karten, aus kostenlosen Quellen ohne Anmeldung.
-4. **Auswertung**: Gesamtwert mit Verlauf, frei filter-, sortier- und gruppierbar bis zur einzelnen Karte; Berichte
-   speichern, als PDF und CSV ausgeben.
+4. **Auswertung**: Gesamtwert mit Verlauf, frei filter-, sortier- und gruppierbar bis zur einzelnen Karte;
+   Auswertungen speichern, als PDF und CSV ausgeben.
 5. **iPhone**: installierbar, offline startbar, Gesten und Übergänge wie nativ.
 6. **Desktop**: dieselbe Adresse, mit Seitenleiste und großer Tabelle für Massenbearbeitung.
 7. **Betrieb**: ein Docker-Container auf Unraid, automatisch aktualisiert über Watchtower, sobald `main` eine neue
@@ -42,7 +42,7 @@ Browser ohne Server, Erkennung über einen Cloud-Dienst, andere App-Sprachen als
 - iPhone: Live-Kamera, Offline-Start und Installation brauchen HTTPS mit gültigem Zertifikat. Empfohlen ist Tailscale
   (`tailscale serve` auf dem Unraid-Host, Port 8443). Eigene Domain oder Cloudflare Tunnel funktionieren ebenso. Im
   LAN muss die App auch über reines HTTP bedienbar bleiben, dann ohne Live-Kamera und Offline-Start.
-- Preise unterscheiden weder Zustand noch westliche Sprache. Das steht in der App und in jedem Bericht.
+- Preise unterscheiden weder Zustand noch westliche Sprache. Das steht in der App und in jeder Auswertung als PDF.
 - Kartenbilder, Preise und persönliche Daten gehören weder ins Repository noch ins Image.
 - Netzwerkanfragen der App nennen nur den Produktnamen, keine persönlichen Angaben.
 - Die offizielle Cyberpunk-Kartendatenbank verbietet automatische Zugriffe und wird nicht benutzt.
@@ -79,7 +79,7 @@ TCGdex-Nummern. Eine Kopie der Kartendaten wird nicht veröffentlicht, weil die 
 
 ## Wie die App aufgebaut ist
 
-**Zwei Datenbanken in einem Ordner.** `app.db` enthält Konten, Sammlung, Berichte und Wertverlauf und wird täglich
+**Zwei Datenbanken in einem Ordner.** `app.db` enthält Konten, Sammlung, Auswertungen und Wertverlauf und wird täglich
 gesichert. `catalog.db` enthält Karten und aktuelle Preise und lässt sich jederzeit neu aufbauen. So kann ein Import
 niemals die Sammlung beschädigen oder blockieren.
 
