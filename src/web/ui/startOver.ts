@@ -8,8 +8,11 @@ import { movePage } from './longList.ts';
  */
 export const startOver = (list: HTMLElement | null, held = 0, looks = 2): void => {
   if (!list) return;
-  const covered = Number.parseFloat(getComputedStyle(list).scrollMarginTop) || 0;
-  const { top } = list.getBoundingClientRect();
+  // The head of a table stays below the pointer that has sorted it: a second click turns the order around.
+  const head = list.querySelector('thead:hover');
+  const start = head?.closest('table') ?? list;
+  const covered = head?.getBoundingClientRect().top ?? (Number.parseFloat(getComputedStyle(list).scrollMarginTop) || 0);
+  const { top } = start.getBoundingClientRect();
   if (top >= covered) return;
   movePage(scrollY + top - covered + held, () => {
     if (looks > 0) startOver(list, 0, looks - 1);

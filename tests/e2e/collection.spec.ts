@@ -230,6 +230,29 @@ test('another order begins at its first card, also after its sheet is closed', a
   expect(await page.evaluate('scrollY')).toBeLessThan(250);
 });
 
+test('a second click on a head turns the order around, however far one has scrolled', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only the desktop shows a table');
+  await addMany(person);
+  await open('/sammlung');
+  const head = page.getByRole('columnheader', { name: /^Name/ });
+  await expect(head).toBeVisible();
+  await page.evaluate('scrollTo(0, 800)');
+  await page.waitForTimeout(300);
+  const { x, y } = (await head.boundingBox())!;
+  for (const order of ['ascending', 'descending']) {
+    await page.mouse.click(x + 20, y + 15);
+    await expect(head).toHaveAttribute('aria-sort', order);
+    await page.waitForTimeout(300);
+  }
+  // The order begins at its first card.
+  await expect(page.locator('main tbody tr').first()).toBeInViewport();
+});
+
 const LONG_NAME = 'Selten gewordene Karte mit einem Namen, der in keine einzelne Zeile passt';
 /** On a phone they take more lines than the list expects of a card it has not drawn yet. */
 const addHighOnes = async (person: Person, count: number) => {
