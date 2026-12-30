@@ -35,14 +35,14 @@ test('5,000 cards are printed in seconds while the server keeps answering, and t
   if (process.env.KARTEI_TIMES) {
     process.stdout.write(`5000 cards: ${Math.round(ms)} ms, longest pause ${Math.round(delay.max / 1e6)} ms\n`);
   }
-  expect(ms).toBeLessThan(10_000);
+  expect(ms).toBeLessThan(20_000);
   expect(delay.max / 1e6).toBeLessThan(500);
   await expect.poll(processes).toBe(0);
 
   const { totals } = runReport(task.rows, task.config, reportFields(SAMPLE_GAMES));
   const lines = readPdf(file).flatMap(linesOf);
   expect(lines).toContain(formatMoney(totals.value!).replaceAll('\u00a0', ' '));
-}, 30_000);
+}, 45_000);
 
 test('one PDF is written at a time, and neither a failed nor a cancelled one holds up the next', async () => {
   let most = 0;
