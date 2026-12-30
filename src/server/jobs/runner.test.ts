@@ -178,6 +178,8 @@ describe('follow-up work', () => {
     await jobs.run('catalog:pokemon');
     await vi.waitFor(() => expect(state('fingerprints')?.state).toBe('done'));
     expect(reload).toHaveBeenCalledTimes(1);
+    // It may have other names and prices for the cards of the collection.
+    expect(snapshot).toHaveBeenCalledWith(expect.anything(), TODAY);
   });
 
   test('an unchanged catalogue does not', async () => {
@@ -187,6 +189,7 @@ describe('follow-up work', () => {
     await jobs.run('catalog:pokemon');
     expect(reload).not.toHaveBeenCalled();
     expect(state('fingerprints')).toBeUndefined();
+    expect(snapshot).not.toHaveBeenCalled();
   });
 
   test('new models do both as well, but not after a failed download', async () => {

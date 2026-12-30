@@ -118,13 +118,16 @@ export const twinFinder = (db: Db, userId: number): ((line: EntryDraft, exceptId
   return (line, exceptId = 0) => find.get({ ...line, user_id: userId, id: exceptId }) as EntryRow | undefined;
 };
 
-/** Moves entries to the new key where the source has renamed a print. Without a user for all of them. */
+/**
+ * Moves entries to the new key where the source has renamed a print. Without a user for all of them. Removed ones too,
+ * because their pieces may be in another entry now.
+ */
 export const followMoves = (db: Db, userId: number | null = null): void => {
   const newKey = '(SELECT new_key FROM cat.moved WHERE old_key = entry.print_key)';
   // The facts name the print, too, in what the values are based on.
   db.prepare(
     `UPDATE main.entry SET print_key = ${newKey}, facts = replace(facts, '"' || print_key || '|', '"' || ${newKey} || '|')
-     WHERE removed_at IS NULL AND (:user IS NULL OR user_id = :user)
+     WHERE (:user IS NULL OR user_id = :user)
        AND EXISTS (SELECT 1 FROM cat.moved m JOIN cat.print p ON p.key = m.new_key WHERE m.old_key = entry.print_key)
        AND NOT EXISTS (SELECT 1 FROM cat.print WHERE key = entry.print_key)`,
   ).run({ user: userId });

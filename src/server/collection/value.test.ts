@@ -53,6 +53,10 @@ const forget = (sql: string) => {
   cat.exec(sql);
   cat.close();
 };
+/** The source has another name for a print. */
+const renamed = () =>
+  forget(`UPDATE print SET key = 'pokemon/new' WHERE key = '${DECIDUEYE}';
+    INSERT INTO moved VALUES ('${DECIDUEYE}', 'pokemon/new', 'pokemon')`);
 
 describe('price', () => {
   test('the own price wins over the market and never gets a deduction', () => {
@@ -87,6 +91,15 @@ describe('price', () => {
     // The deduction still follows the settings.
     factors(true, { EX: 50 });
     expect(row(id).price).toMatchObject({ value: 300, flags: ['old'] });
+  });
+
+  test('also when its entry joins a newer one that has never had a price', () => {
+    const { id } = add({ quantity: 3, location: 'Box 1' });
+    forget('UPDATE variant SET cm_product = NULL WHERE cm_product = 1012');
+    expect(add({ location: 'Box 2' }).price.value).toBeNull();
+    expect(patch(id, { location: 'Box 2' }).rows).toMatchObject([
+      { quantity: 4, price: { value: 450, flags: ['old'] } },
+    ]);
   });
 
   test('never takes an own price or the price of another card for the last known value', () => {
@@ -145,8 +158,8 @@ describe('snapshot', () => {
 
   test('refreshes the stored facts and renamed keys, but not updatedAt', () => {
     const { id, updatedAt } = add();
-    forget("UPDATE print SET name = 'Neuer Name', key = 'pokemon/new' WHERE key = 'pokemon/german/perfect-order/012'");
-    forget("INSERT INTO moved VALUES ('pokemon/german/perfect-order/012', 'pokemon/new', 'pokemon')");
+    renamed();
+    forget("UPDATE print SET name = 'Neuer Name' WHERE key = 'pokemon/new'");
     night('2026-12-30');
     forget('DELETE FROM print');
     expect(row(id)).toMatchObject({ name: 'Neuer Name', printKey: 'pokemon/new', updatedAt });
@@ -359,6 +372,15 @@ describe('history', () => {
     expect(await curve()).toEqual([...real, ['2027-02-28', 450], ['2027-03-01', 450]]);
   });
 
+  test('nor does a card that was added then', async () => {
+    today = '2027-02-28';
+    const { id } = add({ printKey: SPINARAK, variantKey: 'non-holo' });
+    night('2026-12-30', { 1001: 20 });
+    night('2027-01-06', { 1001: 40 });
+    expect(row(id).change7).toBe(20);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 20, byPieces: 0, byEdits: 0 });
+  });
+
   test('a day that was added up too early counts as it ended', async () => {
     add();
     today = '2026-12-31';
@@ -517,6 +539,51 @@ describe('history', () => {
     expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 2 * 1000, byPieces: 1000, byEdits: 0 });
   });
 
+  test('old pieces that join newer ones are still the old ones', async () => {
+    const old = add({ quantity: 3, location: 'Box 1' });
+    night('2026-12-30');
+    today = '2026-12-31';
+    // Two are scanned as this card, and one of them is really another one.
+    const scanned = add({ quantity: 2 });
+    patch(scanned.id, { printKey: ZYGARDE, count: 1 });
+    const bought = { byPrices: 0, byPieces: 450 + 25000, byEdits: 0 };
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(bought);
+    today = '2027-01-01';
+    expect(patch(old.id, { location: null }).rows).toMatchObject([{ id: scanned.id, quantity: 4 }]);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(bought);
+  });
+
+  test('what came last is corrected first', async () => {
+    const { id } = add({ quantity: 4 });
+    night('2026-12-30');
+    today = '2026-12-31';
+    patch(id, { quantity: 2 });
+    expect(add({ quantity: 4 })).toMatchObject({ id, quantity: 6 });
+    patch(id, { printKey: ZYGARDE, count: 4 });
+    const byPieces = 4 * 25000 - 2 * 450;
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 0, byPieces, byEdits: 0 });
+  });
+
+  test('taking back a sale brings back the same pieces', async () => {
+    const pair = add({ quantity: 2, location: 'Box 1' });
+    const other = add({ location: 'Box 2' });
+    night('2026-12-30');
+    night('2027-01-10', { 1012: 500 });
+    const kept = { byPrices: 3 * 50, byPieces: 0, byEdits: 0 };
+    const sold = removeEntries(ctx, OWNER.id, { ids: [pair.id, other.id] });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 0, byPieces: -3 * 450, byEdits: 0 });
+    today = '2027-01-11';
+    const back = undoChange(ctx, OWNER.id, sold.changeId);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(kept);
+    // Sold after all, and then once more not.
+    undoChange(ctx, OWNER.id, undoChange(ctx, OWNER.id, back.changeId).changeId);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(kept);
+    // Whoever puts them all together and sells one has sold one.
+    patch(pair.id, { location: 'Box 2', quantity: 1 });
+    const byPieces = -450;
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 2 * 50, byPieces, byEdits: 0 });
+  });
+
   test('pieces that move back on a later day neither come nor go', async () => {
     const [one, two] = ['Box 1', 'Box 2'].map((location) => add({ printKey: ZYGARDE, location }));
     const pair = add({ quantity: 2 });
@@ -588,15 +655,49 @@ describe('history', () => {
     expect(await valueChange(ctx, OWNER.id, '2027-01-09')).toEqual({ byPrices: 0, byPieces: 0, byEdits: 800 });
   });
 
+  test('nor does a wrong card or variant that is set right again', async () => {
+    const { id } = add({ printKey: SPINARAK, variantKey: 'non-holo', quantity: 100 });
+    night('2026-12-30', { 1001: 20 });
+    night('2027-01-06', { 1001: 40 });
+    const prices = { byPrices: 100 * 20, byPieces: 0, byEdits: 0 };
+    undoChange(ctx, OWNER.id, patch(id, { printKey: ZYGARDE }).changeId);
+    expect(row(id).change7).toBe(20);
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(prices);
+    // By hand, and only on the next day.
+    patch(id, { variantKey: 'reverse-holo' });
+    night('2027-01-07');
+    patch(id, { variantKey: 'non-holo' });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(prices);
+  });
+
+  test('an own price is the same whatever card it is for', async () => {
+    const { id } = add({ ownPrice: 1000 });
+    night('2026-12-30');
+    today = '2027-01-06';
+    patch(id, { ownPrice: 800 });
+    patch(id, { printKey: ZYGARDE });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: -200, byPieces: 0, byEdits: 0 });
+  });
+
   test('a print the source has renamed is still the same card', async () => {
     const { id } = add({ quantity: 2 });
     night('2026-12-30');
-    forget(`UPDATE print SET key = 'pokemon/new' WHERE key = '${DECIDUEYE}'`);
-    forget(`INSERT INTO moved VALUES ('${DECIDUEYE}', 'pokemon/new', 'pokemon')`);
+    renamed();
     night('2027-01-06', { 1012: 500 });
     expect(row(id)).toMatchObject({ printKey: 'pokemon/new', change7: 50 });
     const prices = { byPrices: 2 * 50, byPieces: 0, byEdits: 0 };
     expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual(prices);
+  });
+
+  test('also when its pieces had joined another entry before', async () => {
+    const other = add({ quantity: 4, location: 'Box 2' });
+    add({ quantity: 6, location: 'Box 1' });
+    night('2026-12-30');
+    today = '2026-12-31';
+    patch(other.id, { location: 'Box 1' });
+    renamed();
+    night('2027-01-06', { 1012: 500 });
+    expect(await valueChange(ctx, OWNER.id, '2026-12-30')).toEqual({ byPrices: 10 * 50, byPieces: 0, byEdits: 0 });
   });
 
   test('a price that comes from another source is still a price', async () => {

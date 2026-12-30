@@ -14,7 +14,8 @@ const shortened = ({ before, ...basis }: Basis, states: number): Basis =>
 
 const continued = (stored: Basis | null, key: string, today: number, states: number): Basis => {
   if (!stored) return { key, since: today };
-  if (stored.key === key) return stored;
+  // A later day comes from a clock that was ahead.
+  if (stored.key === key) return { ...stored, since: Math.min(stored.since, today) };
   // Only the last state of a day is recorded. What is changed back on the same day has never been different.
   const before = stored.since < today ? stored : stored.before;
   if (before?.key === key) return before;

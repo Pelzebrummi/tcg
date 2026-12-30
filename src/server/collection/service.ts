@@ -19,6 +19,7 @@ import {
 } from './input.ts';
 import { rowsOf } from './rows.ts';
 import { catalogTarget, changedTarget, correctedTarget, manualTarget } from './target.ts';
+import type { StoredFacts } from './value.ts';
 
 /** The whole collection of a user. One transaction, so an import finishing meanwhile cannot mix two catalogues. */
 export const listCollection = (ctx: AppContext, userId: number): CollectionRow[] =>
@@ -29,7 +30,15 @@ const pour = (edit: Edit, line: EntryDraft, twin: EntryRow): void => {
   const quantity = twin.quantity + line.quantity;
   if (quantity > MAX_QUANTITY) throw badRequest(`Mehr als ${MAX_QUANTITY} Stück pro Eintrag sind nicht möglich.`);
   const days = [twin.own_price_day, line.own_price_day].filter((day) => day !== null).sort();
-  edit.update(twin, { quantity, photo: twin.photo ?? line.photo, own_price_day: days.at(-1) ?? null });
+  const facts = JSON.parse(twin.facts) as StoredFacts;
+  // Without a price at the moment, the last known one counts, and only one of them may still have it.
+  facts.market ??= (JSON.parse(line.facts) as StoredFacts).market;
+  edit.update(twin, {
+    quantity,
+    photo: twin.photo ?? line.photo,
+    own_price_day: days.at(-1) ?? null,
+    facts: JSON.stringify(facts),
+  });
 };
 
 /** Returns the entry in which the pieces are then. */

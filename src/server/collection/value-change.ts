@@ -18,11 +18,23 @@ interface Lot {
   value: Cents | null;
 }
 
-/** Pieces on the first day and now. Without `was` they have come since, without `now` they are gone. */
-interface Share {
+/** Equal pieces. Without `was` they have come since the first day. */
+interface Pieces {
   count: number;
   was?: Lot;
+}
+
+/** Pieces and what they are now. Without `now` they are gone. */
+interface Share extends Pieces {
   now?: ValuedEntry;
+}
+
+/** So many pieces that went from one entry to another. Without the first they were new, without the second they left. */
+interface Step {
+  source: number | null;
+  target: number | null;
+  quantity: number;
+  isUndo: 0 | 1;
 }
 
 const keyOn = (day: number, basis: Basis | null): string | null => {
@@ -42,83 +54,57 @@ const lotsOf = (db: Db, userId: number, day: number): Lot[] => {
   return lots.map((lot) => ({ ...lot, piece: lot.piece && keyOn(day, JSON.parse(lot.piece) as Basis) }));
 };
 
-interface Moves {
-  /** Names the entries between which pieces were moved. Most entries are a group of their own. */
-  groupOf(id: number): number;
-  /** How many pieces an entry has got from others. Negative when it has given some away. */
-  got: Map<number, number>;
-}
-
-/** What was moved after that day. What was moved back does not count. */
-const movesSince = (db: Db, userId: number, day: number): Moves => {
-  const moves = db
+const stepsSince = (db: Db, userId: number, day: number): Step[] =>
+  db
     .prepare(
-      `SELECT min(from_id, to_id) AS one, max(from_id, to_id) AS other,
-         sum(CASE WHEN from_id < to_id THEN m.quantity ELSE -m.quantity END) AS pieces
-       FROM main.entry_move m JOIN main.entry e ON e.id = m.from_id
-       WHERE m.day > ? AND e.user_id = ? GROUP BY one, other HAVING pieces <> 0`,
+      `SELECT m.from_id AS source, m.to_id AS target, m.quantity, c.kind = 'undo' AS isUndo
+       FROM main.entry_move m JOIN main.change c ON c.id = m.change_id
+       WHERE m.day > ? AND c.user_id = ? ORDER BY m.id`,
     )
-    .raw()
-    .all(day, userId) as [number, number, number][];
-  const got = new Map<number, number>();
-  const next = new Map<number, number>();
-  const groupOf = (id: number): number => {
-    let last = id;
-    while (next.has(last)) last = next.get(last)!;
-    return last;
-  };
-  for (const [one, other, pieces] of moves) {
-    got.set(one, (got.get(one) ?? 0) - pieces);
-    got.set(other, (got.get(other) ?? 0) + pieces);
-    const [a, b] = [groupOf(one), groupOf(other)];
-    if (a !== b) next.set(a, b);
+    .all(day, userId) as Step[];
+
+/** Takes pieces off a pile, first those that came last. What is missing there has come without anybody noting it. */
+const takeOff = (pile: Pieces[], wanted: number): Pieces[] => {
+  const taken: Pieces[] = [];
+  for (let open = wanted; open > 0; ) {
+    const top = pile.pop() ?? { count: open };
+    const count = Math.min(top.count, open);
+    if (count < top.count) pile.push({ ...top, count: top.count - count });
+    taken.unshift({ ...top, count });
+    open -= count;
   }
-  return { groupOf, got };
+  return taken;
 };
 
 /**
- * Finds the pieces of the first day again. Most are in the entry they were in. As many as were moved are in another
- * one, because an entry was split or two were joined, preferably in one that counts in the same way.
+ * Follows the pieces of the first day through everything that has happened since. Nobody knows which of several equal
+ * ones was sold, moved or corrected. It is taken to be the one that came last, as after a scan that was wrong.
  */
-const pairUp = (lots: readonly Lot[], valued: readonly ValuedEntry[], { groupOf, got }: Moves): Share[] => {
-  const before = lots.map((was) => ({ was, left: was.quantity, given: -(got.get(was.id) ?? 0) }));
-  const after = valued.map((now) => ({ now, left: now.entry.quantity, got: got.get(now.entry.id) ?? 0 }));
-  const shares: Share[] = [];
-  const byEntry = Map.groupBy(before, ({ was }) => was.id);
-  for (const to of after) {
-    for (const from of byEntry.get(to.now.entry.id) ?? []) {
-      const count = Math.min(from.left, to.left);
-      from.left -= count;
-      to.left -= count;
-      shares.push({ count, was: from.was, now: to.now });
-    }
-  }
-  const match = (keyThen: (was: Lot) => unknown, keyNow: (now: ValuedEntry) => unknown) => {
-    const open = Map.groupBy(before, ({ was }) => keyThen(was));
-    for (const to of after) {
-      for (const from of open.get(keyNow(to.now)) ?? []) {
-        const count = Math.min(from.left, from.given, to.left, to.got);
-        if (count <= 0) continue;
-        from.left -= count;
-        from.given -= count;
-        to.left -= count;
-        to.got -= count;
-        shares.push({ count, was: from.was, now: to.now });
-      }
-    }
+const follow = (lots: readonly Lot[], steps: readonly Step[], valued: readonly ValuedEntry[]): Share[] => {
+  const piles = new Map<number, Pieces[]>(lots.map((was) => [was.id, [{ count: was.quantity, was }]]));
+  /** By the entry they have left, because an undo brings back the same ones. */
+  const gone = new Map<number, Pieces[]>();
+  const pileOf = (id: number, places = piles): Pieces[] => {
+    const pile = places.get(id) ?? [];
+    places.set(id, pile);
+    return pile;
   };
-  match(
-    (was) => `${groupOf(was.id)}|${was.piece}`,
-    (now) => `${groupOf(now.entry.id)}|${now.pieceKey}`,
-  );
-  match(
-    (was) => groupOf(was.id),
-    (now) => groupOf(now.entry.id),
-  );
-  // What is left then was sold or bought.
-  for (const { was, left } of before) shares.push({ count: left, was });
-  for (const { now, left } of after) shares.push({ count: left, now });
-  return shares;
+  for (const { source, target, quantity, isUndo } of steps) {
+    const from = source !== null ? pileOf(source) : isUndo ? pileOf(target!, gone) : [];
+    const to = target !== null ? pileOf(target) : pileOf(source!, gone);
+    to.push(...takeOff(from, quantity));
+  }
+  const shares = valued.flatMap((now): Share[] => {
+    const { id, quantity } = now.entry;
+    const pile = pileOf(id);
+    const surplus = pile.reduce((sum, { count }) => sum + count, 0) - quantity;
+    // Only versions before the fourth of the database and a wrong clock leave a difference.
+    if (surplus > 0) pileOf(id, gone).push(...takeOff(pile, surplus));
+    if (surplus < 0) pile.push({ count: -surplus });
+    piles.delete(id);
+    return pile.map((pieces) => ({ ...pieces, now }));
+  });
+  return [...shares, ...[...piles.values(), ...gone.values()].flat()];
 };
 
 /**
@@ -131,7 +117,7 @@ export const valueChange = async (ctx: AppContext, userId: number, from: Day): P
   // A day that was not recorded is like the last one before it.
   const start = past.findLast(({ day }) => day <= dayNumber(from))?.day ?? -1;
   const lots = lotsOf(ctx.db, userId, start);
-  const shares = pairUp(lots, valuedNow(ctx, userId, null, today), movesSince(ctx.db, userId, start));
+  const shares = follow(lots, stepsSince(ctx.db, userId, start), valuedNow(ctx, userId, null, today));
 
   const edited = shares.flatMap(({ was, now }) => (was && now && was.piece !== now.pieceKey ? [now] : []));
   const published = publishedValues(ctx.db, edited, start);

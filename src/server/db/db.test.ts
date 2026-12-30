@@ -94,6 +94,28 @@ describe('app.db', () => {
     copy.close();
   });
 
+  test('learns from what is recorded what was up to the owner', () => {
+    const old = openAppDb(p, APP_MIGRATIONS.slice(0, 3));
+    addUser(p.appDb);
+    const put = old.prepare(
+      `INSERT INTO entry (user_id, game, print_key, variant_key, lang, condition, quantity, facts, added_at, updated_at)
+       VALUES (1, 'pokemon', 'x', 'holo', 'de', 'EX', 1, ?, '', '')`,
+    );
+    const keys = ['pokemon/x/1|holo|80|cardmarket|1012|', 'pokemon/x/1|holo|100', 'own'];
+    for (const key of keys) put.run(JSON.stringify({ name: 'X', basis: { key, since: 20800 } }));
+    put.run(JSON.stringify({ name: 'X', basis: null }));
+    old.close();
+    const db = openAppDb(p);
+    const facts = db.prepare('SELECT facts FROM entry ORDER BY id').pluck().all() as string[];
+    expect(facts.map((text) => JSON.parse(text).piece)).toEqual([
+      { key: 'pokemon/x/1|holo|80', since: 20800 },
+      { key: 'pokemon/x/1|holo|100', since: 20800 },
+      { key: 'own', since: 20800 },
+      undefined,
+    ]);
+    db.close();
+  });
+
   test('is unchanged when a migration fails, and the attempt leaves no copy behind', () => {
     openAppDb(p).close();
     addUser(p.appDb);

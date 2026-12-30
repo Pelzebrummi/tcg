@@ -134,17 +134,27 @@ export const APP_MIGRATIONS: ((db: Database) => void)[] = [
   },
   (db) => {
     db.exec(`
-      -- Pieces that a change has moved from one entry to another, because one was split or two became one.
+      -- Where pieces went with each change, in this order: to the collection (without from_id), from one entry to another,
+      -- because one was split or two became one, and out of the collection (without to_id).
       CREATE TABLE entry_move (
+        id INTEGER PRIMARY KEY,
         change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
-        from_id INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
-        to_id INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
+        from_id INTEGER REFERENCES entry(id) ON DELETE CASCADE,
+        to_id INTEGER REFERENCES entry(id) ON DELETE CASCADE,
         quantity INTEGER NOT NULL,
-        day INTEGER NOT NULL,
-        PRIMARY KEY (change_id, from_id, to_id)
-      ) STRICT, WITHOUT ROWID;
+        day INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX entry_move_change ON entry_move(change_id);
       CREATE INDEX entry_move_from ON entry_move(from_id);
       CREATE INDEX entry_move_to ON entry_move(to_id);
     `);
+    // facts now also say what of the basis is up to the owner: 'own', or print, variant and deduction, its first parts.
+    const known = db.prepare(
+      `SELECT id, facts ->> '$.basis.key' AS key, facts ->> '$.basis.since' AS since FROM entry
+       WHERE facts ->> '$.basis.key' IS NOT NULL`,
+    );
+    const put = db.prepare("UPDATE entry SET facts = json_set(facts, '$.piece', json(?)) WHERE id = ?");
+    for (const { id, key, since } of known.all() as { id: number; key: string; since: number }[])
+      put.run(JSON.stringify({ key: key.split('|').slice(0, 3).join('|'), since }), id);
   },
 ];

@@ -17,7 +17,7 @@ import {
 } from './entries.ts';
 import { listEntries } from './rows.ts';
 import { completeDay, writeDay } from './snapshot.ts';
-import { type StoredFacts, valueEntries } from './value.ts';
+import { valueEntries, withPast } from './value.ts';
 
 /** The tools with which a change alters entries. Everything done with them is recorded and can be undone. */
 export interface Edit {
@@ -60,6 +60,28 @@ const resultOf = (ctx: AppContext, userId: number, changeId: number, ids: readon
   return { changeId, rows, removed: ids.filter((id) => !living.has(id)) };
 };
 
+/** The entry pieces come from, the one they go to, and how many. */
+type Move = [from: number | null, to: number | null, quantity: number];
+
+const piecesIn = (row: EntryRow): number => (row.removed_at === null ? row.quantity : 0);
+
+/** Where all pieces of a change went. What came from no other entry is new, and what went to no other one has left. */
+const allMoves = (before: readonly EntryRow[], after: readonly EntryRow[], moves: readonly Move[]): Move[] => {
+  const difference = new Map(after.map((row) => [row.id, piecesIn(row)]));
+  const add = (id: number | null, count: number) => id !== null && difference.set(id, difference.get(id)! + count);
+  for (const row of before) add(row.id, -piecesIn(row));
+  for (const [from, to, quantity] of moves) {
+    add(from, quantity);
+    add(to, -quantity);
+  }
+  const others = [...difference];
+  return [
+    ...others.flatMap(([id, count]): Move[] => (count > 0 ? [[null, id, count]] : [])),
+    ...moves,
+    ...others.flatMap(([id, count]): Move[] => (count < 0 ? [[id, null, -count]] : [])),
+  ];
+};
+
 const idsOf = (rows: string): number[] => (JSON.parse(rows) as EntryRow[]).map((row) => row.id);
 
 /**
@@ -90,7 +112,7 @@ export const runChange = (
     const touched = new Set<number>();
     const before: EntryRow[] = [];
     const write = entryWriter(db);
-    const moves: Parameters<Edit['moved']>[] = [];
+    const moves: Move[] = [];
     const store = (current: EntryRow, next: EntryRow) => {
       if (!touched.has(current.id)) before.push(current);
       touched.add(current.id);
@@ -127,24 +149,19 @@ export const runChange = (
     const { factors } = getSettings(db, userId);
     writeDay(db, userId, valueEntries(db, livingEntries(db, userId, ids), factors, today), today);
 
+    const after = anyEntries(db, userId, ids);
     const { lastInsertRowid } = db
       .prepare(
         `INSERT INTO main.change (user_id, kind, request_id, rows_before, rows_after, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(userId, kind, requestId, JSON.stringify(before), JSON.stringify(anyEntries(db, userId, ids)), stamp);
+      .run(userId, kind, requestId, JSON.stringify(before), JSON.stringify(after), stamp);
     const putMove = db.prepare(
       'INSERT INTO main.entry_move (change_id, from_id, to_id, quantity, day) VALUES (?, ?, ?, ?, ?)',
     );
-    for (const move of moves) putMove.run(lastInsertRowid, ...move, dayNumber(today));
+    for (const move of allMoves(before, after, moves)) putMove.run(lastInsertRowid, ...move, dayNumber(today));
     return resultOf(ctx, userId, Number(lastInsertRowid), ids);
   });
-
-/** Earlier entry facts that know what the values recorded since are based on. */
-const continuing = (earlier: string, current: string): string => {
-  const { basis, piece } = JSON.parse(current) as StoredFacts;
-  return JSON.stringify({ ...(JSON.parse(earlier) as StoredFacts), basis, piece } satisfies StoredFacts);
-};
 
 /**
  * A card added from a photo has the request id scan-<id of the photo>, see scan/service.ts. When it is taken back, the
@@ -187,10 +204,15 @@ export const undoChange = (
 
     for (const row of current.values()) {
       const old = earlier.get(row.id);
-      if (old) edit.restore(row, { ...old, facts: continuing(old.facts, row.facts) });
+      if (old) edit.restore(row, { ...old, facts: withPast(old.facts, row.facts) });
       else edit.remove(row);
     }
-    const moves = ctx.db.prepare('SELECT to_id, from_id, quantity FROM main.entry_move WHERE change_id = ?').raw();
+    const moves = ctx.db
+      .prepare(
+        `SELECT to_id, from_id, quantity FROM main.entry_move
+         WHERE change_id = ? AND from_id IS NOT NULL AND to_id IS NOT NULL ORDER BY id DESC`,
+      )
+      .raw();
     for (const move of moves.all(changeId) as Parameters<Edit['moved']>[]) edit.moved(...move);
     ctx.db.prepare('UPDATE main.change SET undone_at = ? WHERE id = ?').run(ctx.now().toISOString(), changeId);
     reopenScan(ctx.db, userId, change);

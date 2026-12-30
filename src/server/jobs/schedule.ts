@@ -1,4 +1,4 @@
-import { addDays, berlinTime, type Day, dayOf, daysBetween } from '#shared/days.ts';
+import { addDays, berlinTime, type Day, dayNumber, dayOf, daysBetween } from '#shared/days.ts';
 import { snapshotDay } from '../collection/snapshot.ts';
 import type { AppContext } from '../context.ts';
 import { countPrints } from '../db/catalog-writer.ts';
@@ -70,9 +70,13 @@ export const startSchedule = (ctx: AppContext): (() => void) => {
     }
   };
 
+  const lastDay = ctx.db.prepare('SELECT coalesce(max(day), 0) FROM main.entry_day').pluck();
   const tick = () => {
     const now = ctx.now();
     const today = dayOf(now);
+    // Right after a power cut the clock may still be behind, and days long recorded would be written anew.
+    const isTrusted = now.getTime() - startedAt >= AFTER_START[0]! * 60_000;
+    if (!isTrusted && dayNumber(today) < (lastDay.get() as number)) return;
     if (today !== recordedDay) {
       recordedDay = today;
       // Price jobs write the day again with new prices. This row is for the day on which none of them succeeds.

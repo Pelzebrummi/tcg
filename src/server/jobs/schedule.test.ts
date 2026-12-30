@@ -2,11 +2,11 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { JobState } from '#shared/api.ts';
-import { addDays, berlinTime, type Day } from '#shared/days.ts';
+import { addDays, berlinTime, type Day, dayNumber } from '#shared/days.ts';
 import { snapshotDay } from '../collection/snapshot.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { pruneImages } from '../images/cache.ts';
-import { type TestContext, testContext } from '../testing.ts';
+import { OWNER, type TestContext, testContext } from '../testing.ts';
 import { readCatalogInfo, readPricesInfo, writeCatalogInfo, writePricesInfo } from './info.ts';
 import { startSchedule } from './schedule.ts';
 import { sampleGame } from './testing.ts';
@@ -42,6 +42,16 @@ const setCatalog = (day: Day) => {
   cat.close();
 };
 const setBackup = (day: Day) => writeFileSync(path.join(ctx.paths.backups, `kartei-${day}.db`), '');
+
+/** The collection was recorded up to this day. */
+const record = (day: Day) => {
+  const { db } = ctx;
+  db.prepare(
+    `INSERT INTO main.entry (user_id, game, print_key, variant_key, lang, condition, quantity, facts, added_at, updated_at)
+     VALUES (?, 'pokemon', 'x', 'holo', 'de', 'NM', 1, '{}', '', '')`,
+  ).run(OWNER.id);
+  db.prepare('INSERT INTO main.entry_day SELECT id, ?, 1, 100 FROM main.entry').run(dayNumber(day));
+};
 
 const begin = (at: string) => {
   vi.setSystemTime(new Date(at));
@@ -270,5 +280,25 @@ describe('changes of the clock', () => {
     await pass(40);
     const next = `${addDays(day, 1)}T${day === '2027-03-28' ? '02' : '03'}:30:00.000Z`;
     expect(times).toEqual([expected, next]);
+  });
+
+  test('one that is behind right after a start does not write past days anew', async () => {
+    settled('2027-01-10');
+    record('2027-01-10');
+    begin('2027-01-05T12:00:00Z');
+    await pass(0.1);
+    expect(log).toEqual([]);
+    expect(snapshot).not.toHaveBeenCalled();
+    vi.setSystemTime(new Date('2027-01-10T12:00:00Z'));
+    await pass(0.1);
+    expect(snapshot.mock.calls.map(([, day]) => day)).toEqual(['2027-01-10']);
+  });
+
+  test('one that stays behind is right, because it was ahead before', async () => {
+    settled('2027-01-05');
+    record('2027-03-11');
+    begin('2027-01-05T12:00:00Z');
+    await pass(0.5);
+    expect(snapshot.mock.calls.map(([, day]) => day)).toEqual(['2027-01-05']);
   });
 });

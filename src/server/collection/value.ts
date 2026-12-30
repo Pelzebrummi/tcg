@@ -37,6 +37,12 @@ export interface StoredFacts extends CardFacts {
   piece: Basis | null;
 }
 
+/** Other facts for an entry that keeps its past: they know what the values recorded so far are based on. */
+export const withPast = (facts: string, current: string): string => {
+  const { basis, piece } = JSON.parse(current) as StoredFacts;
+  return JSON.stringify({ ...(JSON.parse(facts) as StoredFacts), basis, piece } satisfies StoredFacts);
+};
+
 /** Published product a price came from. */
 export interface Product {
   source: 'cardmarket' | 'tcgplayer';

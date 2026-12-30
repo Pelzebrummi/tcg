@@ -8,7 +8,7 @@ import type { AppContext } from '../context.ts';
 import { badRequest } from '../http.ts';
 import type { EntryRow } from './entries.ts';
 import type { EntryChange, ManualInput } from './input.ts';
-import type { StoredFacts } from './value.ts';
+import { type StoredFacts, withPast } from './value.ts';
 
 /** Which card an entry is about. */
 export type Target = Pick<EntryRow, 'game' | 'print_key' | 'variant_key' | 'lang' | 'facts'>;
@@ -126,12 +126,7 @@ export const correctedTarget = (
   if (!print_key.startsWith(MANUAL)) throw badRequest('Nur eine von Hand eingetragene Karte lässt sich so ändern.');
   const target = manualTarget(ctx, manual, { lang: wantedLang ?? lang }, settings);
   // It is worth what it was, so the values recorded so far stay comparable.
-  const { basis, piece } = JSON.parse(facts) as StoredFacts;
-  return {
-    ...target,
-    print_key,
-    facts: JSON.stringify({ ...(JSON.parse(target.facts) as StoredFacts), basis, piece } satisfies StoredFacts),
-  };
+  return { ...target, print_key, facts: withPast(target.facts, facts) };
 };
 
 /** The card an entry is about after a change. What stays the same is accepted even if the catalogue lost it. */
@@ -166,5 +161,7 @@ export const changedTarget = (
 
   const variant = print.variants.find((v) => v.key === wantedVariant) ?? (moves ? defaultVariant(print) : undefined);
   if (!variant) throw unknownVariant();
-  return printTarget(print, variant, lang);
+  const target = printTarget(print, variant, lang);
+  // What it was before is needed when it turns out to be right after all.
+  return { ...target, facts: withPast(target.facts, facts) };
 };

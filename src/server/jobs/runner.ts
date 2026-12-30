@@ -82,7 +82,8 @@ export const createJobs = (
     }
     // The backup ends the work of a day. One run only reads a limited number of pictures, so every day continues.
     if (id === 'backup') void run('fingerprints');
-    if (id.startsWith('prices:')) {
+    // A new catalogue may have other names and prices for the cards of the collection.
+    if (id.startsWith('prices:') || (id.startsWith('catalog:') && changed)) {
       try {
         snapshotDay({ ...base, jobs }, dayOf(base.now()));
       } catch (error) {

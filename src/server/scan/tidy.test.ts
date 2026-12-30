@@ -1,4 +1,4 @@
-import { readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { readdirSync, renameSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { ChangeResult } from '#shared/api.ts';
@@ -122,6 +122,8 @@ test('the photos of a deleted account go with it, also those only undo knows, an
   await server.ask('POST', 2, '/confirm', { user: GUEST, body: { printKey: CARD } });
   server.ctx.db.prepare('DELETE FROM main.entry WHERE user_id = ?').run(GUEST.id);
   await confirm(3);
+  // By then the scans are forgotten, and only the log knows the second one.
+  tidyIn(8);
 
   const { ctx } = server;
   const time = ctx.now().toISOString();
@@ -130,6 +132,7 @@ test('the photos of a deleted account go with it, also those only undo knows, an
     .run(hashToken('anna'), OWNER.id, 'Test', time, time);
   const app = await createApp(ctx);
   await app.ready();
+  renameSync(path.join(ctx.paths.photos, `${idOf(2)}.jpg`), path.join(ctx.paths.oldPhotos, `${idOf(2)}.jpg`));
   // They wait for another database, one of them has not even been found yet.
   write(ctx.paths.oldPhotos, `${idOf(4)}.jpg`, 0);
   write(ctx.paths.photos, `${idOf(5)}.jpg`, 0);
@@ -137,5 +140,5 @@ test('the photos of a deleted account go with it, also those only undo knows, an
   const answer = await app.inject({ method: 'DELETE', url: `/api/users/${GUEST.id}`, cookies });
   await app.close();
   expect(answer.statusCode).toBe(204);
-  expect(folders()).toEqual({ scans: ['3'], photos: ['3', '5'], old: ['4'] });
+  expect(folders()).toEqual({ scans: [], photos: ['3', '5'], old: ['4'] });
 });
