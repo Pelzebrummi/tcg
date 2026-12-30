@@ -61,6 +61,10 @@
   color: var(--ink-2);
   font-size: var(--size-note);
 }
+.estimate {
+  display: block;
+  margin-top: 2px;
+}
 /* Reacts from the edge of the chart down to the edge of the card. */
 .foot a {
   position: relative;

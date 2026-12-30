@@ -117,8 +117,8 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
               , <Link to={reportPath(withoutPrice.config)}>{formatCount(totals.withoutPrice)} ohne Preis</Link>
             </>
           )}
+          {estimate && <span className={css.estimate}>{estimate}</span>}
         </span>
-        {estimate && <span>{estimate}</span>}
         {/* An empty line keeps the place until the server has answered. */}
         <span>{(status && pricesFrom(status.games)) ?? '\u00a0'}</span>
       </p>
