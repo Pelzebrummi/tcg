@@ -129,13 +129,36 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - `100dvh`, nie `100vh`. Abstand nach unten über `var(--bottom-inset)`.
 - Hat eine feste Leiste ein Eingabefeld, hebt `useAboveKeyboard(leiste)` sie über die Tastatur. Seit iOS 27 bliebe sie
   sonst dahinter. Felder in Blättern brauchen nichts, das Blatt weicht selbst aus.
+- Am oberen Rand braucht jede Ansicht eine Leiste, die beim Scrollen stehen bleibt, über die ganze Breite geht und einen
+  deckenden `background-color` in der Farbe der Seite hat, ohne `backdrop-filter`. `Screen` bringt sie mit. Findet iOS 27
+  vier Pixel unter dem Rand etwas anderes, zeichnet es die obersten 105 Pixel weich und den Titel mit. Deshalb beginnt
+  alles, was von oben darüber kommt, erst nach 8 Pixeln, auch wenn es durchsichtig ist.
 - Hover nur in `@media (hover: hover) and (pointer: fine)`, gedrückt über `:active`.
 - Kein `alert`, `confirm`, `window.print`. `crypto.randomUUID`, Kamera, Teilen und Service Worker gibt es nur mit HTTPS;
   ohne muss die Ansicht trotzdem funktionieren.
 - `view-transition-name` nur für einzelne kleine Elemente, nie für Listen.
+- `button` und `label` markieren nichts, wenn der Finger ruht. Was man kopieren können soll, also Namen, Nummern und
+  Notizen, steht in keinem von beiden.
+- Mit „Bewegung reduzieren“ dauern Animationen und Übergänge `0s`. Nichts wiederholt sich, und nichts darf auf ihr Ende
+  warten.
+- Ein Eingabefeld mit eigener Darstellung bekommt `visually-hidden` und steht direkt in seinem `label`. So liegt es
+  unsichtbar über der ganzen Zeile, und die Tastatur bringt sie in den Blick.
+- Ein Blatt mit Eingaben und Knopfleiste rollt auf dem quer gehaltenen Telefon als Ganzes, damit man das Feld über der
+  Tastatur sieht. Das bringt `Sheet` mit.
 - Eine Ansicht mit eigener Knopfleiste über den Reitern setzt `--action-bar` auf deren Höhe, damit Meldungen sie nicht
-  verdecken: `:root:has(.leiste) { --action-bar: 72px; }`. Blätter mit `SheetFooter` tun das von selbst. Der Wert ist
-  nur für Meldungen da: Hinge die Höhe der Ansicht davon ab, spränge sie, sobald sich ein Blatt öffnet.
+  verdecken: `:root:has(.leiste) { --action-bar: 72px; }`, mit `clamp()` und `1rem`, wenn die Leiste mit der Schrift
+  wächst. Blätter mit `SheetFooter` tun das von selbst. Der Wert ist nur für Meldungen da: Hinge die Höhe der Ansicht
+  davon ab, spränge sie, sobald sich ein Blatt öffnet.
+
+### Große Schrift
+
+Die Bedienungshilfen von iOS geben Grundgrößen von 28 bis 53 Pixeln. Dann ist `--large-text` 1px, sonst 0. Die Regeln
+dafür stehen in `@container style(--large-text: 1px)` und wirken bei den üblichen Größen nicht.
+
+- Was sonst am Ende einer Zeile steht, rückt in eine eigene darunter und bleibt dort rechts.
+- Namen brechen um, feste Höhen werden zu `min-height`. Wörter, die länger sind als die Zeile, brechen von selbst.
+- Leisten, die ihren Platz behalten (Kopf, Suche, Filter, Reiter, Knöpfe, Meldungen), nehmen `font-size: var(--size-bar)`.
+  Das hört bei 28 Pixeln auf zu wachsen.
 
 ## Desktop
 
@@ -160,5 +183,7 @@ Karten heißen „verschiedene Karten“.
   Aufgaben und Kartenerkennung sind dabei nur gespielt.
 - Tests benutzen `src/web/testing.tsx`: `show(<Ansicht />)`, `fakeServer({ 'GET /api/…': antwort })`,
   `setCollection(zeilen)`, `samplePrint()`, dazu `sampleRow()` aus `src/shared/report/sample.ts`.
+- Auf dem Telefon auch mit 28, 34, 45 und 53 Pixeln Grundgröße prüfen und quer mit 193 Pixeln Höhe, so viel lässt die
+  Tastatur übrig. Das Wichtigste davon prüft `tests/e2e/appearance.spec.ts`.
 - Zusätzlich zu prüfen: lange Namen, japanische und chinesische Namen, 0, 1 und 5000 Einträge, fehlende Bilder und
   Preise, Bedienung nur mit Tastatur.

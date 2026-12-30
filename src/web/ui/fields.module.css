@@ -392,9 +392,6 @@
     display: flex;
     flex-wrap: wrap;
   }
-  .field:has(.switch) .label {
-    min-width: 0;
-  }
   .field:has(.switch) .control {
     margin-left: auto;
   }

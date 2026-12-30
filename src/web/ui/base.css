@@ -46,6 +46,12 @@ body {
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: break-word;
 }
+/* With large letters many a word is longer than its line. It must not widen the box around it. */
+@container style(--large-text: 1px) {
+  body > * {
+    overflow-wrap: anywhere;
+  }
+}
 
 h1,
 h2,

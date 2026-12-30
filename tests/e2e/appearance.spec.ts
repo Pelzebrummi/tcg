@@ -39,11 +39,22 @@ test('with reduced motion nothing repeats without end', async ({ open, page }) =
 test('with the largest letters of iOS no screen is wider than the phone', async ({ open, person, isMobile }) => {
   test.skip(!isMobile, 'Only the phone takes over the text size of the device');
   await person.add({ ...ZYGARDE, quantity: 12 });
+  const { rows } = await person.add({
+    // Words longer than a line.
+    manual: {
+      game: 'pokemon',
+      name: 'Regionalmeisterschaft',
+      setName: 'Weltmeisterschaftspromos',
+      number: null,
+      rarity: null,
+    },
+  });
   const page = await open('/');
   for (const [path, text] of [
     ['/', '3.000,00 €'],
     ['/sammlung', 'Mega-Zygarde ex'],
     ['/karte/pokemon/german/perfect-order/120', 'In die Sammlung'],
+    [`/sammlung/${rows[0]!.id}`, 'Weltmeisterschaftspromos'],
     ['/suchen', 'Alle Sprachen'],
     ['/sets', 'Optimale Ordnung'],
     ['/mehr/einstellungen', 'Serienmodus'],
@@ -55,6 +66,43 @@ test('with the largest letters of iOS no screen is wider than the phone', async 
       return root.scrollWidth - root.clientWidth;
     });
     expect(tooWide, path).toBe(0);
+  }
+});
+
+/**
+ * The colour of the bar that iOS 27 finds at the upper edge. Without one it blurs the title. As WebKit does it: what lies
+ * four pixels below the edge, also when it lets touches through, or what this is in, has to stay there while scrolling.
+ */
+const COLOUR_AT_THE_TOP = `(() => {
+  const everything = new CSSStyleSheet();
+  everything.replaceSync('* { pointer-events: auto !important }');
+  document.adoptedStyleSheets = [everything];
+  let one = document.elementFromPoint(innerWidth / 2, 4);
+  document.adoptedStyleSheets = [];
+  while (one && !['fixed', 'sticky'].includes(getComputedStyle(one).position)) one = one.parentElement;
+  if (!one || one.offsetWidth < 0.9 * innerWidth) return 'no bar';
+  const colours = [undefined, '::after'].map((part) => getComputedStyle(one, part).backgroundColor);
+  return colours.find((colour) => colour.startsWith('rgb(')) ?? 'no colour';
+})()`;
+
+test('at the upper edge there is a bar in the colour of the page', async ({ open, person, page, isMobile }) => {
+  test.skip(!isMobile, 'Only as an app on the iPhone the page begins at the edge of the screen');
+  await person.add({ ...ZYGARDE, quantity: 12 });
+  await open('/');
+  for (const [path, text] of [
+    ['/', '3.000,00 €'],
+    ['/sammlung', 'Mega-Zygarde ex'],
+    ['/auswertung', 'Wert nach Set'],
+    ['/mehr', 'Abmelden'],
+    ['/suchen', 'Alle Sprachen'],
+    ['/karte/pokemon/german/perfect-order/120', 'In die Sammlung'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByText(text).first()).toBeVisible();
+    const colour = await page.evaluate('getComputedStyle(document.body).backgroundColor');
+    expect(await page.evaluate(COLOUR_AT_THE_TOP), path).toBe(colour);
+    await page.evaluate('scrollTo(0, 200)');
+    expect(await page.evaluate(COLOUR_AT_THE_TOP), `${path} scrolled`).toBe(colour);
   }
 });
 
