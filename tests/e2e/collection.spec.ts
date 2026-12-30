@@ -624,10 +624,12 @@ const flick = (page: Page, { by, during = '', after = '' }: { by: number; during
     let top = scrollY;
     for (let picture = 1; picture <= 40 && document.documentElement.style.overflowY !== 'hidden'; picture++) {
       await new Promise(requestAnimationFrame);
-      top = Math.min(top + ${by}, document.documentElement.scrollHeight - innerHeight);
+      const end = document.documentElement.scrollHeight - innerHeight;
+      top = Math.min(top + ${by}, end);
       scrollTo(0, top);
       if (picture === 10) touch('touchend');
       if (picture === 15) { ${during} }
+      if (top === end) break;
     }
     ${after}
   })()`);

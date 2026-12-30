@@ -6,3 +6,5 @@ import { afterEach } from 'vitest';
 // One second, the default, is short on a busy machine. Tests that pass do not get slower by it.
 configure({ asyncUtilTimeout: 4000 });
 afterEach(cleanup);
+// Nothing is laid out here. Without this, every place in the window would be one on the scroll bar beside the page.
+Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => innerWidth });

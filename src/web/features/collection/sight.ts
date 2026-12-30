@@ -132,8 +132,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
       // Correcting may have replaced this list.
       if (held.current === null) return;
       shown++;
-      // Once is enough. After that it may be someone who moves the page, for example with the wheel button of the mouse.
-      still = still > 0 || isHeard() ? still + 1 : 0;
+      still = isHeard() ? still + 1 : 0;
       if (still < PICTURES && shown < MOST_PICTURES) frame.current = requestAnimationFrame(next);
       else held.current = null;
     };

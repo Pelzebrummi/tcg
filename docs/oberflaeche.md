@@ -94,9 +94,10 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Wer andere Karten oder eine andere Reihenfolge verlangt, beginnt wieder am Anfang der Liste. Dafür sorgt `useStartOver`.
 - Ändert sich eine lange Liste im selben Moment, verschiebt nur `movePage` die Seite. Von jedem anderen Sprung erfährt
   die Liste erst mit dem nächsten Bild, und bis dahin holt sie die Seite an die alte Stelle zurück.
-- Wer selbst scrollt, geht immer vor. Was die Seite festhält oder später noch einmal verschiebt, hört damit auf, sobald
-  `onScrolling` sich meldet: für den Finger, das Rad, die Tasten und die Bildlaufleiste. `isMoving` sagt, ob sich die
-  Seite gerade bewegt oder gleich bewegen wird.
+- Wer selbst scrollt, geht immer vor. Was die Seite festhält, hört damit auf, sobald `onScrolling` sich meldet: für den
+  Finger, das Rad, die Tasten und die Bildlaufleiste. Was sie später noch einmal verschiebt, wartet mit `atRest`, bis sie
+  steht, und lässt es, wenn man bis dahin irgendetwas anderes getan hat. `isMoving` sagt, ob sich die Seite gerade bewegt
+  oder gleich bewegen wird.
 - Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
   und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
   unten verdeckt.

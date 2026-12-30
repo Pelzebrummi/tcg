@@ -904,14 +904,15 @@ test('another order begins at its first card, but nobody loses the place because
 
 describe('right after cards have arrived, while the list still holds those one is looking at', () => {
   let clock = 0;
-  const arrive = async () => {
+  const cards = sampleRows(60, 3);
+  /** Someone looks at cards further down, and another one is about to come. */
+  const lookOn = async () => {
     vi.useFakeTimers();
     // What somebody has done in the test before is long over.
     clock += 10_000;
     vi.advanceTimersByTime(clock);
     onTestFinished(() => void vi.useRealTimers());
     vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
-    const cards = sampleRows(60, 3);
     const [first] = idsOf(report(cards, { groupBy: [] }));
     open(
       cards.filter(({ id }) => id !== first),
@@ -920,6 +921,9 @@ describe('right after cards have arrived, while the list still holds those one i
     await scrollTo(900);
     // While one scrolls, no card is held.
     await act(() => pictures(20));
+  };
+  const arrive = async () => {
+    await lookOn();
     act(() => setCollection(cards));
     await act(() => pictures(1));
     // The page has followed the cards, and nobody has told the list of it.
@@ -929,7 +933,7 @@ describe('right after cards have arrived, while the list still holds those one i
   test('another order begins at its first card', async () => {
     await arrive();
     fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: 'Preis' }));
-    await act(() => pictures(8));
+    await act(() => pictures(2));
     expect(scrollY).toBe(0);
   });
 
@@ -942,30 +946,56 @@ describe('right after cards have arrived, while the list still holds those one i
     expect(scrollY).toBe(y);
   });
 
-  test.each([
-    ['the wheel', new WheelEvent('wheel')],
-    ['a finger', new Event('touchmove')],
+  const presses: [string, Event][] = [
     ['a key', new KeyboardEvent('keydown', { key: 'PageUp' })],
     ['the scroll bar', new MouseEvent('mousedown', { clientX: 1100 })],
-  ])('whoever scrolls with %s gets on', async (_, event) => {
-    await arrive();
-    fireEvent(window, event);
-    window.scrollTo(0, 300);
-    await act(() => pictures(8));
-    expect(scrollY).toBe(300);
+    ['the wheel as a button', new MouseEvent('mousedown', { button: 1 })],
+  ];
+  test.each([['the wheel', new WheelEvent('wheel')], ['a finger', new Event('touchmove')], ...presses])(
+    'whoever scrolls with %s gets on',
+    async (_, event) => {
+      await arrive();
+      fireEvent(window, event);
+      window.scrollTo(0, 300);
+      await act(() => pictures(8));
+      expect(scrollY).toBe(300);
+    },
+  );
+
+  /** Someone goes on to a card further down, and the page moves. */
+  const goOn = async () => {
+    await lookOn();
+    for (let at = 1; at <= 6; at++) press('ArrowDown');
+    await scrollTo(940);
+  };
+
+  test('the arrow keys move the page, and yet the active card is held', async () => {
+    await goOn();
+    act(() => setCollection(cards));
+    await act(() => pictures(2));
+    expect(scrollY).toBeGreaterThan(940);
   });
 
-  test('whoever moves the page in another way is not held for long', async () => {
-    await arrive();
-    fireEvent.scroll(window);
-    await act(() => pictures(1));
-    for (let at = 1; at <= 10; at++) {
-      window.scrollTo(0, 300 + at);
-      fireEvent.scroll(window);
-      await act(() => pictures(1));
-    }
-    expect(scrollY).toBe(310);
+  test('but not for someone who scrolls away from it', async () => {
+    await goOn();
+    fireEvent(window, new WheelEvent('wheel'));
+    act(() => setCollection(cards));
+    await act(() => pictures(2));
+    expect(scrollY).toBe(940);
   });
+
+  test.each(presses)(
+    'nor is anyone held who has used %s just before, while the page is about to move',
+    async (_, event) => {
+      await lookOn();
+      fireEvent(window, event);
+      await act(() => pictures(10));
+      act(() => setCollection(cards));
+      window.scrollTo(0, 300);
+      await act(() => pictures(8));
+      expect(scrollY).toBe(300);
+    },
+  );
 });
 
 test('while cards are being chosen, a click never leads away from them', () => {

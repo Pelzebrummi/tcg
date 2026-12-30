@@ -14,9 +14,13 @@ const glideTo = (y: number) => {
   fireEvent.scroll(window);
 };
 
+let clock = 0;
 /** A list that begins at the top of the page. */
 const setUp = () => {
   vi.useFakeTimers();
+  // The keys of the test before have been pressed long ago.
+  clock += 10_000;
+  vi.advanceTimersByTime(clock);
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, -scrollY));
   // Browsers tell of every movement with the next picture.
   const { scrollTo } = window;
@@ -47,37 +51,56 @@ test('a page that still glides is led to the start again when it stands still, a
   }
   await wait(80);
   expect(scrollY).toBe(150);
-  await wait(200);
+  await wait(300);
   expect(scrollY).toBe(0);
   glideTo(30);
   await wait(400);
   expect(scrollY).toBe(0);
 });
 
-test('someone who scrolls on is left where they are', async () => {
+test('a busy phone tells late that it glides, so the page has stood still only after some pictures without a movement', async () => {
   const { again, wait } = setUp();
-  const key = new KeyboardEvent('keydown', { key: 'End' });
-  const bar = new MouseEvent('mousedown', { clientX: innerWidth });
-  for (const event of [new Event('touchstart'), new Event('wheel'), key, bar]) {
+  glideTo(3000);
+  again();
+  // No list has heard of these movements yet, and still the page is not led back while they last.
+  for (let y = 100; y <= 2000; y += 100) {
+    document.documentElement.scrollTop = y;
+    await wait(30);
+    expect(scrollY).toBe(y);
+  }
+  await wait(400);
+  expect(scrollY).toBe(0);
+});
+
+const deeds: [string, () => Event][] = [
+  ['touches the screen', () => new Event('touchstart')],
+  ['turns the wheel', () => new Event('wheel')],
+  ['clicks', () => new MouseEvent('mousedown')],
+  ['presses a key', () => new KeyboardEvent('keydown', { key: ' ' })],
+  ['goes back', () => new PopStateEvent('popstate')],
+];
+test.each(deeds)('someone who %s stays where that leads', async (_, deed) => {
+  const { again, wait } = setUp();
+  const home = () => fireEvent.keyDown(window, { key: 'Home' });
+  for (const begin of [again, home]) {
     glideTo(3000);
-    again();
+    begin();
     await wait(80);
     glideTo(40);
-    fireEvent(window, event);
+    fireEvent(window, deed());
     glideTo(700);
     await wait(2000);
     expect(scrollY).toBe(700);
   }
 });
 
-test('nobody looks after a page that has not been gliding', async () => {
+test('that is so even if the page seemed to stand still, because a busy phone tells late of its movements', async () => {
   const { again, wait } = setUp();
   glideTo(3000);
   await wait(1000);
   again();
   expect(scrollY).toBe(0);
-  // For example with the bar at the edge of the window.
   glideTo(700);
-  await wait(2000);
-  expect(scrollY).toBe(700);
+  await wait(400);
+  expect(scrollY).toBe(0);
 });

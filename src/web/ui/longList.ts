@@ -16,35 +16,46 @@ export const useLongList: typeof useWindowVirtualizer = (options) => {
 
 /** Keys that move the page. The arrow keys lead to the next card, and the page only follows. */
 const SCROLL_KEYS = ['PageUp', 'PageDown', 'Home', 'End'];
-/** How much later than the key a busy page may begin to move. */
-const KEY_MS = 500;
+/** A press on the wheel of the mouse or on the scroll bar, which is all there is to the right of the page. */
+const isGrip = ({ button, clientX }: MouseEvent) => button === 1 || clientX >= document.documentElement.clientWidth;
+/** How much later than such a key or press a busy page may begin to move. */
+const BEGIN_MS = 500;
 let pressedAt = Number.NEGATIVE_INFINITY;
 
 /** Whether the page moves, has just done so or is about to. After a flick it does so by itself. */
 export const isMoving = (): boolean =>
-  performance.now() - pressedAt < KEY_MS || [...lists].some(({ isScrolling }) => isScrolling);
+  performance.now() - pressedAt < BEGIN_MS || [...lists].some(({ isScrolling }) => isScrolling);
 
 /** Calls `tell` whenever someone sets about scrolling. */
 export const onScrolling = (tell: () => void, signal: AbortSignal): void => {
   for (const type of ['touchmove', 'wheel']) addEventListener(type, () => tell(), { signal, passive: true });
   addEventListener('keydown', ({ key }: KeyboardEvent) => SCROLL_KEYS.includes(key) && tell(), { signal });
-  // Beside the page there is only its scroll bar.
-  const isOnBar = ({ clientX }: MouseEvent) => clientX >= document.documentElement.clientWidth;
-  addEventListener('mousedown', (event: MouseEvent) => isOnBar(event) && tell(), { signal });
+  addEventListener('mousedown', (event: MouseEvent) => isGrip(event) && tell(), { signal });
 };
 
-/** Calls `look` as soon as the page stands still. Someone who scrolls on by then stays where they are. */
+/** The page stands still when it is at the same place in so many pictures. Browsers tell late of a movement. */
+const STILL_PICTURES = 5;
+
+/** Calls `look` as soon as the page stands still. Someone who does something else by then stays where that leads. */
 export const atRest = (look: () => void): void => {
   const over = new AbortController();
   const { signal } = over;
-  const timer = setInterval(() => {
-    if (isMoving()) return;
+  let place = scrollY;
+  let still = 0;
+  const next = () => {
+    if (signal.aborted) return;
+    still = scrollY === place && !isMoving() ? still + 1 : 0;
+    place = scrollY;
+    if (still < STILL_PICTURES) {
+      requestAnimationFrame(next);
+      return;
+    }
     over.abort();
     look();
-  }, 50);
-  signal.addEventListener('abort', () => clearInterval(timer));
-  addEventListener('touchstart', () => over.abort(), { signal, passive: true });
-  onScrolling(() => over.abort(), signal);
+  };
+  requestAnimationFrame(next);
+  for (const type of ['touchstart', 'touchmove', 'wheel', 'mousedown', 'keydown', 'popstate'])
+    addEventListener(type, () => over.abort(), { signal, passive: true });
 };
 
 /** Where the page has been sent to since the last picture. */
@@ -54,15 +65,18 @@ let sentTo: number | null = null;
  * Moves the page while a long list changes. Lines that turn out higher than expected make the list move the page as
  * well, and it hears of any other movement only with the next picture. Until then it would go back to the old place.
  */
-export const movePage = (top: number, onSettled?: () => void): void => {
+export const movePage = (top: number): void => {
   sentTo = top;
   requestAnimationFrame(() => {
     sentTo = null;
   });
   if (lists.size === 0) scrollTo(0, top);
-  for (const list of lists) list.scrollToOffset(top, onSettled ? { onSettled } : {});
+  for (const list of lists) list.scrollToOffset(top);
 };
 
+addEventListener('mousedown', (event: MouseEvent) => {
+  if (isGrip(event)) pressedAt = performance.now();
+});
 const ENDS: Record<string, () => number> = {
   Home: () => 0,
   End: () => document.documentElement.scrollHeight - innerHeight,

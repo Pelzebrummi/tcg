@@ -21,14 +21,17 @@ test('whoever goes back before a screen has come in sees it slide out again', as
   await open('/mehr');
   await expect(page.getByRole('link', { name: /^Einstellungen/ })).toBeVisible();
   const movements = await page.evaluate(`(async () => {
-    const pictures = async (count) => { while (count--) await new Promise(requestAnimationFrame); };
-    const names = () => document.getAnimations().map(({ animationName }) => animationName);
+    const isSeen = async (name) => {
+      for (let picture = 1; picture <= 100; picture++) {
+        await new Promise(requestAnimationFrame);
+        if (document.getAnimations().some(({ animationName }) => animationName === name)) return true;
+      }
+      return false;
+    };
     [...document.querySelectorAll('main a')].find((link) => link.textContent.startsWith('Einstellungen')).click();
-    await pictures(6);
-    const forward = names();
+    const isIn = await isSeen('slide-in');
     history.back();
-    await pictures(6);
-    return [forward.includes('slide-in'), names().includes('slide-out')];
+    return [isIn, await isSeen('slide-out')];
   })()`);
   expect(movements).toEqual([true, true]);
   await expect(page.locator('html')).not.toHaveAttribute('data-motion');
