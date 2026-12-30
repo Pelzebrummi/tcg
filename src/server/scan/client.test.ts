@@ -53,6 +53,8 @@ const log = () => {
   return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
 };
 const create = (more: { idleMs?: number; limitMs?: number } = {}) => createRecogniser(p, { child, ...more });
+/** Node has to start within this time as well, and on a busy computer that alone takes half a second. */
+const PATIENCE = { limitMs: 2000 };
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'kartei-client-'));
@@ -110,7 +112,7 @@ test('passes on what is wrong with a photo and hides internal errors', async () 
 });
 
 test('a request that never ends is given up, the next one works', async () => {
-  recogniser = create({ limitMs: 400 });
+  recogniser = create(PATIENCE);
   await expect(recogniser.recognise('forever', {})).rejects.toThrow('dauert zu lange');
   expect((await recogniser.recognise('a', { pokemon: 'de' })).lang).toBe('de');
 });
@@ -194,7 +196,7 @@ test('a process that cannot be killed blocks neither the next photo nor the end'
   // Seen on Windows: the killed process hangs in the system and never reports its end.
   const kill = vi.spyOn(ChildProcess.prototype, 'kill').mockReturnValue(true);
   try {
-    recogniser = create({ limitMs: 300 });
+    recogniser = create(PATIENCE);
     await expect(recogniser.recognise('forever', {})).rejects.toThrow('dauert zu lange');
     expect((await recogniser.recognise('a', { pokemon: 'de' })).lang).toBe('de');
     const from = performance.now();
