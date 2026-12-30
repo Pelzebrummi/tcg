@@ -6,15 +6,6 @@
   scroll-margin-top: 4px;
   outline: none;
 }
-/*
- * The message about the photo before leaves free what one taps for this one, see Toaster. On the desktop it does not
- * jump when the page of this one has no foot.
- */
-:root:has([role="dialog"][data-open] .page) {
-  --messages: top;
-  --action-bar: 22px;
-  --action-side: 460px;
-}
 
 /*
  * The next photo comes from the right, like a page further on. That also holds when the one before was confirmed some

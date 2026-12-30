@@ -1,5 +1,5 @@
 import { WarningIcon } from '@phosphor-icons/react/Warning';
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { type PointerEvent, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { isWide } from '../app/screen.ts';
 import { createStore, useStore } from '../app/store.ts';
 import css from './Toaster.module.css';
@@ -15,6 +15,8 @@ export interface ToastOptions {
   isKept?: boolean;
   /** Not urgent: comes when nothing else is on screen that one can still do something about. */
   waits?: boolean;
+  /** Whether there is nothing left to do about it. Asked before it comes back. */
+  isOver?: () => boolean;
 }
 interface Toast extends ToastOptions {
   id: number;
@@ -48,15 +50,18 @@ export const toast = (text: string, options: ToastOptions = {}): void => {
   messages.set(options.waits ? [message, ...others] : [...others, message]);
 };
 
-const drop = (gone: number): void =>
-  messages.set(messages.get().filter(({ id, until }) => id !== gone && until - Date.now() >= LEAST));
+const drop = (gone: number): void => {
+  const comesBack = ({ id, until, isOver }: Toast) => id !== gone && until - Date.now() >= LEAST && !isOver?.();
+  messages.set(messages.get().filter(comesBack));
+};
 
-/** Takes all messages away for good. */
-export const dismissToast = (): void => messages.set([]);
+/** Takes the message with this action away for good, or all of them. */
+export const dismissToast = (action?: ToastOptions['action']): void =>
+  messages.set(action ? messages.get().filter((message) => message.action !== action) : []);
 
-/** Whether the message with this action is still there, also when others cover it. */
+/** Whether one can still use this action, also when others cover its message. */
 export const isOffered = (action: ToastOptions['action']): boolean =>
-  messages.get().some((message) => message.action === action);
+  messages.get().some((message) => message.action === action && !message.isOver?.());
 
 // No time passes while the app is not on screen.
 let hiddenAt = Date.now();
@@ -97,16 +102,22 @@ const Message = ({ id, text, kind, action, time, until }: Toast) => {
   const [hasPointer, setHasPointer] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
   const isHeld = hasPointer || hasFocus || isHidden;
+  // A finger may be after what the message lies on. That must not make it stay for longer and longer.
+  const [hasFinger, setHasFinger] = useState(false);
+  const follow = (isOn: boolean) => (event: PointerEvent) =>
+    event.pointerType === 'touch' ? setHasFinger(isOn) : setHasPointer(isOn);
   // One that has come back only gets what is left of its time.
-  const [left, setLeft] = useState(() => Math.min(time, until - Date.now()));
+  const left = useRef(Math.min(time, until - Date.now()));
   useEffect(() => {
-    if (isHeld) {
-      setLeft(time);
-      return;
-    }
-    const timer = setTimeout(() => drop(id), left);
-    return () => clearTimeout(timer);
-  }, [id, isHeld, left, time]);
+    if (isHeld) left.current = time;
+    if (isHeld || hasFinger) return;
+    const since = Date.now();
+    const timer = setTimeout(() => drop(id), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - since;
+    };
+  }, [id, isHeld, hasFinger, time]);
 
   const act = () => {
     drop(id);
@@ -117,8 +128,8 @@ const Message = ({ id, text, kind, action, time, until }: Toast) => {
     // biome-ignore lint/a11y/noStaticElementInteractions: only waits for whoever is about to press the button
     <div
       className={css.toast}
-      onPointerEnter={() => setHasPointer(true)}
-      onPointerLeave={() => setHasPointer(false)}
+      onPointerEnter={follow(true)}
+      onPointerLeave={follow(false)}
       onFocus={() => setHasFocus(true)}
       onBlur={() => setHasFocus(false)}
     >

@@ -106,7 +106,7 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Meldungen liegen übereinander, zu sehen ist die neueste. Ist sie weg, kommt eine mit Knopf darunter für den Rest ihrer
   Zeit wieder; mit `isKept` bleibt ihr dafür eine Minute, weil sonst etwas verloren wäre. Mit `waits` erscheint eine
   erst, wenn es an den anderen nichts mehr zu tun gibt. Solange jemand auf den Knopf zeigt oder die App im Hintergrund
-  ist, läuft keine Zeit ab.
+  ist, läuft keine Zeit ab. Ein Finger hält sie nur an, solange er darauf liegt, denn er kann die Zeile darunter meinen.
 - Knöpfe, die mit dem Server sprechen: `const [isSaving, run] = useAction()` und `onClick={() => run(speichern)}`. Das
   fängt Doppeltipps ab und zeigt Fehler an. Formulare, in denen etwas verloren gehen kann, nehmen stattdessen
   `const [isSaving, run] = useUnsaved(…)`.
@@ -116,8 +116,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Ein Blatt schließt sofort, auch mit Eingaben darin und während es speichert. `useUnsaved` sagt dann, dass nichts
   gespeichert wurde, nennt die Karte und bietet „Zurückholen“ an. Lädt iOS die Seite neu, kommt danach einmal alles
   wieder, was gerade angeboten wurde, dazu das Blatt, das offen war. „Zurückholen“ ersetzt das Blatt, das inzwischen
-  offen ist. Mit `useReturned` beginnt das Formular wieder mit dem, was darin stand; eine Ansicht mit einem Formular
-  behält es mit `useKept`.
+  offen ist. Sobald dasselbe Formular für dieselbe Karte gespeichert ist, fallen ältere Angebote dafür weg. Mit
+  `useReturned` beginnt das Formular wieder mit dem, was darin stand; eine Ansicht mit einem Formular behält es mit
+  `useKept`.
 - Was ein Formular schickt, geht über `sendOnce(about, …)`, eine neue Karte über `addCard(about, …)`, beide in
   `src/web/app/attempts.ts`. `about` nennt die Karte und den Stand, den das Formular zeigt. Ihn hält das Formular fest,
   wenn es sich öffnet, denn ein neuer Stand macht aus demselben Versuch einen zweiten. So zählt alles nur einmal, auch
@@ -171,12 +172,10 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   Tastatur sieht. Das bringt `Sheet` mit.
 - Eine Ansicht mit eigener Knopfleiste über den Reitern setzt `--action-bar` auf deren Höhe, damit Meldungen sie nicht
   verdecken: `:root:has(.leiste) { --action-bar: 72px; }`, mit `clamp()` und `1rem`, wenn die Leiste mit der Schrift
-  wächst. Blätter mit `SheetFooter` tun das von selbst. Der Wert ist nur für Meldungen da: Hinge die Höhe der Ansicht
-  davon ab, spränge sie, sobald sich ein Blatt öffnet.
-- Bestätigt man eins nach dem anderen, läge die Meldung über das eine auf dem, was man für das nächste antippt. Dort
-  kommt sie von oben und nimmt den Platz des Titels zwischen „Zurück“ und „Schließen“ ein:
-  `:root:has([role="dialog"][data-open] .zeile) { --messages: top; }`. So ist es bei Fotos, beim Hinzufügen und beim
-  Bearbeiten. Außer ihrem Knopf lässt sie dort alles durch, damit man das Blatt am Titel nach unten ziehen kann.
+  wächst.
+- Ist auf dem Telefon ein Blatt offen, kommen Meldungen von oben und nehmen den Platz seines Titels zwischen „Zurück“
+  und „Schließen“ ein, denn unten lägen sie auf Zeilen und Knöpfen. Außer ihrem Knopf lassen sie dort alles durch, damit
+  man das Blatt am Titel nach unten ziehen kann. Am Desktop stehen sie neben dem Blatt. Beides bringt `Sheet` mit.
 
 ### Große Schrift
 

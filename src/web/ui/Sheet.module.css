@@ -134,12 +134,12 @@
 .foot:empty {
   display: none;
 }
-/* A message about the last action must not cover the main button of the next sheet. */
-:root:has(.popup[data-open] > .foot:not(:empty)) {
-  /* With large letters the bar has a line more. */
-  --action-bar: calc(22px + var(--action-note, 0px) + clamp(0px, (1rem - 23px) * 11, 55px));
+/* A message must not cover what one taps next. On the phone it takes the place of the title, see Toaster. */
+:root:has(.popup[data-open]) {
+  --messages: top;
 }
-:root:has(.atSide > .popup[data-open] > .foot:not(:empty)) {
+/* On the desktop it stays beside the sheet. */
+:root:has(.atSide > .popup[data-open]) {
   --action-side: 460px;
 }
 .question {

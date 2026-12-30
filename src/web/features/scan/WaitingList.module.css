@@ -17,11 +17,6 @@
   background: var(--field);
 }
 
-/* On the phone the list is in a sheet. A message leaves its rows free, see Toaster. */
-:root:has([role="dialog"][data-open] .row) {
-  --messages: top;
-}
-
 .pictures {
   display: grid;
   grid-row: span 2;

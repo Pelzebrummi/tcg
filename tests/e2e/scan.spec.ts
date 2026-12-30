@@ -109,6 +109,18 @@ test('nor does the message about a card from the search', async ({ open, isMobil
   await liesOnTheTitle(page);
 });
 
+test('nor does an older message, even if the sheet is a short one', async ({ open, person, isMobile }) => {
+  test.skip(!isMobile, 'On the desktop it lies beside the sheet');
+  const { rows } = await person.add({ printKey: SILVARRO, variantKey: 'holo' });
+  await person.add({ printKey: 'pokemon/german/perfect-order/120', variantKey: 'holo' });
+  const page = await open(`/sammlung/${rows[0]!.id}`);
+  await page.getByRole('button', { name: 'Löschen' }).click();
+  await expect(page.getByText('Silvarro ex gelöscht')).toBeVisible();
+  await page.getByRole('button', { name: /^Nach / }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Mehrere auswählen' })).toBeVisible();
+  await liesOnTheTitle(page);
+});
+
 test('a photo the server does not know leads to the search', async ({ open, person }) => {
   await person.nextScan({ certainty: 'none', candidates: [] });
   const page = await open('/scannen');

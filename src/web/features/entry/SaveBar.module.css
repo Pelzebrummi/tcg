@@ -17,10 +17,6 @@
 .deduction {
   grid-area: 2 / 1 / auto / -1;
 }
-/* Messages keep clear of the taller bar. */
-:root:has(.deduction) {
-  --action-note: 22px;
-}
 .worth strong {
   color: var(--ink);
   font-size: calc(1.45 * var(--size-bar));

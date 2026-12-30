@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { isOffered, type ToastOptions, toast } from '../ui/Toaster.tsx';
+import { dismissToast, isOffered, type ToastOptions, toast } from '../ui/Toaster.tsx';
 import { messageOf } from './api.ts';
 import { type About, isUnanswered, renewAttempts } from './attempts.ts';
 import { beforeSaving, remembered, writeDown } from './memory.ts';
@@ -49,14 +49,14 @@ const keep = (left: Left) => {
   // Without anybody signed in there is nobody to offer it to.
   if (user !== undefined) lost.set(String(lost.size), { ...left, user });
 };
-/** The form was saved or brought back. It must not be offered any more, whatever becomes of the page. */
-const forget = (was: Place) => {
-  for (const [key, left] of lost) if (left.was === was) lost.delete(key);
-  writeDown();
-};
-
 /** By the button that brings the form back. */
 const offers = new Map<ToastOptions['action'], Left>();
+/** What was saved or brought back must not be offered any more, whatever becomes of the page. */
+const forget = (isDone: (left: Left) => boolean) => {
+  for (const [key, left] of lost) if (isDone(left)) lost.delete(key);
+  for (const [action, left] of offers) if (isDone(left)) dismissToast(action);
+  writeDown();
+};
 beforeSaving.on(() => {
   lost.clear();
   for (const [action, left] of offers) {
@@ -66,10 +66,10 @@ beforeSaving.on(() => {
 });
 
 /** Offers to bring a form back. When that does not follow on closing it, the message has to stay for longer. */
-const offer = (left: Left, isLate: boolean) => {
+const offer = (left: Left, isLate: boolean, isOver?: () => boolean) => {
   const text = isUnanswered(left.about) ? 'Kartei hat nicht geantwortet' : left.message;
   const bringBack = () => {
-    forget(left.was);
+    forget(({ was }) => was === left.was);
     renewAttempts(left.about);
     returning = left;
     comingBack.emit(left);
@@ -77,7 +77,8 @@ const offer = (left: Left, isLate: boolean) => {
   };
   const action = { label: 'Zurückholen', run: bringBack };
   offers.set(action, left);
-  toast(left.name ? `${left.name}: ${text}` : text, { kind: isLate ? 'error' : 'info', action, isKept: true });
+  const kind = isLate ? 'error' : 'info';
+  toast(left.name ? `${left.name}: ${text}` : text, { kind, action, isKept: true, isOver });
 };
 
 /** After the page was loaded anew. Only once, and not to somebody else. */
@@ -123,7 +124,7 @@ export const useUnsaved = (
   const hasSomething = () => !isSaved.current && !isOver?.() && (isChanged || isUnanswered(about));
 
   const leave = useEffectEvent((isLate: boolean) => {
-    if (hasSomething()) offer(left, isLate);
+    if (hasSomething()) offer(left, isLate, isOver);
   });
   const hide = useEffectEvent(() => {
     // A screen of its own will still be there.
@@ -157,10 +158,11 @@ export const useUnsaved = (
     try {
       await save();
       isSaved.current = true;
-      forget(was);
+      // An earlier try about the same card would come back once the message about this one has gone.
+      forget((other) => other.was === was || (other.about.card === about.card && other.name === name));
     } catch (error) {
       if (isOver?.()) return;
-      if (isLeft.current || router.place().key !== was.key) offer(left, true);
+      if (isLeft.current || router.place().key !== was.key) offer(left, true, isOver);
       else toast(messageOf(error), { kind: 'error' });
     } finally {
       saving.set(saving.get().difference(new Set([subject])));

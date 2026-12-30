@@ -13,19 +13,23 @@ import { offerOpenForm, useReturned, useUnsaved } from './unsaved.ts';
 
 const MESSAGE = 'Änderungen nicht gespeichert';
 const OFFER = `Glurak: ${MESSAGE}`;
-const about = { card: 'Glurak', stand: '' };
 /** What becomes of a form that is saved. */
 const send = vi.fn(async () => {});
 /** Whether the entry was deleted here. */
 let isGone = false;
 
-const NoteForm = () => {
+const NoteForm = ({ card }: { card: string }) => {
   const again = useReturned<{ note: string; count: number }>('note');
   const [note, setNote] = useState(again?.note ?? '');
   const [count, setCount] = useState(again?.count ?? 1);
   const isChanged = note !== '' || count !== 1;
   const [isSaving, run] = useUnsaved('note', {
-    ...{ entered: { note, count }, isChanged, name: 'Glurak', message: MESSAGE, about, isOver: () => isGone },
+    entered: { note, count },
+    isChanged,
+    name: card,
+    message: MESSAGE,
+    about: { card, stand: '' },
+    isOver: () => isGone,
   });
   const close = useCloseSheet();
   const save = async () => {
@@ -44,14 +48,16 @@ const NoteForm = () => {
 };
 
 const Card = () => {
-  const sheet = useSheet('note');
+  const sheet = useSheet<string>('note');
   return (
     <>
-      <button type="button" onClick={() => sheet.open(undefined)}>
-        Bearbeiten
-      </button>
+      {['Glurak', 'Evoli'].map((card) => (
+        <button key={card} type="button" onClick={() => sheet.open(card)}>
+          {card === 'Glurak' ? 'Bearbeiten' : 'Evoli bearbeiten'}
+        </button>
+      ))}
       <Sheet sheet={sheet} title="Bearbeiten">
-        <NoteForm />
+        {(card) => <NoteForm card={card} />}
       </Sheet>
     </>
   );
@@ -105,6 +111,44 @@ test('it also comes back when the same form is open again, which is offered in t
   act(dismissToast);
   await user.click(screen.getByText('Speichern'));
   await isClosed();
+});
+
+test('once a card was saved in a second try, the first one is not offered any more, but that of another card is', async () => {
+  const { user, field } = await openForm();
+  await user.type(field, 'von Tante Erna');
+  for (const [card, typed] of [
+    ['Evoli bearbeiten', 'vom Flohmarkt'],
+    ['Bearbeiten', 'von Tante Erna'],
+  ] as const) {
+    act(() => router.closeSheet());
+    await isClosed();
+    lookAround();
+    await user.click(screen.getByText(card));
+    await waitFor(() => expect(note()).toBe(''));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notiz' }), { target: { value: typed } });
+  }
+  await user.click(screen.getByText('Speichern'));
+  await isClosed();
+  expect(await screen.findByText(`Evoli: ${MESSAGE}`)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Zurückholen' }));
+  await waitFor(() => expect(note()).toBe('vom Flohmarkt'));
+  await user.click(screen.getByText('Speichern'));
+  await isClosed();
+  expect(screen.queryByRole('button', { name: 'Zurückholen' })).toBe(null);
+});
+
+test('a form is not offered any more once its entry is gone', async () => {
+  onTestFinished(() => {
+    isGone = false;
+  });
+  const { user, field } = await openForm();
+  await user.type(field, 'von Tante Erna');
+  act(() => router.closeSheet());
+  await screen.findByRole('button', { name: 'Zurückholen' });
+  isGone = true;
+  act(() => toast('Glurak gelöscht', { action: { label: 'Rückgängig', run: () => {} } }));
+  await user.click(screen.getByRole('button', { name: 'Rückgängig' }));
+  expect(screen.queryByRole('button', { name: 'Zurückholen' })).toBe(null);
 });
 
 test('a form that was left while it was saving is offered as soon as that has failed, with its name', async () => {
@@ -203,7 +247,7 @@ test('after a reload everything that would be lost is offered: what was open, an
   await isClosed();
   await screen.findByRole('button', { name: 'Zurückholen' });
   lookAround();
-  await user.click(screen.getByText('Bearbeiten'));
+  await user.click(screen.getByText('Evoli bearbeiten'));
   await waitFor(() => expect(note()).toBe(''));
   fireEvent.change(screen.getByRole('textbox', { name: 'Notiz' }), { target: { value: 'vom Flohmarkt' } });
   await goAway();
@@ -302,7 +346,7 @@ const Entries = () => {
         Karte 1 löschen
       </button>
       <Sheet sheet={sheet} title="Bearbeiten">
-        {({ id }) => (id < first ? <p>Gibt es nicht mehr</p> : <NoteForm />)}
+        {({ id }) => (id < first ? <p>Gibt es nicht mehr</p> : <NoteForm card="Glurak" />)}
       </Sheet>
     </>
   );
@@ -327,6 +371,7 @@ test('what was entered never turns up in the form for something else', async () 
 
 const NewCard = () => {
   const [name, setName] = useKept('name', '');
+  const about = { card: 'new', stand: '' };
   const [, run] = useUnsaved('new', { isChanged: name !== '', name, message: MESSAGE, about });
   return (
     <>

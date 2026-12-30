@@ -52,8 +52,8 @@
   }
 }
 /*
- * Where one thing after the other is confirmed, the next tap goes where a message lies otherwise. It then takes the
- * place of the title of the sheet, between back and close, and never reaches further down.
+ * Below, it would lie on the rows and buttons of an open sheet. It takes the place of the title there, between back and
+ * close, and hardly reaches further down.
  */
 @media (max-width: 1023px) {
   @container style(--messages: top) {

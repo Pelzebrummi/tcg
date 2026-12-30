@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { dismissToast, Toaster, type ToastOptions, toast } from './Toaster.tsx';
+import { dismissToast, isOffered, Toaster, type ToastOptions, toast } from './Toaster.tsx';
 
 const { happyDOM } = window as unknown as { happyDOM: { setViewport(size: { width: number; height: number }): void } };
 
@@ -34,6 +34,22 @@ test.each([
   expect(isShown()).toBe(true);
   leave();
   wait(6);
+  expect(isShown()).toBe(true);
+  wait(2);
+  expect(isShown()).toBe(false);
+});
+
+test('a finger on a message holds it only for as long as it lies there', () => {
+  say({ action: undo });
+  wait(5);
+  // On a row of the list the message lies on, again and again.
+  for (let times = 0; times < 3; times++) {
+    fireEvent.pointerEnter(button(), { pointerType: 'touch' });
+    wait(3);
+    expect(isShown()).toBe(true);
+    fireEvent.pointerLeave(button(), { pointerType: 'touch' });
+  }
+  wait(1);
   expect(isShown()).toBe(true);
   wait(2);
   expect(isShown()).toBe(false);
@@ -144,6 +160,28 @@ test('several come back one after the other, the newest first, and each only onc
   fireEvent.click(button());
   expect(shown()).toBe(null);
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+test('a message can be taken away with its action, also when others cover it', () => {
+  const evoli = { label: 'Zurückholen', run };
+  sayAll(
+    ['Glurak nicht gespeichert', { kind: 'error', action: bringBack }],
+    ['Evoli nicht gespeichert', { kind: 'error', action: evoli }],
+  );
+  act(() => dismissToast(bringBack));
+  expect(shown()).toBe('Evoli nicht gespeichertZurückholen');
+  act(() => dismissToast(evoli));
+  expect(shown()).toBe(null);
+});
+
+test('what there is nothing more to do about does not come back', () => {
+  let isDeleted = false;
+  sayAll(['Glurak nicht gespeichert', { kind: 'error', action: bringBack, isOver: () => isDeleted }]);
+  isDeleted = true;
+  act(() => toast('Glurak gelöscht', { action: undo }));
+  expect(isOffered(bringBack)).toBe(false);
+  wait(8);
+  expect(shown()).toBe(null);
 });
 
 test('nothing comes back once all messages were sent away', () => {

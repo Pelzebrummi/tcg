@@ -17,10 +17,7 @@
 }
 
 @media (max-width: 1023px) {
-  /*
-   * Messages stay above the bar, and what gets the focus does not end up behind it. An open sheet sets --action-bar
-   * for itself. The size of the page must not depend on it, else the page would move behind the sheet.
-   */
+  /* Messages stay above the bar, and what gets the focus does not end up behind it. */
   :root:has(.actions) {
     --action-bar: clamp(72px, 72px + (1rem - 23px) * 6, 100px);
     scroll-padding-block: 60px calc(var(--bottom-inset) + 80px);
