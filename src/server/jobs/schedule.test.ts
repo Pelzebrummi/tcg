@@ -38,7 +38,7 @@ const setPrices = (day: Day) => {
 };
 const setCatalog = (day: Day) => {
   const cat = openCatalogDb(ctx.paths.catalogDb);
-  writeCatalogInfo(cat, 'pokemon', { version: '1/v1', day, checked: day, sets: 3, prints: 6, notes: [] });
+  writeCatalogInfo(cat, 'pokemon', { version: '1/v1', day, checked: day, notes: [] });
   cat.close();
 };
 const setBackup = (day: Day) => writeFileSync(path.join(ctx.paths.backups, `kartei-${day}.db`), '');
@@ -80,16 +80,7 @@ beforeEach(async () => {
       if (id === 'backup') setBackup(berlinTime(now).day);
       return { ok: true, message: '' };
     },
-    states: () =>
-      [...last].map(([id, state]) => ({
-        id,
-        label: id,
-        state,
-        progress: null,
-        message: null,
-        startedAt: null,
-        finishedAt: null,
-      })),
+    states: () => [...last].map(([id, state]) => ({ id, state, progress: null, message: null, finishedAt: null })),
     stop: async () => {},
   };
 });

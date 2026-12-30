@@ -39,7 +39,6 @@ export const registerSettings = (app: FastifyInstance, ctx: AppContext): void =>
       user: request.user,
       settings: getSettings(ctx.db, request.user.id),
       games: ctx.games.map((game) => game.meta),
-      version: ctx.config.version,
     }),
   );
 

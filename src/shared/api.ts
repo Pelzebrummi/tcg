@@ -22,8 +22,6 @@ export interface UserInfo {
 /** GET /api/session. `setup`: no account exists yet. */
 export interface SessionInfo {
   state: 'setup' | 'login' | 'ready';
-  user: UserInfo | null;
-  version: string;
 }
 
 /**
@@ -65,14 +63,12 @@ export interface Bootstrap {
   user: UserInfo;
   settings: Settings;
   games: GameMeta[];
-  version: string;
 }
 
 // ---- Collection ----------------------------------------------------------------------------------------------------
 
 /** GET /api/collection, with ETag. */
 export interface Collection {
-  day: Day;
   rows: CollectionRow[];
 }
 
@@ -111,6 +107,8 @@ export interface NewEntry extends Partial<EntryFields> {
 export interface EntryPatch extends Partial<EntryFields> {
   /** Moves the entry to another print, for example to correct a scan or to link a manual card. */
   printKey?: string;
+  /** Corrects a card entered by hand, in all entries with it. Not together with `printKey` or `count`. */
+  manual?: ManualCard;
   count?: number;
   /** updatedAt of the row the user was looking at. */
   seen: string;
@@ -144,6 +142,14 @@ export interface HistoryPoint {
   withoutPrice: number;
 }
 
+/** GET /api/history/change?from= What has changed the value of the collection since a day, both together all of it. */
+export interface ValueChange {
+  /** What the pieces that are there on both days have gained or lost. */
+  byPrices: Cents;
+  /** What the added pieces are worth, less what the removed ones were. */
+  byPieces: Cents;
+}
+
 // ---- Catalogue -----------------------------------------------------------------------------------------------------
 
 /** GET /api/catalog/search?q=&game=&lang=&set=&offset= */
@@ -155,8 +161,6 @@ export interface SearchResult {
 
 /** GET /api/catalog/sets?game=&lang= */
 export interface SetInfo extends SetRef {
-  game: string;
-  lang: string;
   prints: number;
   /** Distinct prints of the set the user owns. */
   ownedPrints: number;
@@ -179,8 +183,6 @@ export interface ScanCandidate {
   print: PrintSummary;
   /** Variant whose picture matched best, null when the picture does not tell. */
   variantKey: string | null;
-  /** The printed number was read and fits. */
-  numberFits: boolean;
 }
 
 /**
@@ -193,13 +195,12 @@ export interface ScanCandidate {
  * GET /api/scans/:id/photo answers with a JPEG for the screen, 800 pixels at most on the longer side.
  * POST /api/scans/:id/retry recognises the photo again and answers with ScanInfo.
  * POST /api/scans/:id/confirm takes ScanConfirmation, adds the card and closes the scan. Sending it twice gives the
- *   same ChangeResult and adds the card once.
+ *   same ChangeResult and adds the card once. Undoing the change opens the scan again.
  * DELETE /api/scans/:id discards the photo, 204, also when it is already gone.
  * POST /api/recognition/warm gets the recognition ready ahead of the first photo, 204.
  */
 export interface ScanInfo {
   id: string;
-  createdAt: string;
   state: 'waiting' | 'working' | 'done' | 'failed';
   /** German: why it failed, or what a waiting scan waits for, for example the download of the recognition. */
   message: string | null;
@@ -222,7 +223,6 @@ export interface SavedReport {
   id: number;
   name: string;
   config: ReportConfig;
-  updatedAt: string;
 }
 
 export type ReportInput = Pick<SavedReport, 'name' | 'config'>;
@@ -241,13 +241,10 @@ export interface ExportRequest {
 
 export interface JobState {
   id: string;
-  /** German, for example "Preise für Pokémon". */
-  label: string;
   state: 'waiting' | 'running' | 'done' | 'failed';
   /** 0 to 1, null when unknown. */
   progress: number | null;
   message: string | null;
-  startedAt: string | null;
   finishedAt: string | null;
 }
 
@@ -270,6 +267,8 @@ export interface Status {
   };
   jobs: JobState[];
   backupDay: Day | null;
-  /** German warnings, for example about the storage location. */
+  /** German: why the whole collection will be lost, null when it is safe. Shown before everything else. */
+  danger: string | null;
+  /** Other German warnings, for example about little space. */
   warnings: string[];
 }

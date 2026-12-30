@@ -47,10 +47,8 @@ export const createJobs = (
     message: string | null;
     finished_at: string;
   }[]) {
-    const label = labels.get(row.id);
-    if (!label) continue;
-    const { id, state, message } = row;
-    states.set(id, { id, label, state, progress: null, message, startedAt: null, finishedAt: row.finished_at });
+    const { id, state, message, finished_at: finishedAt } = row;
+    if (labels.has(id)) states.set(id, { id, state, progress: null, message, finishedAt });
   }
   /** The day of the last success stays when a later run fails. */
   const save = db.prepare(
@@ -99,18 +97,9 @@ export const createJobs = (
   let stopped = false;
 
   const perform = async (id: JobId, label: string): Promise<JobOutcome> => {
-    const startedAt = base.now().toISOString();
-    const state: JobState = {
-      id,
-      label,
-      state: 'running',
-      progress: null,
-      message: null,
-      startedAt,
-      finishedAt: null,
-    };
+    const state: JobState = { id, state: 'running', progress: null, message: null, finishedAt: null };
     states.set(id, state);
-    save.run({ id, state: 'running', message: null, day: null, at: startedAt });
+    save.run({ id, state: 'running', message: null, day: null, at: base.now().toISOString() });
     let outcome: JobOutcome;
     let result: WorkResult | null = null;
     try {
@@ -166,20 +155,11 @@ export const createJobs = (
   const run: Jobs['run'] = (id) => {
     const joined = pending.get(id);
     if (joined) return joined;
-    const label = labels.get(id);
-    if (!label) return Promise.resolve({ ok: false, message: 'Diese Aufgabe gibt es nicht.' });
+    if (!labels.has(id)) return Promise.resolve({ ok: false, message: 'Diese Aufgabe gibt es nicht.' });
     if (stopped) return Promise.resolve({ ok: false, message: STOPPED });
     const outcome = new Promise<JobOutcome>((settle) => queue.push({ id, settle }));
     pending.set(id, outcome);
-    states.set(id, {
-      id,
-      label,
-      state: 'waiting',
-      progress: null,
-      message: null,
-      startedAt: null,
-      finishedAt: null,
-    });
+    states.set(id, { id, state: 'waiting', progress: null, message: null, finishedAt: null });
     working ??= Promise.resolve().then(work);
     return outcome;
   };

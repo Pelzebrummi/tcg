@@ -65,14 +65,15 @@ const browser = (remoteAddress = '192.168.1.20') => {
 
 describe('setup', () => {
   test('creates the first account as admin and signs it in', async () => {
-    expect((await send('GET', '/api/session')).json()).toEqual({ state: 'setup', user: null, version: '1.0.0-test' });
+    expect((await send('GET', '/api/session')).json()).toEqual({ state: 'setup' });
     const answer = await post('/api/setup', { name: '  Anna ', password: ANNA.password });
     expect(answer.statusCode).toBe(200);
-    const user = { id: expect.any(Number), name: 'Anna', admin: true };
-    expect(answer.json()).toEqual({ state: 'ready', user, version: '1.0.0-test' });
-    const session = await send('GET', '/api/session', { headers: as(tokenOf(answer)) });
-    expect(session.json()).toEqual(answer.json());
-    expect((await send('GET', '/api/session')).json()).toMatchObject({ state: 'login', user: null });
+    expect(answer.json()).toEqual({ state: 'ready' });
+    const headers = as(tokenOf(answer));
+    expect((await send('GET', '/api/session', { headers })).json()).toEqual({ state: 'ready' });
+    const users = [{ id: expect.any(Number), name: 'Anna', admin: true }];
+    expect((await send('GET', '/api/users', { headers })).json()).toEqual(users);
+    expect((await send('GET', '/api/session')).json()).toEqual({ state: 'login' });
   });
 
   test('works exactly once, also with parallel requests', async () => {
@@ -278,7 +279,7 @@ describe('login', () => {
   test('ignores case and surrounding blanks of the name, also for umlauts', async () => {
     await post('/api/setup', { name: 'Jörg', password: ANNA.password });
     const answer = await post('/api/login', { name: ' JÖRG ', password: ANNA.password });
-    expect(answer.json()).toMatchObject({ state: 'ready', user: { name: 'Jörg' } });
+    expect(answer.json()).toEqual({ state: 'ready' });
   });
 
   test('answers the same for an unknown name and a wrong password', async () => {
@@ -448,7 +449,7 @@ describe('accounts', () => {
 
   test('nobody removes the own account', async () => {
     const anna = await setup();
-    const { id } = (await send('GET', '/api/session', { headers: as(anna) })).json().user;
+    const [{ id }] = (await send('GET', '/api/users', { headers: as(anna) })).json();
     expect((await send('DELETE', `/api/users/${id}`, { headers: as(anna) })).statusCode).toBe(400);
     expect(await works(anna)).toBe(true);
   });
@@ -465,7 +466,7 @@ describe('accounts', () => {
     expect((await reset(4711, 'schiggy-007')).statusCode).toBe(404);
     expect((await reset('abc', 'schiggy-007')).statusCode).toBe(400);
     // The own password needs the current one, otherwise an unlocked device would be enough to take over the account.
-    const { id } = (await send('GET', '/api/session', { headers: as(anna) })).json().user;
+    const [{ id }] = (await send('GET', '/api/users', { headers: as(anna) })).json();
     expect((await reset(id, 'schiggy-007')).statusCode).toBe(400);
   });
 

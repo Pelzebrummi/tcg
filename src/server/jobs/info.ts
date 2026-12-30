@@ -11,8 +11,6 @@ export interface CatalogInfo {
   day: Day;
   /** Day on which the source was last compared. */
   checked: Day;
-  sets: number;
-  prints: number;
   notes: string[];
 }
 

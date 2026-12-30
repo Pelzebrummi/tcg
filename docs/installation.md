@@ -27,7 +27,7 @@ ein.
    ```
 
 2. Gehe zu **Docker**, dann **Add Container**, und wähle bei **Template** unter „User templates“ den Eintrag **kartei**.
-3. Prüfe den **Datenordner**, siehe unten, und klicke auf **Apply**.
+3. Prüfe den **Datenordner**, siehe [unten](#der-datenordner), und klicke auf **Apply**.
 4. Schalte in der Liste der Container **Autostart** ein. Sonst bleibt Kartei nach einem Neustart des Servers aus.
 
 ### Von Hand
@@ -41,7 +41,7 @@ Lass in **Add Container** die Vorlage weg und trage ein:
 | Network Type | Bridge |
 | Extra Parameters (mit **Advanced View**) | `--restart unless-stopped` |
 | **Add another Path, Port, …**, Typ Port | Container Port `4280`, Host Port `4280` |
-| **Add another Path, Port, …**, Typ Path | Container Path `/config`, Host Path `/mnt/user/appdata/kartei` |
+| **Add another Path, Port, …**, Typ Path | Container Path `/config`, Host Path `/mnt/user/appdata/kartei`, siehe [unten](#der-datenordner) |
 
 Auf einem anderen System mit Docker genügt:
 
@@ -65,14 +65,35 @@ Kartei braucht keine Einstellungen. Möglich sind diese Variablen:
 In `/config` liegt alles, was ein Update überstehen muss. Darin steckt eine Datenbank, und die gehört direkt auf den
 Pool (die SSD), nicht hinter die gemeinsamen Freigaben unter `/mnt/user`. Dafür gibt es zwei Wege:
 
-- **Pfad auf dem Pool:** Trage als Datenordner `/mnt/cache/appdata/kartei` ein. Heißt dein Pool anders, steht sein Name
-  anstelle von `cache`.
+- **Pfad auf dem Pool:** Trage `/mnt/POOL/appdata/kartei` ein, mit dem Namen deines Pools statt `POOL`. Er steht auf der
+  Seite **Main** unter **Pool Devices**, oft ist es `cache`. Ohne Pool nimmst du eine Festplatte, zum Beispiel `disk1`.
 - **Freigabe mit exklusivem Zugriff:** Halte das Array an, stelle unter **Settings**, **Global Share Settings** den
   Punkt **Permit exclusive shares** auf **Yes** und starte es wieder. Die Freigabe `appdata` braucht den Pool als
-  **Primary storage** und **None** als **Secondary storage**. Dann ist `/mnt/user/appdata` dasselbe wie der Pool, und
-  der vorgegebene Pfad passt.
+  **Primary storage** und **None** als **Secondary storage**, und der Ordner `appdata` darf auf keinem anderen Laufwerk
+  liegen. Steht dann in ihren Einstellungen **Exclusive access: Yes**, passt der vorgegebene Pfad. Sonst nimm den ersten
+  Weg.
 
-Liegt der Ordner ungünstig, steht in der App unter **Mehr**, **Daten und Preise** eine Warnung.
+**Prüfe den Namen des Pools, bevor du ihn einträgst.** Gibt es ihn nicht, legt Unraid den Ordner ohne Meldung im
+Arbeitsspeicher an, und beim nächsten Neustart des Servers ist alles darin weg. Gib im Terminal ein:
+
+```bash
+df -h /mnt/POOL/appdata
+```
+
+Ganz rechts muss ein Pfad stehen, der mit `/mnt/POOL` beginnt. Kommt etwas anderes oder eine Fehlermeldung, stimmt der
+Name nicht.
+
+Liegt der Ordner ungünstig, warnt die App unter **Mehr**, **Daten und Preise**, und wenn die ganze Sammlung in Gefahr
+ist, auch oben auf der Übersicht. Mit einem neuen Pfad allein finge Kartei leer an. Kopiere den Ordner deshalb zuerst:
+
+```bash
+docker stop kartei
+docker cp kartei:/config/. /mnt/POOL/appdata/kartei-daten
+```
+
+Trage dann unter **Edit** bei `/config` den Pfad `/mnt/POOL/appdata/kartei-daten` ein und klicke auf **Apply**, damit
+startet Kartei wieder. Erscheint „Deine Kartei einrichten“, stimmt der Pfad nicht. Lösche den alten Ordner erst, wenn
+alles da ist.
 
 ## 2. Erstes Konto
 
@@ -87,12 +108,13 @@ Der Server lädt inzwischen, was er braucht. Den Fortschritt zeigt die Übersich
 | Was | Wie viel | Wie lange |
 | --- | --- | --- |
 | Kartenkatalog | 164 MB | etwa zwei Minuten |
+| Preise des Tages | wenig | gleich danach |
 | Kartenerkennung | 280 MB | je nach Internetanschluss |
-| Preise des Tages | wenig | gleich nach dem Katalog |
 
-Du kannst sofort anfangen. Fotos, die du vorher machst, warten und werden danach von selbst erkannt. Später läuft alles
-allein: neue Preise jede Nacht um 04:30 Uhr deutscher Zeit, neue Karten einmal pro Woche, eine Sicherung jede Nacht.
-War der Server aus, holt er das beim nächsten Start nach.
+Du kannst sofort anfangen. Sobald der Katalog da ist, lassen sich Karten suchen und eintragen. Fotos warten, bis auch
+die Kartenerkennung da ist, und werden dann von selbst erkannt. Später läuft alles allein: neue Preise jede Nacht um
+04:30 Uhr deutscher Zeit, neue Karten einmal pro Woche, eine Sicherung jede Nacht. War der Server aus, holt er das beim
+nächsten Start nach.
 
 ## 3. Adresse mit HTTPS
 
@@ -256,54 +278,60 @@ Willst du nicht warten, kehre zu einer älteren Version zurück:
    zeigt die App unter **Mehr** hinter der Versionsnummer.
 2. Trage sie in Unraid unter **Edit** bei **Repository** anstelle von `latest` ein, zum Beispiel
    `ghcr.io/pelzebrummi/tcg:2026.12.29-2114-6e30feb`, und klicke auf **Apply**.
-3. Meldet Kartei, die Datenbank stamme von einer neueren Version, dann [stelle](#wiederherstellen) die neueste Datei
-   wieder her, deren Name mit `vor-update-` beginnt. Was du danach eingetragen hast, fehlt dann.
+3. Meldet Kartei unter `http://SERVER:4280`, die Datenbank stamme von einer neueren Version, dann
+   [stelle](#wiederherstellen) die Datei wieder her, die die Seite nennt. Was du seitdem eingetragen hast, fehlt dann.
 4. Trage später wieder `latest` ein. Solange dort eine feste Version steht, gibt es keine Updates.
 
 ## 6. Sichern und wiederherstellen
 
 Jede Nacht legt Kartei eine geprüfte Kopie der Datenbank nach `backups` im Datenordner und behält die letzten 14. Sie
-enthält Konten, Sammlung, Kaufdaten, Berichte und den Wertverlauf, **aber nicht deine Fotos**. Und sie liegt auf
+enthält Konten, Sammlung, Kaufdaten, Auswertungen und den Wertverlauf, **aber nicht deine Fotos**. Und sie liegt auf
 demselben Laufwerk wie das Original.
 
 Sichere deshalb den ganzen Datenordner auf ein anderes Laufwerk, zum Beispiel mit dem Plugin **Appdata Backup**, das den
-Container dafür kurz anhält. Weglassen kannst du `cache` und `models`, denn das holt sich Kartei von selbst wieder. Auch
-`catalog.db` entsteht neu, nur der Preisverlauf der einzelnen Karten beginnt dann von vorn.
+Container dafür kurz anhält. Sieh einmal nach, ob der Datenordner dort wirklich dabei ist. Weglassen kannst du `cache`
+und `models`, denn das holt sich Kartei von selbst wieder. Auch `catalog.db` entsteht neu, nur der Preisverlauf der
+einzelnen Karten beginnt dann von vorn.
 
 | Im Datenordner | Inhalt |
 | --- | --- |
-| `app.db` | Konten, Sammlung, Berichte, Wertverlauf |
+| `app.db` | Konten, Sammlung, Auswertungen, Wertverlauf |
 | `photos` | deine Fotos zu den Karten |
-| `scans` | Fotos, die noch auf deine Bestätigung warten |
+| `photos-alt` | Fotos, die keine Karte mehr braucht, noch 30 Tage lang |
+| `scans` | Fotos, die noch auf deine Bestätigung warten, und bestätigte noch bis zu einer Woche |
 | `backups` | tägliche Kopien von `app.db` und Kopien vor einem Update |
 | `catalog.db`, `models`, `cache` | Karten, Preise, Kartenerkennung, Kartenbilder |
 
 ### Wiederherstellen
 
-Passe Ordner und Datum an. Die bisherige Datenbank bleibt als `app-alt.db` liegen.
+Wechsle im Terminal in den Datenordner, so wie er unter **Edit** steht, und sieh nach, welche Sicherungen es gibt:
 
 ```bash
-docker stop kartei
-cd /mnt/user/appdata/kartei
-ls backups
-mv app.db app-alt.db
-rm -f app.db-wal app.db-shm
-cp backups/kartei-2026-12-28.db app.db
+cd /mnt/user/appdata/kartei && ls backups
+```
+
+Setze in der zweiten Zeile die gewünschte ein:
+
+```bash
+alt=app-alt-$(date +%F-%H%M%S)
+cp backups/kartei-2026-12-28.db neu.db &&
+  docker stop kartei &&
+  mkdir $alt &&
+  mv app.db* $alt &&
+  mv neu.db app.db
 docker start kartei
 ```
 
-Lösche die beiden Dateien `app.db-wal` und `app.db-shm` auf jeden Fall. Gehören sie zu einer anderen Datenbank, können
-sie die neue beschädigen.
+Stimmt der Name nicht, kommt eine Fehlermeldung, und alles bleibt, wie es war. Sonst liegt die bisherige Datenbank jetzt
+in einem eigenen Ordner, zum Beispiel `app-alt-2026-12-29-183000`. Willst du sie zurück, nimm in der zweiten Zeile
+`app-alt-2026-12-29-183000/app.db` statt der Datei aus `backups`. Sonst kannst du den Ordner löschen.
+
+Fotos, die nun zu keiner Karte gehören, hebt Kartei 30 Tage lang im Ordner `photos-alt` auf. Sie kommen von selbst
+zurück, sobald wieder die passende Datenbank da ist.
 
 ## 7. Passwort vergessen
 
-Klicke in Unraid auf das Symbol von Kartei, dann auf **Console**, und gib ein:
-
-```bash
-node src/server/cli/password.ts NAME
-```
-
-Vom Terminal des Servers aus geht dasselbe so:
+Gib im Terminal des Servers ein, mit dem Namen des Kontos statt `NAME`:
 
 ```bash
 docker exec kartei node src/server/cli/password.ts NAME
@@ -344,10 +372,10 @@ auf das Symbol des Containers und dann auf **Logs**, sonst `docker logs kartei`.
 | Fotos lassen sich nicht hochladen, Fehler 413 | Der Reverse-Proxy lässt nur kleine Dateien durch. | `client_max_body_size 25m` setzen. |
 | „Zu viele Fehlversuche.“ | Das Passwort war mehrmals falsch. Steht die Anmeldung im Internet, können es auch Fremde versucht haben. | Warten, oder [neu vergeben](#7-passwort-vergessen). Ein Gerät, auf dem du schon einmal angemeldet warst, sperren Fremde nicht aus. |
 | „Kartei macht eine Pause“ | Die Datenbank lässt sich nicht öffnen: Platz fehlt, Rechte fehlen, sie ist beschädigt, oder ein Update ist misslungen. | Die Seite nennt den Grund und was zu tun ist. Mehr dazu unter [Wenn ein Update misslingt](#wenn-ein-update-misslingt) und [Wiederherstellen](#wiederherstellen). |
-| Warnung, dass der Datenordner zum Container gehört | Bei `/config` ist kein Ordner des Servers eingetragen. **Beim nächsten Update wäre alles weg.** | Den Ordner aus dem Container kopieren, zum Beispiel mit `docker cp kartei:/config ./kartei-daten`, und [bei `/config` eintragen](#1-container-anlegen). |
 | Preise sind mehrere Tage alt | Eine Quelle war nicht erreichbar. | Kartei versucht es von selbst wieder. Der Grund steht unter **Daten und Preise**. |
+| Warnung, dass beim nächsten Update oder Neustart alles weg ist | Der Datenordner liegt im Container oder im Arbeitsspeicher des Servers. Bei `/config` fehlt der Pfad, oder den Pool darin gibt es nicht. | Nichts neu starten und nichts ändern, sondern sofort mit dem Ordner [umziehen](#der-datenordner). |
 | Warnung wegen `/mnt/user` | Der Datenordner liegt hinter den gemeinsamen Freigaben. | [Der Datenordner](#der-datenordner) |
-| `disk I/O error` im Protokoll | Das Laufwerk ist voll oder defekt, oder in Unraid ist **Tunable (enable Direct IO)** eingeschaltet. | Platz schaffen. Unter **Settings**, **Global Share Settings** auf **Auto** stellen oder den Pool direkt eintragen. |
+| `disk I/O error` im Protokoll | Das Laufwerk ist voll oder defekt, oder in Unraid ist **Tunable (enable Direct IO)** eingeschaltet. | Platz schaffen. Unter **Settings**, **Global Share Settings** auf **Auto** stellen oder mit dem Datenordner [auf den Pool umziehen](#der-datenordner). |
 | Der Container startet immer wieder neu | Meist reicht der Arbeitsspeicher nicht, oder `PUID` oder `PGID` ist keine Zahl. | Den Grund nennt das Protokoll. Ein Speicherlimit des Containers entfernen oder auf mindestens 2 GB setzen, `PUID` und `PGID` auf 99 und 100 lassen. |
 | Unraid zeigt **update ready**, obwohl Kartei aktuell ist | Watchtower hat aktualisiert, Unraid merkt das nicht. | Nichts, oder einmal **apply update** anklicken. |
 

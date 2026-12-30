@@ -8,7 +8,7 @@ import { notFound } from '../http.ts';
 import { lastBackup } from '../jobs/backup.ts';
 import { readCatalogInfo, readPricesInfo } from '../jobs/info.ts';
 import type { JobId } from '../jobs/types.ts';
-import { storageWarnings } from './storage.ts';
+import { checkStorage } from './storage.ts';
 
 /** Prices and backups may be this many days old before the owner is told. */
 const TOLERATED_DAYS = 3;
@@ -48,6 +48,7 @@ const readStatus = async (ctx: AppContext): Promise<Status> => {
   const recognition = ctx.recogniser.state();
   const backupDay = lastBackup(paths, dayOf(now()));
   const names = ctx.games.map(({ meta }) => meta.name);
+  const { danger, warnings } = await checkStorage(config.dataDir);
   return {
     version: config.version,
     games,
@@ -57,7 +58,8 @@ const readStatus = async (ctx: AppContext): Promise<Status> => {
         : recognition,
     jobs,
     backupDay,
-    warnings: [...(await storageWarnings(config.dataDir)), ...ageWarnings(ctx, games, names, backupDay)],
+    danger,
+    warnings: [...warnings, ...ageWarnings(ctx, games, names, backupDay)],
   };
 };
 

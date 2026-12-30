@@ -33,7 +33,6 @@ test('bootstrap has everything the app needs to start', async () => {
     user: OWNER,
     settings: defaultSettings(),
     games: JSON.parse(JSON.stringify(ctx.games.map((game) => game.meta))),
-    version: '1.0.0-test',
   });
 });
 

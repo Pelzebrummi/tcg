@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { statfs } from 'node:fs/promises';
 import path from 'node:path';
+import type { Status } from '#shared/api.ts';
 
 const LOW_BYTES = 2e9;
 
@@ -38,25 +39,35 @@ const readMounts = (): string => {
   }
 };
 
-/** What is dangerous about the place of the data folder. */
-export const placeWarning = (mounts: string, folder: string, isContainer: boolean): string | null => {
-  const mount = mountOf(mounts, folder);
-  if (isContainer && mount?.target === '/')
-    return `Der Datenordner ${folder} gehört zum Container und nicht zum Server. Beim nächsten Update ist deine Sammlung weg. Trage in den Einstellungen des Containers bei ${folder} einen Ordner des Servers ein.`;
-  return mount?.type === 'fuse.shfs'
-    ? 'Der Datenordner liegt auf /mnt/user. Dort kann die Datenbank Schaden nehmen. Trage in Unraid bei /config einen Pfad unter /mnt/cache/appdata ein, oder stelle die Freigabe appdata auf exklusiven Zugriff um.'
+/**
+ * Why the whole collection will be lost, null when its folder outlives updates and restarts. Unraid runs from memory,
+ * and a path it does not find is created there without a word, for example below a pool that has another name.
+ */
+export const dangerOf = (mounts: string, folder: string, isContainer: boolean): string | null => {
+  const mount = isContainer ? mountOf(mounts, folder) : null;
+  if (mount?.target === '/')
+    return `Beim nächsten Update ist alles weg: Sammlung, Fotos und Sicherungen. Der Datenordner ${folder} gehört zum Container und nicht zum Server. Kopiere ihn, bevor du an den Einstellungen des Containers etwas änderst. Wie das geht, steht in der Installationsanleitung unter „Der Datenordner“.`;
+  return mount && /^(rootfs|tmpfs|ramfs|overlay)$/.test(mount.type)
+    ? `Beim nächsten Neustart des Servers ist alles weg: Sammlung, Fotos und Sicherungen. Der Datenordner liegt im Arbeitsspeicher, vermutlich weil es den Pool nicht gibt, der bei ${folder} eingetragen ist. Kopiere den Ordner vorher auf ein Laufwerk. Wie das geht, steht in der Installationsanleitung unter „Der Datenordner“.`
     : null;
 };
 
-/** German warnings about the place where the data lies. */
-export const storageWarnings = async (dataDir: string): Promise<string[]> => {
-  const warnings: string[] = [];
+/** What is wrong with a place on the drives of the server. */
+export const placeWarning = (mounts: string, folder: string): string | null =>
+  mountOf(mounts, folder)?.type === 'fuse.shfs'
+    ? 'Der Datenordner liegt auf /mnt/user. Dort kann die Datenbank Schaden nehmen. Er gehört direkt auf den Pool, oder die Freigabe appdata braucht exklusiven Zugriff. Wie beides geht, steht in der Installationsanleitung unter „Der Datenordner“. Rate den Pfad nicht, denn einen falschen legt Unraid ohne Meldung im Arbeitsspeicher an.'
+    : null;
+
+/** What is wrong with the place where the data lies. */
+export const checkStorage = async (dataDir: string): Promise<Pick<Status, 'danger' | 'warnings'>> => {
+  const mounts = readMounts();
+  const folder = path.resolve(dataDir);
   const space = await statfs(dataDir).then(
     ({ bavail, bsize }) => spaceWarning(bavail * bsize),
     () => null,
   );
-  if (space) warnings.push(space);
-  const place = placeWarning(readMounts(), path.resolve(dataDir), existsSync('/.dockerenv'));
-  if (place) warnings.push(place);
-  return warnings;
+  return {
+    danger: dangerOf(mounts, folder, existsSync('/.dockerenv')),
+    warnings: [space, placeWarning(mounts, folder)].filter((warning) => warning !== null),
+  };
 };

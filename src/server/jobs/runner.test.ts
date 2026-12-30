@@ -87,7 +87,7 @@ describe('queue', () => {
     expect(jobs.states()).toEqual([]);
   });
 
-  test('shows progress and labels', async () => {
+  test('shows its progress', async () => {
     let release = () => {};
     assets.mockImplementation(async (_ctx, report) => {
       report(0.4, 'Modell wird geladen');
@@ -100,7 +100,6 @@ describe('queue', () => {
     const run = jobs.run('assets');
     await vi.waitFor(() =>
       expect(state('assets')).toMatchObject({
-        label: 'Kartenerkennung laden',
         state: 'running',
         progress: 0.4,
         message: 'Modell wird geladen',
@@ -123,7 +122,7 @@ describe('child process', () => {
       ${DONE}`);
     const run = jobs.run('prices:cyberpunk');
     expect(await run).toEqual({ ok: true, message: 'Fertig: prices cyberpunk' });
-    expect(state('prices:cyberpunk')).toMatchObject({ label: 'Preise Cyberpunk', state: 'done' });
+    expect(state('prices:cyberpunk')).toMatchObject({ state: 'done' });
     expect(saved('prices:cyberpunk')).toMatchObject({ state: 'done', day: TODAY });
   });
 

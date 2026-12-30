@@ -35,6 +35,8 @@ export const paths = (dataDir: string) => ({
   backups: path.join(dataDir, 'backups'),
   photos: path.join(dataDir, 'photos'),
   scans: path.join(dataDir, 'scans'),
+  /** Photos the present database does not mention, see tidy(). */
+  oldPhotos: path.join(dataDir, 'photos-alt'),
   models: path.join(dataDir, 'models'),
   images: path.join(dataDir, 'cache', 'images'),
   downloads: path.join(dataDir, 'cache', 'downloads'),
@@ -43,6 +45,6 @@ export const paths = (dataDir: string) => ({
 export type Paths = ReturnType<typeof paths>;
 
 export const createFolders = (p: Paths): void => {
-  for (const dir of [p.backups, p.photos, p.scans, p.models, p.images, p.downloads])
+  for (const dir of [p.backups, p.photos, p.scans, p.oldPhotos, p.models, p.images, p.downloads])
     mkdirSync(dir, { recursive: true });
 };

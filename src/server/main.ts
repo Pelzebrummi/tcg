@@ -10,7 +10,7 @@ import { log } from './log.ts';
 import { openOrExplain } from './maintenance.ts';
 import { createNet } from './net.ts';
 import { createRecogniser } from './scan/client.ts';
-import { storageWarnings } from './status/storage.ts';
+import { checkStorage } from './status/storage.ts';
 
 const config = loadConfig();
 const p = paths(config.dataDir);
@@ -54,13 +54,14 @@ const open = async () => {
   }
 };
 
-const { ctx, app } = await openOrExplain(open, config.version, async (page) => {
+const { ctx, app } = await openOrExplain(open, p, config.version, async (page) => {
   stop = () => page.close();
   await listen(page);
 });
 await listen(app);
 log.info(`Kartei ${config.version} läuft auf Port ${config.port}, Daten in ${config.dataDir}`);
-for (const warning of await storageWarnings(config.dataDir)) log.warn(warning);
+const { danger, warnings } = await checkStorage(config.dataDir);
+for (const warning of danger ? [danger, ...warnings] : warnings) log.warn(warning);
 const stopSchedule = startSchedule(ctx);
 stop = async () => {
   stopSchedule();

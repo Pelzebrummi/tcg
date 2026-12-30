@@ -3,8 +3,9 @@ import path from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { addDays } from '#shared/days.ts';
+import { APP_MIGRATIONS } from '../db/app-schema.ts';
 import { type TestContext, TODAY, testContext } from '../testing.ts';
-import { lastBackup, runBackup } from './backup.ts';
+import { lastBackup, runBackup, usableCopy } from './backup.ts';
 
 let ctx: TestContext;
 beforeEach(async () => {
@@ -51,4 +52,32 @@ test('a damaged copy is thrown away and costs no older one', () => {
   expect(() => runBackup(ctx, damage)).toThrow('beschädigt');
   expect(files()).toHaveLength(15);
   expect(readFileSync(path.join(ctx.paths.backups, `kartei-${TODAY}.db`), 'utf8')).toBe('old');
+});
+
+test('finds the newest copy this version can open, also after two updates that changed the database', () => {
+  const copy = (name: string, updates: number) => {
+    const db = new BetterSqlite3(path.join(ctx.paths.backups, name));
+    db.pragma(`user_version = ${APP_MIGRATIONS.length + updates}`);
+    db.close();
+  };
+  copy('vor-update-2026-12-25T09-00-00-000Z.db', 0);
+  copy('kartei-2026-12-26.db', 0);
+  copy('kartei-2026-12-27.db', 0);
+  copy('vor-update-2026-12-27T09-00-00-000Z.db', 0);
+  copy('kartei-2026-12-28.db', 1);
+  copy('vor-update-2026-12-28T09-00-00-000Z.db', 1);
+  copy('kartei-2026-12-29.db', 2);
+  writeFileSync(path.join(ctx.paths.backups, 'vor-update-2026-12-29T09-00-00-000Z.db'), 'damaged '.repeat(100));
+  for (const name of [
+    'vor-update-2026-12-27T09-00-00-000Z.db',
+    'kartei-2026-12-27.db',
+    'kartei-2026-12-26.db',
+    'vor-update-2026-12-25T09-00-00-000Z.db',
+  ]) {
+    expect(usableCopy(ctx.paths, TODAY)).toBe(name);
+    rmSync(path.join(ctx.paths.backups, name));
+  }
+  expect(usableCopy(ctx.paths, TODAY)).toBeNull();
+  rmSync(ctx.paths.backups, { recursive: true });
+  expect(usableCopy(ctx.paths, TODAY)).toBeNull();
 });

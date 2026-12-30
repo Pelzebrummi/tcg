@@ -66,9 +66,13 @@ api() { # method, path, JSON
 
 login='{"name":"Test","password":"nur-ein-test"}'
 
+add() { # name of the card
+  api POST entries "{\"requestId\":\"smoke-test-$1\",\"manual\":{\"game\":\"pokemon\",\"name\":\"$1\",\"setName\":\"Test\",\"number\":null,\"rarity\":null}}" >/dev/null
+}
+
 fill() {
   api POST setup "$login" >/dev/null
-  api POST entries '{"requestId":"smoke-test-1","manual":{"game":"pokemon","name":"Testkarte","setName":"Test","number":null,"rarity":null}}' >/dev/null
+  add Testkarte
 }
 
 still_filled() {
@@ -83,6 +87,14 @@ runs_as() { # user, group
   [ "$ids" = "$1 $1 $1 $1 $2 $2 $2 $2" ] || fail "the app runs as $ids"
   foreign=$(docker exec "$container" find /config ! -user "$1" -o ! -group "$2")
   [ -z "$foreign" ] || fail "these files belong to somebody else: $foreign"
+}
+
+# Pastes the commands of the guide. They run in the image, because the folder of a volume is not open to everybody.
+restore() {
+  stop
+  docker run --rm --volume "$volume:/mnt/user/appdata/kartei" --entrypoint bash "$image" -c "docker() { :; }; $commands"
+  docker start "$container" >/dev/null
+  healthy
 }
 
 is_published() {
@@ -138,6 +150,20 @@ step 'A report becomes a PDF'
 api POST reports/export '{"title":"Test","format":"pdf","config":{"search":"","filters":[],"groupBy":[],"sort":[],"columns":[]}}' \
   >"$work/report.pdf"
 [ "$(head --bytes 5 "$work/report.pdf")" = %PDF- ] || fail 'this is not a PDF'
+
+step 'The commands for restoring a backup, as docs/installation.md gives them'
+commands=$(awk '/^#/ { found = /Wiederherstellen/ } /^```/ { inside = !inside; next } found && inside' \
+  "$(dirname "$0")/../docs/installation.md")
+backup=$(grep --only-matching 'backups/kartei-[^ ]*' <<<"$commands")
+restore # There is no backup of that day yet, so nothing may change.
+still_filled
+docker exec "$container" node --eval \
+  "require('better-sqlite3')('/config/app.db').prepare('VACUUM INTO ?').run('/config/$backup')"
+add Spaeter
+restore
+still_filled
+docker exec "$container" sh -c 'ls /config/app-alt-*/app.db' || fail 'the previous database is gone'
+runs_as 99 100
 
 step 'The command for a forgotten password, as docs/installation.md gives it'
 password=$(docker exec "$container" node src/server/cli/password.ts Test | sed --quiet 's/^Neues Passwort für Test: //p')

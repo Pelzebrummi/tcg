@@ -6,7 +6,7 @@ import { openCatalogDb } from '../db/open.ts';
 import { writeCatalogInfo, writePricesInfo } from '../jobs/info.ts';
 import { GUEST, type TestContext, testContext, testServer } from '../testing.ts';
 import { registerStatus } from './routes.ts';
-import { mountOf, placeWarning, spaceWarning } from './storage.ts';
+import { dangerOf, mountOf, placeWarning, spaceWarning } from './storage.ts';
 
 let ctx: TestContext;
 beforeEach(async () => {
@@ -37,8 +37,6 @@ describe('GET /api/status', () => {
       version: '1',
       day: '2026-12-24',
       checked: '2026-12-29',
-      sets: 3,
-      prints: 6,
       notes: ['Unbekannte Edition 6899.'],
     });
     cat.close();
@@ -74,8 +72,8 @@ describe('GET /api/status', () => {
 
   test('shows the download of the recognition while it runs', async () => {
     ctx.recogniser.state = () => ({ state: 'missing', progress: null, message: null });
-    const job = { id: 'assets', label: 'x', state: 'running', progress: 0.4, message: '120 von 300 MB' } as const;
-    ctx.jobs.states = () => [{ ...job, startedAt: null, finishedAt: null }];
+    const job = { id: 'assets', state: 'running', progress: 0.4, message: '120 von 300 MB' } as const;
+    ctx.jobs.states = () => [{ ...job, finishedAt: null }];
     expect((await get()).recognition).toEqual({ state: 'downloading', progress: 0.4, message: '120 von 300 MB' });
   });
 });
@@ -120,14 +118,22 @@ describe('storage', () => {
     expect(mountOf('', '/config')).toBeNull();
   });
 
-  test('warns when the folder is a part of the container, which the next update throws away', () => {
-    const lost = expect.stringContaining('Beim nächsten Update ist deine Sammlung weg.');
-    expect(placeWarning(mounts, '/data', true)).toEqual(lost);
-    expect(placeWarning('/dev/loop2 / btrfs rw 0 0', '/config', true)).toEqual(lost);
-    expect(placeWarning('/dev/sda1 / ext4 rw 0 0', '/home/me/data', false)).toBeNull();
-    expect(placeWarning(mounts, '/config', true)).toContain('/mnt/user');
-    expect(placeWarning(mounts, '/config/cache', true)).toBeNull();
-    expect(placeWarning('', 'D:/data', false)).toBeNull();
+  test('a folder that belongs to the container or lies in memory will take the whole collection with it', () => {
+    const danger = (config: string, isContainer = true) =>
+      dangerOf(`overlay / overlay rw 0 0\n${config}`, '/config', isContainer);
+    expect(danger('')).toContain('Beim nächsten Update ist alles weg');
+    // Unraid creates a folder it does not find, without a word and in its root file system.
+    for (const type of ['rootfs', 'tmpfs', 'ramfs', 'overlay'])
+      expect(danger(`none /config ${type} rw 0 0`)).toContain('Beim nächsten Neustart des Servers ist alles weg');
+    for (const type of ['btrfs', 'xfs', 'zfs', 'fuse.shfs']) expect(danger(`x /config ${type} rw 0 0`)).toBeNull();
+    expect(danger('', false)).toBeNull();
+    expect(dangerOf('', '/config', true)).toBeNull();
+  });
+
+  test('warns about the shared file system, but not about a pool behind it', () => {
+    expect(placeWarning(mounts, '/config')).toContain('/mnt/user');
+    expect(placeWarning(mounts, '/config/cache')).toBeNull();
+    expect(placeWarning('', 'D:/data')).toBeNull();
   });
 
   test('warns about little space', () => {

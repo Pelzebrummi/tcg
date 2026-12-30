@@ -8,8 +8,8 @@ Marktpreis in der Sammlung, und du siehst jederzeit, was sie wert ist.
   bestätigst. Karten lassen sich auch ohne Foto suchen oder selbst anlegen.
 - **Preise:** Jede Nacht kommen neue Marktpreise. Bei jedem steht, woher er stammt. Fehlt einer, heißt das „kein Preis“
   und nie 0 €.
-- **Auswertung:** Gesamtwert mit Verlauf, gefiltert und gruppiert bis hinunter zur einzelnen Karte. Berichte lassen sich
-  speichern und als PDF oder CSV ausgeben.
+- **Auswertung:** Gesamtwert mit Verlauf, gefiltert und gruppiert bis hinunter zur einzelnen Karte. Jede Auswertung lässt
+  sich speichern und als PDF oder CSV ausgeben.
 - **iPhone und Computer:** Auf dem iPhone liegt Kartei als App auf dem Home-Bildschirm und zeigt die Sammlung auch ohne
   Verbindung. Am Computer gibt es sie als große Tabelle.
 - **Privat:** Sammlung und Fotos bleiben auf deinem Server. Mehrere Personen können eigene Konten haben, jede mit ihrer
