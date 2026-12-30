@@ -35,6 +35,7 @@ export const storedRowOf = (id: number): CollectionRow | undefined =>
 export const rowOf = (id: number): CollectionRow | undefined =>
   withChanges(queryClient.getQueryData(queryKey)?.rows ?? [], unansweredChanges.get()).find((row) => row.id === id);
 
+/** Everything in the order of the server, or equal cards would change places with the next refresh. */
 const replaced = (rows: readonly CollectionRow[], { rows: changed, removed }: ChangeResult): CollectionRow[] => {
   const next = new Map(changed.map((row) => [row.id, row]));
   const gone = new Set(removed);
@@ -45,7 +46,7 @@ const replaced = (rows: readonly CollectionRow[], { rows: changed, removed }: Ch
       next.delete(row.id);
       return now ?? row;
     });
-  return [...next.values(), ...known];
+  return [...known, ...next.values()].sort((a, b) => a.id - b.id);
 };
 
 /** Takes over the rows the server sent back. */

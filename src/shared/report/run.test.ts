@@ -190,6 +190,16 @@ describe('sorting', () => {
     expect(by(text, 'location', 'asc')).toEqual([3, 2, 1]);
     expect(by(text, 'location', 'desc')).toEqual([2, 3, 1]);
   });
+  test('puts cards that were added on the same day in the order they came', () => {
+    const rows = rowsOf(
+      { addedAt: '2026-12-01T18:05:00.000Z' },
+      { addedAt: '2026-12-01T18:20:00.000Z' },
+      { addedAt: '2026-12-01T09:00:00.000Z' },
+      { addedAt: '2026-12-02T07:00:00.000Z' },
+    );
+    expect(by(rows, 'addedAt', 'desc')).toEqual([4, 2, 1, 3]);
+    expect(by(rows, 'addedAt', 'asc')).toEqual([3, 1, 2, 4]);
+  });
   test('sorts scales by rank, not by letters', () => {
     const rows = rowsOf({ condition: 'EX' }, { condition: 'PO' }, { condition: 'MT' });
     expect(by(rows, 'condition', 'asc')).toEqual([3, 1, 2]);

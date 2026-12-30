@@ -36,14 +36,20 @@ afterEach(() => {
 
 describe('answers of the server', () => {
   test('replace, remove and add rows; everything else stays the same object', () => {
-    const untouched = rows()[2];
-    applyChange({ changeId: 9, rows: [row(1, { quantity: 4 }), row(8)], removed: [2] });
+    const untouched = rows()[0];
+    applyChange({ changeId: 9, rows: [row(8), row(2, { quantity: 4 })], removed: [3] });
     expect(rows().map(({ id, quantity }) => [id, quantity])).toEqual([
+      [1, 1],
+      [2, 4],
       [8, 1],
-      [1, 4],
-      [3, 1],
     ]);
-    expect(rows()[2]).toBe(untouched);
+    expect(rows()[0]).toBe(untouched);
+  });
+
+  test('put a row that comes back where the server has it, so that equal cards do not change places later', () => {
+    applyChange({ changeId: 9, rows: [], removed: [2] });
+    applyChange({ changeId: 10, rows: [row(2)], removed: [] });
+    expect(rows().map(({ id }) => id)).toEqual([1, 2, 3]);
   });
 
   test('make the next request fetch the collection again instead of trusting the old mark', () => {
@@ -189,7 +195,7 @@ describe('"Rückgängig"', () => {
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     server.on(UNDO, { changeId: 8, rows: [row(9)], removed: [] });
     await tap('Erneut versuchen');
-    expect(rows()[0]!.id).toBe(9);
+    expect(rows().at(-1)!.id).toBe(9);
     // Below it may lie the same words about the change before.
     expect(screen.getByRole('status').textContent).toBe('Rückgängig gemacht');
   });
@@ -257,7 +263,7 @@ test('adding survives a lost connection without counting twice', async () => {
   await addEntry({ printKey: 'pokemon/x/1' }, 'a');
   const [first, second] = fetchMock.mock.calls.map(([, init]) => init!.body);
   expect(second).toBe(first);
-  expect(rows()[0]!.id).toBe(9);
+  expect(rows().at(-1)!.id).toBe(9);
 });
 
 test.each([

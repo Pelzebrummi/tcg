@@ -93,6 +93,8 @@ export interface NumberField extends FieldBase {
 export interface DayField extends FieldBase {
   kind: 'day';
   read(row: CollectionRow): Day | null;
+  /** The time in milliseconds, where it is known. It puts what belongs to the same day in order. */
+  time?: (row: CollectionRow) => number;
   bucket(value: Day): Bucket;
   /** The field that filters and sorts for this one, when it only offers another grouping. */
   base: FieldId;

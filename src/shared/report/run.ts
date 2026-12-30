@@ -51,6 +51,7 @@ const compareNumbers = (a: number | null, b: number | null, dir: Direction): num
 const sortKeys = (rows: readonly CollectionRow[], field: ReportField): (number | null)[] => {
   if (isNumeric(field)) return rows.map((row) => field.read(row));
   if (field.kind === 'day') {
+    if (field.time) return rows.map(field.time);
     return rows.map((row) => {
       const day = field.read(row);
       return day === null ? null : Number(day.replaceAll('-', ''));

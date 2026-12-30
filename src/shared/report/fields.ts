@@ -346,7 +346,7 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
       missing: 'Ohne Erscheinungsdatum',
       present: 'Mit Erscheinungsdatum',
     }),
-    day('addedAt', 'Hinzugefügt', addedAt),
+    day('addedAt', 'Hinzugefügt', addedAt, { time: (row) => Date.parse(row.addedAt) }),
     day('addedYear', 'Jahr hinzugefügt', addedAt, { base: 'addedAt', bucket: year('addedAt'), can: onlyGroup }),
     day('paidOn', 'Kaufdatum', paidOn),
     day('paidYear', 'Kaufjahr', paidOn, {
