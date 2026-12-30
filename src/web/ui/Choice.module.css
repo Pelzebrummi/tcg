@@ -57,6 +57,16 @@
   text-align: right;
 }
 
+@container style(--large-text: 1px) {
+  .row {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 0 10px;
+  }
+  .value {
+    grid-column: 2;
+  }
+}
+
 @media (min-width: 1024px) {
   .row {
     min-height: 40px;

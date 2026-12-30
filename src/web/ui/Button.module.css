@@ -18,6 +18,13 @@
 .label {
   min-width: 0;
 }
+/* A single long word has to fit. */
+@container style(--large-text: 1px) {
+  .button {
+    padding-inline: 8px;
+    font-size: min(1em, 11vw);
+  }
+}
 
 .primary {
   background: var(--pen);

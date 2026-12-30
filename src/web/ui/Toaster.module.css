@@ -23,7 +23,7 @@
   background: var(--ink);
   color: var(--page);
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.28);
-  font-size: var(--size-note);
+  font-size: calc(0.8825 * var(--size-bar));
   line-height: 1.35;
   pointer-events: auto;
   animation: arrive 260ms var(--ease);

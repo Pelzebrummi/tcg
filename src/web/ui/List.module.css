@@ -77,6 +77,34 @@
   padding-right: 6px;
 }
 
+@container style(--large-text: 1px) {
+  .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0;
+  }
+  .leading,
+  .caret {
+    grid-row: 1 / span 2;
+  }
+  .leading {
+    margin-right: 12px;
+  }
+  .text,
+  .value {
+    grid-column: 2;
+  }
+  .value {
+    justify-self: end;
+    max-width: none;
+  }
+  .caret {
+    grid-column: 3;
+    margin-left: 12px;
+  }
+}
+
 @media (min-width: 1024px) {
   .row {
     min-height: 44px;

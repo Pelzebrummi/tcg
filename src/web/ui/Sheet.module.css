@@ -31,11 +31,12 @@
 /* The popup is longer than visible, so nothing shows below it when it is pulled up. */
 .popup {
   --bleed: 60px;
+  --gap: 28px;
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: 620px;
-  max-height: calc(100dvh - 28px + var(--bleed));
+  max-height: calc(100dvh - var(--gap) + var(--bleed));
   margin-bottom: calc(-1 * var(--bleed));
   padding-bottom: var(--bleed);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
@@ -45,8 +46,14 @@
   transition: transform 420ms var(--ease);
   will-change: transform;
 }
+@media (max-width: 1023px) {
+  /* Held sideways, the phone is so much wider than the sheet that its edges do not matter here. */
+  .popup {
+    --gutter: 16px;
+  }
+}
 .tall {
-  height: calc(100dvh - 28px + var(--bleed));
+  height: calc(100dvh - var(--gap) + var(--bleed));
 }
 .popup[data-swiping] {
   transition-duration: 0ms;
@@ -60,6 +67,11 @@
 .popup[data-ending-style] {
   transition-duration: calc(var(--drawer-swipe-strength, 1) * 380ms);
 }
+/* iOS has already moved the sheet aside under the finger. */
+:root[data-motion="swiped"] .popup,
+:root[data-motion="swiped"] .backdrop {
+  transition-duration: 0ms;
+}
 
 .grabber {
   flex: none;
@@ -67,7 +79,7 @@
   height: 5px;
   margin: 7px auto -4px;
   border-radius: 3px;
-  background: var(--edge);
+  background: var(--ink-3);
 }
 .head {
   display: flex;
@@ -80,7 +92,7 @@
 .title {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 1.35rem;
+  font-size: calc(1.35 * var(--size-bar));
 }
 .head > button:first-child {
   margin-left: calc(-1 * var(--gutter) + 6px);
@@ -117,13 +129,15 @@
   padding: 10px var(--gutter) calc(12px + max(env(safe-area-inset-bottom, 0px), var(--drawer-keyboard-inset, 0px)));
   background: var(--page);
   box-shadow: 0 -1px 0 var(--edge);
+  font-size: var(--size-bar);
 }
 .foot:empty {
   display: none;
 }
 /* A message about the last action must not cover the main button of the next sheet. */
 :root:has(.popup[data-open] > .foot:not(:empty)) {
-  --action-bar: 22px;
+  /* With large letters the bar has a line more. */
+  --action-bar: calc(22px + var(--action-note, 0px) + clamp(0px, (1rem - 23px) * 11, 55px));
 }
 :root:has(.atSide > .popup[data-open] > .foot:not(:empty)) {
   --action-side: 460px;
@@ -140,6 +154,33 @@
 .backdrop:has(~ .viewport .question),
 .viewport:has(.question) {
   z-index: 61;
+}
+
+/* ---- Phone held sideways ----------------------------------------------------------------------------------------- */
+
+/*
+ * Above the keyboard there is no room for a title and a bar that keep their places. A form scrolls as a whole instead.
+ * It has its full height from the start, because Base UI lines up the field before the sheet could grow.
+ */
+@media (max-width: 1023px) and (max-height: 480px) {
+  .popup {
+    --gap: 8px;
+  }
+  .head {
+    padding-block: 2px;
+  }
+  .popup:has(:read-write):has(> .foot:not(:empty)) {
+    height: calc(100dvh - var(--gap) + var(--bleed));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .popup:has(:read-write) > .body:has(+ .foot:not(:empty)) {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  .popup:has(:read-write) > .foot {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* ---- Desktop ---------------------------------------------------------------------------------------------------- */
@@ -178,6 +219,11 @@
 }
 .atCentre .foot {
   border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+}
+/* Its line lies over what scrolls behind it. */
+.atSide .foot,
+.atCentre .foot {
+  position: relative;
 }
 .atCentre .popup[data-starting-style],
 .atCentre .popup[data-ending-style] {

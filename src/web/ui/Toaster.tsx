@@ -4,7 +4,7 @@ import { createStore, useStore } from '../app/store.ts';
 import css from './Toaster.module.css';
 
 export interface ToastOptions {
-  /** error stays longer and is read out at once. */
+  /** error stays longer and is read out at once. With an action, a second try, it stays for a minute. */
   kind?: 'info' | 'error';
   action?: { label: string; run: () => void };
 }
@@ -22,14 +22,17 @@ export const toast = (text: string, options: ToastOptions = {}): void => current
 export const dismissToast = (): void => current.set(null);
 
 const Message = ({ id, text, kind, action }: Toast) => {
+  const isError = kind === 'error';
+  // Before a second try, the person may first have to look after the connection.
+  const time = isError && action ? 60_000 : isError || action ? 7000 : 3500;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new message starts the time again
   useEffect(() => {
-    const timer = setTimeout(dismissToast, kind === 'error' || action ? 7000 : 3500);
+    const timer = setTimeout(dismissToast, time);
     return () => clearTimeout(timer);
   }, [id]);
   return (
     <div className={css.toast}>
-      {kind === 'error' && <WarningIcon size={20} weight="fill" aria-hidden />}
+      {isError && <WarningIcon size={20} weight="fill" aria-hidden />}
       <span className={css.text}>{text}</span>
       {action && (
         <button

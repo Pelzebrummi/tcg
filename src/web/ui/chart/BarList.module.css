@@ -47,6 +47,16 @@
   border-radius: 0 4px 4px 0;
   background: var(--mark);
 }
+@container style(--large-text: 1px) {
+  .label,
+  .text {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+  .text {
+    text-align: right;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .pressable:hover {
     background: var(--field);

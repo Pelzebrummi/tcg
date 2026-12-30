@@ -8,8 +8,16 @@
   min-width: 0;
 }
 
-/* On the narrowest phones the text needs the room below the language as well. */
+/* On the narrowest phones and with large letters the text needs the room below the language as well. */
 @media (max-width: 359px) {
+  .detail {
+    display: block;
+  }
+  .detail > :first-child {
+    margin-right: 6px;
+  }
+}
+@container style(--large-text: 1px) {
   .detail {
     display: block;
   }

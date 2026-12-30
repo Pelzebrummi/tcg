@@ -23,6 +23,7 @@
   height: var(--top);
   padding-inline: calc(var(--gutter) - 8px);
   gap: 8px;
+  font-size: var(--size-bar);
 }
 .start,
 .actions {
@@ -57,7 +58,7 @@
 .compactTitle {
   overflow: hidden;
   max-width: 56vw;
-  font: 700 var(--size-lead) / 1.2 var(--font-label);
+  font: 700 calc(1.2 * var(--size-bar)) / 1.2 var(--font-label);
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0;
@@ -74,6 +75,15 @@
 .largeTitle {
   margin: 0 var(--gutter) 12px;
   font-size: var(--size-large);
+}
+
+@container style(--large-text: 1px) {
+  .back {
+    max-width: 52vw;
+  }
+  .largeTitle {
+    font-size: min(var(--size-large), 12vw);
+  }
 }
 
 /* The bar lies over the title and stays clear until the title has left. */

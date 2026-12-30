@@ -22,6 +22,20 @@
     U+20AD-20C0, U+2113;
 }
 
+/*
+ * 1px at the large text sizes of the accessibility settings of iOS, which begin at 28px, and 0px at all others. Parts
+ * that stand side by side go below each other then, as in the apps of iOS: @container style(--large-text: 1px).
+ * On the body, because on the root itself WebKit does not know the size of 1rem yet.
+ */
+@property --large-text {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+body {
+  --large-text: clamp(0px, (1rem - 24px) * 99, 1px);
+}
+
 :root {
   color-scheme: light dark;
 
@@ -36,7 +50,7 @@
 
   --ink: light-dark(#17201e, #ecf1ee);
   --ink-2: light-dark(#4c5a55, #a9b5b0);
-  --ink-3: light-dark(#6c7974, #85918c); /* only on --card and only for things that are not needed */
+  --ink-3: light-dark(#6c7974, #85918c); /* as text only on --card and only for things that are not needed */
 
   --pen: light-dark(#2c3fc0, #a3aeff); /* everything one can tap, chart marks */
   --on-pen: light-dark(#ffffff, #141a3c);
@@ -59,10 +73,13 @@
   --size-small: 0.765rem;
   --size-note: 0.8825rem;
   --size-read: 1rem;
-  --size-lead: 1.2rem;
-  --size-title: 1.5rem;
-  --size-large: 2.12rem;
-  --size-hero: 3.4rem;
+  /* Above 23px headings grow less than the text, as in iOS. They are large enough by then. */
+  --size-lead: min(1.2rem, 1rem + 4.6px);
+  --size-title: min(1.5rem, 1rem + 11.5px);
+  --size-large: min(2.12rem, max(48.8px, 1.13rem));
+  --size-hero: min(3.4rem, 1rem + 55.2px);
+  /* In bars that keep their place on the screen. Text that grows without end would leave no room for the rest. */
+  --size-bar: min(1rem, clamp(23px, 7vw, 28px));
 
   --radius-card: 12px;
   --radius-control: 10px;
@@ -71,7 +88,8 @@
 
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --gutter: 16px;
+  /* Held sideways, the iPhone has its camera in one of the two edges. */
+  --gutter: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --bar: 50px; /* tab bar without the safe area */
   --top: 46px; /* title bar */
   --bottom-inset: calc(var(--bar) + env(safe-area-inset-bottom, 0px));

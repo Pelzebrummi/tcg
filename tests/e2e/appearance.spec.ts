@@ -1,0 +1,75 @@
+import { CONDITIONS } from '#shared/conditions.ts';
+import { expect, test } from './kartei.ts';
+
+// With a service worker WebKit does not let a test hold back an answer of the server.
+test.use({ serviceWorkers: 'block' });
+
+const ZYGARDE = { printKey: 'pokemon/german/perfect-order/120', variantKey: 'holo' };
+
+test('what gets the focus by a key is in view, however long the sheet', async ({ open, person }) => {
+  for (const condition of CONDITIONS) await person.add({ ...ZYGARDE, condition });
+  const page = await open('/auswertung');
+  await page.getByRole('link', { name: /^Wert nach Set/ }).click();
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
+  await page.getByRole('button', { name: 'Zustand' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Zustand' });
+  await sheet.getByRole('button', { name: /zeigen$/ }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(sheet.getByRole('checkbox', { name: 'Poor' })).toBeFocused();
+  await expect(sheet.getByText('Poor')).toBeInViewport({ ratio: 1 });
+  // From the head of the sheet one key leads to its beginning, which has scrolled away.
+  await sheet.getByRole('button', { name: 'Schließen' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(sheet.getByRole('radio', { name: 'Nur diese' })).toBeFocused();
+  await expect(sheet.getByText('Nur diese')).toBeInViewport({ ratio: 1 });
+});
+
+test('with reduced motion nothing repeats without end', async ({ open, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The server takes its time.
+  await page.route('**/api/entries', () => {});
+  await open('/karte/pokemon/german/perfect-order/120');
+  await page.getByRole('button', { name: 'In die Sammlung' }).first().click();
+  const button = page.getByRole('dialog').getByRole('button', { name: 'In die Sammlung' });
+  await button.click();
+  await expect(button).toBeDisabled();
+  expect(await page.evaluate(`document.getAnimations().filter((one) => one.playState === 'running').length`)).toBe(0);
+});
+
+test('with the largest letters of iOS no screen is wider than the phone', async ({ open, person, isMobile }) => {
+  test.skip(!isMobile, 'Only the phone takes over the text size of the device');
+  await person.add({ ...ZYGARDE, quantity: 12 });
+  const page = await open('/');
+  for (const [path, text] of [
+    ['/', '3.000,00 €'],
+    ['/sammlung', 'Mega-Zygarde ex'],
+    ['/karte/pokemon/german/perfect-order/120', 'In die Sammlung'],
+    ['/suchen', 'Alle Sprachen'],
+    ['/sets', 'Optimale Ordnung'],
+    ['/mehr/einstellungen', 'Serienmodus'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByText(text).first()).toBeVisible();
+    const tooWide = await page.locator('html').evaluate((root) => {
+      root.style.fontSize = '53px';
+      return root.scrollWidth - root.clientWidth;
+    });
+    expect(tooWide, path).toBe(0);
+  }
+});
+
+test('on the phone held sideways the field one types into is in view above the keyboard', async ({
+  open,
+  person,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The keyboard of the desktop covers nothing');
+  const { rows } = await person.add(ZYGARDE);
+  const page = await open(`/sammlung/${rows[0]!.id}`);
+  await page.getByRole('button', { name: 'Bearbeiten' }).click();
+  // So much the keyboard leaves of 402px.
+  await page.setViewportSize({ width: 874, height: 193 });
+  const field = page.getByRole('dialog').getByRole('textbox', { name: 'Stückzahl' });
+  await field.click();
+  await expect(field).toBeInViewport({ ratio: 1 });
+});

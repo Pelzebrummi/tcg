@@ -46,6 +46,10 @@ const percentFormat = new Intl.NumberFormat('de-DE', {
 /** 0.034 becomes "+3,4 %". */
 export const formatPercent = (share: number): string => percentFormat.format(share);
 
+/** Says that a price is only this share of the market price, because of the condition. Null for all of it. */
+export const deductionNote = (percent: number): string | null =>
+  percent < 100 ? `mit ${100 - percent} % Abschlag für den Zustand` : null;
+
 const ORIGINS = { own: 'Eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' } as const;
 
 /** Where a price comes from and what to know about it, in one line. */

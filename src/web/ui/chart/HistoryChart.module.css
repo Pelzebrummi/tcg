@@ -34,7 +34,8 @@
 .amount,
 .day {
   fill: var(--ink-2);
-  font: 500 0.8rem / 1 var(--font-label);
+  /* No larger than the distance between two lines allows. */
+  font: 500 min(0.8rem, 22px) / 1 var(--font-label);
   font-variant-numeric: tabular-nums;
 }
 .tip {
@@ -52,4 +53,15 @@
 .tip strong {
   margin-right: 4px;
   font-weight: 700;
+}
+
+@container style(--large-text: 1px) {
+  .tip {
+    font-size: 22px;
+    text-align: center;
+  }
+  .tip strong {
+    display: block;
+    margin: 0;
+  }
 }

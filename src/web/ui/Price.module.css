@@ -47,3 +47,9 @@
   color: var(--ink-2);
   font-size: var(--size-note);
 }
+
+@container style(--large-text: 1px) {
+  .change {
+    flex-wrap: wrap;
+  }
+}
