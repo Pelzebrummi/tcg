@@ -92,15 +92,15 @@
   pointer-events: none;
 }
 /*
- * A colour that is named but not painted, because there is no text. iOS 27 blurs the top of a page, and with it the
- * title, unless it finds a bar with a colour there.
+ * Names a colour without painting it, because there is no text in it. iOS 27 blurs the top of a page, and with it the
+ * title, unless it finds a bar with a colour there. It does not look at pseudo-elements.
  */
-.inline .top:not(.scrolled)::after {
+.colour {
   position: absolute;
   inset: 0;
   background: var(--page);
   background-clip: text;
-  content: "";
+  pointer-events: none;
 }
 .inline .actions {
   pointer-events: auto;

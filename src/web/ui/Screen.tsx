@@ -135,6 +135,7 @@ export const Screen = ({ title, back, actions, pinned, width = 'full', children 
   return (
     <div ref={screen} className={cx(css.screen, css[width], inline && css.inline)}>
       <header className={cx(css.top, isScrolled && css.scrolled)}>
+        {inline && <div className={css.colour} aria-hidden />}
         <div className={css.bar}>
           <div className={css.start}>
             {back && (

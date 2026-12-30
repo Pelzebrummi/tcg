@@ -130,9 +130,10 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Hat eine feste Leiste ein Eingabefeld, hebt `useAboveKeyboard(leiste)` sie über die Tastatur. Seit iOS 27 bliebe sie
   sonst dahinter. Felder in Blättern brauchen nichts, das Blatt weicht selbst aus.
 - Am oberen Rand braucht jede Ansicht eine Leiste, die beim Scrollen stehen bleibt, über die ganze Breite geht und einen
-  deckenden `background-color` in der Farbe der Seite hat, ohne `backdrop-filter`. `Screen` bringt sie mit. Findet iOS 27
-  vier Pixel unter dem Rand etwas anderes, zeichnet es die obersten 105 Pixel weich und den Titel mit. Deshalb beginnt
-  alles, was von oben darüber kommt, erst nach 8 Pixeln, auch wenn es durchsichtig ist.
+  deckenden `background-color` in der Farbe der Seite hat, sie selbst oder ein Element darin, kein Pseudo-Element und
+  nichts mit `backdrop-filter`. `Screen` bringt sie mit. Findet iOS 27 vier Pixel unter dem Rand etwas anderes, zeichnet
+  es die obersten 105 Pixel weich und den Titel mit. Deshalb beginnt alles, was von oben darüber kommt, erst nach
+  8 Pixeln, auch wenn es durchsichtig ist.
 - Hover nur in `@media (hover: hover) and (pointer: fine)`, gedrückt über `:active`.
 - Kein `alert`, `confirm`, `window.print`. `crypto.randomUUID`, Kamera, Teilen und Service Worker gibt es nur mit HTTPS;
   ohne muss die Ansicht trotzdem funktionieren.

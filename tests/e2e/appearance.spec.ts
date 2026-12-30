@@ -70,8 +70,9 @@ test('with the largest letters of iOS no screen is wider than the phone', async 
 });
 
 /**
- * The colour of the bar that iOS 27 finds at the upper edge. Without one it blurs the title. As WebKit does it: what lies
- * four pixels below the edge, also when it lets touches through, or what this is in, has to stay there while scrolling.
+ * The colour of the bar that iOS 27 finds at the upper edge. Without one it blurs the title. As WebKit does it: from what
+ * lies four pixels below the edge, also when it lets touches through, up to a bar that stays there while scrolling. On
+ * the way the first colour counts. Pseudo-elements have none, WebKit takes the element they belong to.
  */
 const COLOUR_AT_THE_TOP = `(() => {
   const everything = new CSSStyleSheet();
@@ -79,10 +80,14 @@ const COLOUR_AT_THE_TOP = `(() => {
   document.adoptedStyleSheets = [everything];
   let one = document.elementFromPoint(innerWidth / 2, 4);
   document.adoptedStyleSheets = [];
-  while (one && !['fixed', 'sticky'].includes(getComputedStyle(one).position)) one = one.parentElement;
-  if (!one || one.offsetWidth < 0.9 * innerWidth) return 'no bar';
-  const colours = [undefined, '::after'].map((part) => getComputedStyle(one, part).backgroundColor);
-  return colours.find((colour) => colour.startsWith('rgb(')) ?? 'no colour';
+  let colour = 'no colour';
+  for (; one; one = one.parentElement) {
+    const { position, backgroundColor } = getComputedStyle(one);
+    const isWide = one.offsetWidth >= 0.9 * innerWidth;
+    if (colour === 'no colour' && isWide && one.offsetHeight > 10 && backgroundColor.startsWith('rgb(')) colour = backgroundColor;
+    if (position === 'fixed' || position === 'sticky') return isWide ? colour : 'no bar';
+  }
+  return 'no bar';
 })()`;
 
 test('at the upper edge there is a bar in the colour of the page', async ({ open, person, page, isMobile }) => {
