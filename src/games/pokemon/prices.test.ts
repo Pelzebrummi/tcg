@@ -152,9 +152,18 @@ test('western languages take the product of the same variant of the English card
   );
   expect(fillFromEnglish(german, [null, null, null, null], lender)).toEqual([
     { cardmarket: { product: 1, alt: false }, tcgplayer: { product: 11, sub: 'Unlimited' } },
-    { tcgplayer: { product: 11, sub: '1st Edition' }, estimate: true },
+    // The English first edition is another print, sold in America for many times as much.
+    { cardmarket: { product: 1, alt: false } },
     null,
     null,
+  ]);
+});
+
+test('without a product on Cardmarket the American price is an estimate for other languages', () => {
+  const german = cardWith({ u: { finish: 'non_holo', edition: 'unlimited' } }, { language: 'de' });
+  const american = lenderOf(english, [{ tcgplayer: { product: 11, sub: 'Unlimited' } }, null, null]);
+  expect(fillFromEnglish(german, [null], american)).toEqual([
+    { tcgplayer: { product: 11, sub: 'Unlimited' }, estimate: true },
   ]);
 });
 

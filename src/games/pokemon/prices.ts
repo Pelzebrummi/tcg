@@ -137,8 +137,8 @@ export const fillFromEnglish = (
   card: RawCard,
   refs: readonly (PriceRef | null)[],
   english: Lender | undefined,
-): (PriceRef | null)[] =>
-  card.variants.map((v, i) => {
+): (PriceRef | null)[] => {
+  const filled = card.variants.map((v, i): PriceRef | null => {
     const own = refs[i] ?? null;
     const lent = english?.variants.find(
       (other) =>
@@ -155,6 +155,16 @@ export const fillFromEnglish = (
       ...(!cardmarket && !own?.tcgplayer && { estimate: true }),
     };
   });
+  // The first edition of the English Base Set is a print of its own and worth many times as much. In the other
+  // languages it looks like the later print, and Cardmarket has one product for both.
+  return filled.map((ref, i) => {
+    const v = card.variants[i]!;
+    if (v.edition !== 'first_edition' || ref?.cardmarket) return ref;
+    const later = card.variants.findIndex((o) => o.edition === 'unlimited' && sameKind(v, o) && v.stamp === o.stamp);
+    const cardmarket = filled[later]?.cardmarket;
+    return cardmarket ? { cardmarket } : ref;
+  });
+};
 
 /** Cards of these tiers often have no rarity mark in other languages. */
 const LOW = new Set(['common', 'uncommon']);
