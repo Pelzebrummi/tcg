@@ -237,3 +237,9 @@
   opacity: 0;
   transform: scale(0.97);
 }
+/* A contrast theme gives it the colour of the page behind it. */
+@media (forced-colors: active) {
+  .popup {
+    border: 1px solid;
+  }
+}

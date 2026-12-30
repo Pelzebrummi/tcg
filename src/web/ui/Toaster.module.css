@@ -122,3 +122,9 @@
     padding: 0;
   }
 }
+/* A contrast theme takes its colour and its shadow. */
+@media (forced-colors: active) {
+  .toast {
+    border: 1px solid;
+  }
+}

@@ -4,7 +4,7 @@ import type { Column } from './DataTable.tsx';
 
 type Width = Column<never>['width'];
 
-/** For letters of 15 pixels. Together the usual columns of the desktop then fit into a window of 1366 pixels. */
+/** Together the usual columns of the desktop fit into a window of 1366 pixels. */
 const WIDTHS: Partial<Record<FieldId, Width>> = {
   name: [164, 3],
   set: [100, 2],
@@ -20,16 +20,12 @@ const WIDTHS: Partial<Record<FieldId, Width>> = {
 };
 const FIGURES = { money: [84, 0.4], number: [74, 0.4] } as const;
 
-/** An iPad has larger letters, and so has a browser that enlarges nothing but text. */
-const enlarged = (width: number): number =>
-  Math.ceil((width * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)) / 15);
-
 /** Room for the usual values of a field, for the longest word of its head, and for a content of known width. */
 export const widthOf = (field: ReportField, content = 0): Width => {
   const [least, share] =
     WIDTHS[field.id] ?? (isNumeric(field) ? FIGURES[field.kind] : field.kind === 'day' ? [92, 0.4] : [84, 1]);
   const word = Math.max(...field.label.split(' ').map(({ length }) => length)) * 5.4;
-  return [enlarged(Math.max(least, Math.max(word, content) + 14)), share];
+  return [Math.ceil(Math.max(least, Math.max(word, content) + 14)), share];
 };
 
 const CHANGES: ReadonlySet<FieldId> = new Set(['gain', 'change7', 'change30']);

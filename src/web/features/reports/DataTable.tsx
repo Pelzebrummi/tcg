@@ -13,7 +13,7 @@ export interface Column<T> {
   label: string;
   /** Puts figures at the end of the column, so that their digits line up. */
   end?: boolean;
-  /** Width in pixels, and how much of the spare room the column takes compared to the others. */
+  /** Width with letters of 15 pixels, and how much of the spare room the column takes compared to the others. */
   width: readonly [least: number, share: number];
   /** What a click on the head sorts by. */
   sort?: ReportField | undefined;
@@ -72,6 +72,9 @@ const HeadCell = ({ column: { label, end, sort: field }, sort, onSort }: HeadCel
   );
 };
 
+/** Widths grow with the letters: an iPad has larger ones, and some browsers enlarge nothing but text. */
+const rem = (pixels: number): string => `${pixels / 15}rem`;
+
 /**
  * A table in the scrolling page: its head stays below the filters, its totals stay at the lower edge, and only the
  * visible rows exist. Tables that are too wide scroll sideways with the first column staying in place.
@@ -93,8 +96,8 @@ export const DataTable = <T,>({ label, columns, rows, keyOf, sort, onSort, onOpe
     share,
   }));
   const layout = {
-    '--columns': widths.map(({ least, share }) => `minmax(${least}px, ${share}fr)`).join(' '),
-    '--least': `${widths.reduce((sum, { least }) => sum + least, 0)}px`,
+    '--columns': widths.map(({ least, share }) => `minmax(${rem(least)}, ${share}fr)`).join(' '),
+    '--least': rem(widths.reduce((sum, { least }) => sum + least, 0)),
   } as CSSProperties;
   const free = columns.findIndex(({ total }) => total === undefined);
   const sortFromTop = (field: ReportField, add: boolean) => {

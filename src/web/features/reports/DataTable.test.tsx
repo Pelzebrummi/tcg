@@ -26,6 +26,15 @@ const Report = () => {
 const parts = () => [...screen.getByRole('table').children];
 const places = () => parts().map(({ scrollLeft }) => scrollLeft);
 
+test('columns grow with the letters at once, so that no amount is cut off in large text either', () => {
+  act(() => router.replace('/bericht'));
+  render(<Report />);
+  const { style } = screen.getByRole('table');
+  // For letters of 15 pixels, with 9 more for the margin of the card.
+  expect(style.getPropertyValue('--columns')).toBe('minmax(60.6rem, 1fr)');
+  expect(style.getPropertyValue('--least')).toBe('60.6rem');
+});
+
 test('head, rows and totals move sideways together, and are like that again after coming back', async () => {
   act(() => router.replace('/bericht'));
   render(<Report />);

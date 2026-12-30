@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { CollectionRow } from '#shared/card.ts';
 import { sampleRow } from '#shared/report/sample.ts';
+import { queryClient } from '../../app/queries.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { type Call, fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
 import EntryScreen from './EntryScreen.tsx';
@@ -272,6 +273,26 @@ describe('value', () => {
     show(<Page />);
     const chart = await screen.findByRole('slider', { name: 'Wertverlauf' });
     expect(chart.getAttribute('aria-valuemax')).toBe('1');
+  });
+
+  test('the history stays while it cannot be loaded again', async () => {
+    const { on, sent } = server([row]);
+    on('POST /api/history', {
+      points: [
+        { day: '2026-12-21', value: 480, quantity: 1, withoutPrice: 0 },
+        { day: '2026-12-29', value: 500, quantity: 1, withoutPrice: 0 },
+      ],
+    });
+    show(<Page />);
+    await screen.findByRole('slider', { name: 'Wertverlauf' });
+    on('POST /api/history', refusal(502, 'internal', 'Nicht erreichbar.'));
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['history'] });
+      // Only then does the screen hear of it.
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    expect(sent('POST /api/history')).toHaveLength(2);
+    expect(screen.getByRole('slider', { name: 'Wertverlauf' })).toBeTruthy();
   });
 });
 

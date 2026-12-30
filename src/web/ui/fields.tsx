@@ -85,7 +85,10 @@ export const Field = ({ label, note, error, stacked, children }: FieldProps) => 
 const leaveOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
   const { key, nativeEvent, currentTarget: field } = event;
   // While a Japanese word is being composed, Enter only accepts it.
-  if (key === 'Enter' && !nativeEvent.isComposing && !field.form) field.blur();
+  if (key !== 'Enter' || nativeEvent.isComposing || field.form) return;
+  field.blur();
+  // With a real keyboard one goes on from here. Without the focus, the tab key of Safari would lead behind the sheet.
+  if (!isTouch() && field.closest('[role=dialog]')) field.focus();
 };
 
 /** What is typed replaces all that is there. In Safari, the click that has led to the field ends the selection. */

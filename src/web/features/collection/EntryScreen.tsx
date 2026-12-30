@@ -60,6 +60,7 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
   const { data: history, isError } = useQuery(historyQuery([id]));
   // A day without a price is a gap and not worth 0 €.
   const points = useMemo(() => history?.filter((point) => point.withoutPrice < point.quantity), [history]);
+  const none = isError ? [] : undefined;
   const [isRemoving, run] = useAction();
   const correct = useSheet('correct');
 
@@ -108,7 +109,7 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
       >
         <Caption card={row} langs={[lang]} isManual={isManual} />
         <EntryPaper row={row} quantity={quantity} market={variant?.price.value ?? null} />
-        {row.price.value !== null && <HistoryPaper title="Wertverlauf" points={isError ? [] : points} shape="line" />}
+        {row.price.value !== null && <HistoryPaper title="Wertverlauf" points={points ?? none} shape="line" />}
         <Paper>
           <List>
             {isManual ? (

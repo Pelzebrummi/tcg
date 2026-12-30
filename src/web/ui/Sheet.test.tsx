@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { router, useSheet } from '../app/router.ts';
-import { SearchField, Stepper } from './fields.tsx';
+import { MoneyField, SearchField, Stepper } from './fields.tsx';
 import { ConfirmSheet, Sheet } from './Sheet.tsx';
 
 const Edit = ({ content }: { content: (data: { name: string }) => string }) => {
@@ -170,6 +170,35 @@ test('Escape takes back the number that is being typed, and only the next one cl
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   expect(onChange).not.toHaveBeenCalled();
+});
+
+const Buy = () => {
+  const sheet = useSheet('buy');
+  const [paid, setPaid] = useState<number | null>(null);
+  return (
+    <>
+      <button type="button" onClick={() => sheet.open(undefined)}>
+        Kaufen
+      </button>
+      <Sheet sheet={sheet} title="Kauf">
+        <MoneyField label="Kaufpreis" value={paid} onChange={setPaid} />
+      </Sheet>
+    </>
+  );
+};
+
+test('Enter takes what was typed in a field of the sheet, and with a real keyboard one goes on from there', async () => {
+  const user = userEvent.setup();
+  render(<Buy />);
+  await user.click(screen.getByText('Kaufen'));
+  const field = await screen.findByLabelText<HTMLInputElement>('Kaufpreis');
+  await user.type(field, '12,5{Enter}');
+  expect(field.value).toBe('12,50');
+  expect(document.activeElement).toBe(field);
+  // On the phone the keyboard goes away.
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+  await user.type(field, '{Enter}');
+  expect(document.activeElement).not.toBe(field);
 });
 
 const Remove = ({ onConfirm }: { onConfirm: (id: number) => void }) => {
