@@ -4,7 +4,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
 import { isRefused } from '../../app/api.ts';
 import { type About, sendOnce } from '../../app/attempts.ts';
-import { changeEntry, rowOf, toastWithUndo } from '../../app/changes.ts';
+import { changeEntry, isDeleted, rowOf, toastWithUndo } from '../../app/changes.ts';
 import { useCollection, useGame, useSettings } from '../../app/queries.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -41,6 +41,7 @@ const CorrectionForm = ({ entry }: { entry: CollectionRow }) => {
     name: cardName(entry),
     message: 'Änderungen nicht gespeichert',
     about,
+    isOver: () => isDeleted(entry.id),
   });
   const { rows } = useCollection();
   const { languages } = useGame(card.game);

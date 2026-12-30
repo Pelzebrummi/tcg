@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { toast } from '../ui/Toaster.tsx';
+import { isOffered, type ToastOptions, toast } from '../ui/Toaster.tsx';
 import { messageOf } from './api.ts';
-import { type About, isUnanswered } from './attempts.ts';
+import { type About, isUnanswered, renewAttempts } from './attempts.ts';
 import { beforeSaving, remembered, writeDown } from './memory.ts';
 import { bootstrapQuery, queryClient } from './queries.ts';
 import { type Place, router } from './router.ts';
@@ -19,6 +19,8 @@ interface Left {
   was: Place;
   entered: unknown;
   about: About;
+  /** Of the card. */
+  name: string;
   message: string;
 }
 
@@ -40,30 +42,51 @@ export const useReturned = <T>(form: string): T | undefined => {
   return entered;
 };
 
-/** Offers to bring a form back. It names the card when the message does not follow on closing the form. */
-const offer = (left: Left, name?: string) => {
+/** What was lost with the page when it was hidden: the form that was open, and those that were just being offered. */
+const lost = remembered<Left & { user: number }>('open');
+const keep = (left: Left) => {
+  const user = queryClient.getQueryData(bootstrapQuery.queryKey)?.user.id;
+  // Without anybody signed in there is nobody to offer it to.
+  if (user !== undefined) lost.set(String(lost.size), { ...left, user });
+};
+/** The form was saved or brought back. It must not be offered any more, whatever becomes of the page. */
+const forget = (was: Place) => {
+  for (const [key, left] of lost) if (left.was === was) lost.delete(key);
+  writeDown();
+};
+
+/** By the button that brings the form back. */
+const offers = new Map<ToastOptions['action'], Left>();
+beforeSaving.on(() => {
+  lost.clear();
+  for (const [action, left] of offers) {
+    if (isOffered(action)) keep(left);
+    else offers.delete(action);
+  }
+});
+
+/** Offers to bring a form back. When that does not follow on closing it, the message has to stay for longer. */
+const offer = (left: Left, isLate: boolean) => {
   const text = isUnanswered(left.about) ? 'Kartei hat nicht geantwortet' : left.message;
   const bringBack = () => {
+    forget(left.was);
+    renewAttempts(left.about);
     returning = left;
     comingBack.emit(left);
     router.reopen(left.was);
   };
-  toast(name ? `${name}: ${text}` : text, {
-    kind: name ? 'error' : 'info',
-    action: { label: 'Zurückholen', run: bringBack },
-  });
+  const action = { label: 'Zurückholen', run: bringBack };
+  offers.set(action, left);
+  toast(left.name ? `${left.name}: ${text}` : text, { kind: isLate ? 'error' : 'info', action, isKept: true });
 };
-
-/** The form that was open when the page was hidden, with the person who had filled it in. */
-const open = remembered<Left & { user: number }>('open');
-beforeSaving.on(() => open.clear());
 
 /** After the page was loaded anew. Only once, and not to somebody else. */
 export const offerOpenForm = (user: number): void => {
-  if (open.size === 0) return;
-  for (const left of open.values()) if (left.user === user) offer(left);
-  open.clear();
+  if (lost.size === 0) return;
+  const all = [...lost.values()];
+  lost.clear();
   writeDown();
+  for (const left of all) if (left.user === user) offer(left, true);
 };
 
 /** The forms that are being saved. A screen may be left and opened again meanwhile. */
@@ -79,6 +102,8 @@ export interface FormState {
   /** What has not happened, for example "Änderungen nicht gespeichert". */
   message: string;
   about: About;
+  /** Whether the entry was deleted here. Then nobody wants to hear any more what has become of the form. */
+  isOver?: () => boolean;
 }
 
 /**
@@ -87,28 +112,26 @@ export interface FormState {
  */
 export const useUnsaved = (
   form: string,
-  { entered, isChanged, name, message, about }: FormState,
+  { entered, isChanged, name, message, about, isOver }: FormState,
 ): [isSaving: boolean, run: (save: () => Promise<unknown>) => Promise<void>] => {
   const [was] = useState(router.place);
   const subject = subjectOf(was);
   const isSaving = useStore(saving).has(subject);
   const isSaved = useRef(false);
   const isLeft = useRef(false);
-  const left: Left = { form, was, entered, about, message };
-  const hasSomething = () => !isSaved.current && (isChanged || isUnanswered(about));
+  const left: Left = { form, was, entered, about, name, message };
+  const hasSomething = () => !isSaved.current && !isOver?.() && (isChanged || isUnanswered(about));
 
-  const leave = useEffectEvent(() => {
-    if (hasSomething()) offer(left);
+  const leave = useEffectEvent((isLate: boolean) => {
+    if (hasSomething()) offer(left, isLate);
   });
-  const keep = useEffectEvent(() => {
-    const user = queryClient.getQueryData(bootstrapQuery.queryKey)?.user.id;
-    // Nobody is signed in any more, or the screen will still be there.
-    if (user === undefined || was.sheets.length === 0) return;
-    if (hasSomething() || isSaving) open.set(form, { ...left, user });
+  const hide = useEffectEvent(() => {
+    // A screen of its own will still be there.
+    if (was.sheets.length > 0 && (hasSomething() || isSaving)) keep(left);
   });
   useEffect(() => {
     returning = null;
-    const stopKeeping = beforeSaving.on(() => keep());
+    const stopKeeping = beforeSaving.on(() => hide());
     const stop = router.subscribe(() => {
       const { key, sheets } = router.place();
       if (was.sheets.length > 0 ? key === was.key && sheets.length >= was.sheets.length : router.holds(was.key)) return;
@@ -117,8 +140,10 @@ export const useUnsaved = (
       isLeft.current = true;
       // A number that is still being typed only counts when its field is left.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      // It has to give way to another one that comes back.
+      const isLate = returning !== null;
       // While it is being saved there is nothing to say yet.
-      if (!saving.get().has(subjectOf(was))) setTimeout(leave);
+      if (!saving.get().has(subjectOf(was))) setTimeout(() => leave(isLate));
     });
     return () => {
       stop();
@@ -132,8 +157,10 @@ export const useUnsaved = (
     try {
       await save();
       isSaved.current = true;
+      forget(was);
     } catch (error) {
-      if (isLeft.current || router.place().key !== was.key) offer(left, name);
+      if (isOver?.()) return;
+      if (isLeft.current || router.place().key !== was.key) offer(left, true);
       else toast(messageOf(error), { kind: 'error' });
     } finally {
       saving.set(saving.get().difference(new Set([subject])));

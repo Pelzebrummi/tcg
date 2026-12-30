@@ -9,7 +9,7 @@ import { DEFAULT_FACTORS } from '#shared/conditions.ts';
 import { SAMPLE_DAY, SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
 import { BootstrapContext, collectionQuery, queryClient } from './app/queries.ts';
 import { router } from './app/router.ts';
-import { Toaster } from './ui/Toaster.tsx';
+import { dismissToast, Toaster } from './ui/Toaster.tsx';
 
 export const settings: Settings = {
   preferredLang: { pokemon: 'de', cyberpunk: 'en' },
@@ -34,8 +34,9 @@ export const lookAround = (ms = 1000): void => {
 
 /** Renders a screen or a part of it with everything it finds inside the app. */
 export const show = (element: ReactNode, change: Partial<Bootstrap> = {}): RenderResult => {
-  // Sheets live in the browser history, which all tests of a file share.
+  // Sheets live in the browser history, which all tests of a file share. So are messages that wait for others to go.
   onTestFinished(async () => {
+    dismissToast();
     router.closeSheet(Number.POSITIVE_INFINITY);
     await vi.waitUntil(() => router.place().sheets.length === 0);
   });

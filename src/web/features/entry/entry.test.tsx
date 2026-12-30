@@ -2,7 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { NewEntry } from '#shared/api.ts';
-import { sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { removeEntries } from '../../app/changes.ts';
+import { collectionQuery, queryClient } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
 import {
   type Call,
@@ -189,8 +191,8 @@ describe('adding a card', () => {
     await screen.findByText(/nicht bereit/);
     act(() => router.closeSheet());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
-    expect(await screen.findByText('Kartei hat nicht geantwortet')).toBeTruthy();
-    expect(screen.queryByText('Karte nicht hinzugefügt')).toBe(null);
+    expect(await screen.findByText('Flammpfote: Kartei hat nicht geantwortet')).toBeTruthy();
+    expect(screen.queryByText(/Karte nicht hinzugefügt/)).toBe(null);
     // The next refresh shows that it had arrived.
     act(() => setCollection([sampleRow()]));
     server.on('POST /api/entries', result([sampleRow()]));
@@ -251,7 +253,7 @@ describe('adding a card', () => {
       quantity: 2,
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
-    expect(screen.queryByText('Karte nicht hinzugefügt')).toBe(null);
+    expect(screen.queryByText(/Karte nicht hinzugefügt/)).toBe(null);
   });
 
   test('a late answer closes nothing that was opened since', async () => {
@@ -477,6 +479,34 @@ describe('editing an entry', () => {
     expect(server.sent(PATCH).map(({ body }) => body.quantity)).toEqual([40, 40]);
   });
 
+  test.each([
+    ['arrives', () => result([{ ...row, note: 'Vom Flohmarkt', updatedAt: '9' }])],
+    ['fails', () => refusal(404, 'not-found', 'Der Eintrag ist nicht mehr in deiner Sammlung.')],
+  ])(
+    'is locked while it is saving, and nobody hears of it when it %s after its entry was deleted',
+    async (_, answer) => {
+      const user = userEvent.setup();
+      let arrive = (_: unknown) => {};
+      const server = fakeServer({ [PRINT]: german, [PATCH]: () => new Promise((resolve) => (arrive = resolve)) });
+      server.on('POST /api/entries/remove', { changeId: 6, rows: [], removed: [row.id] });
+      server.on('GET /api/collection', { day: SAMPLE_DAY, rows: [] });
+      setCollection([row]);
+      show(<Edit id={7} />);
+      const save = await openForm('Speichern');
+      await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
+      await user.click(save);
+      await waitFor(() => expect(screen.getByLabelText('Notiz').closest('[inert]')).toBeTruthy());
+      act(() => router.closeSheet());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
+      await act(async () => void (await removeEntries([row.id])));
+      await act(async () => arrive(answer()));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.queryByRole('button', { name: /Zurückholen|Rückgängig/ })).toBe(null);
+      // And it does not come back with the late answer.
+      expect(queryClient.getQueryData(collectionQuery.queryKey)?.rows).toEqual([]);
+    },
+  );
+
   test('goes on with what another device has saved since, without losing or overwriting anything', async () => {
     const user = userEvent.setup();
     const theirs = { ...row, note: 'Vom Desktop', location: 'Ordner 2', updatedAt: '2026-12-29T18:00:00.000Z' };
@@ -623,7 +653,7 @@ describe('editing an entry', () => {
     await openForm('Speichern');
     act(() => router.closeSheet());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
-    expect(screen.queryByText('Änderungen nicht gespeichert')).toBe(null);
+    expect(screen.queryByText(/Änderungen nicht gespeichert/)).toBe(null);
     await openForm('Speichern');
     await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
     await user.click(screen.getAllByRole('button', { name: 'Eins weniger' }).at(-1)!);

@@ -84,3 +84,107 @@ test('Ctrl+Z in a text field takes back what was typed there, and Ctrl+Shift+Z m
   pressUndo(screen.getByRole('checkbox'));
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+/** What is on screen, and how long the button is still there. */
+const shown = () => screen.queryByRole('status')?.textContent || screen.queryByRole('alert')?.textContent || null;
+const sayAll = (...messages: [string, ToastOptions?][]) => {
+  render(<Toaster />);
+  for (const [text, options] of messages) act(() => toast(text, options));
+};
+const bringBack = { label: 'Zurückholen', run };
+
+test('what one can still do about something comes back when a newer message has gone, until its own time is over', () => {
+  sayAll(['Glurak nicht gespeichert', { kind: 'error', action: bringBack }]);
+  wait(20);
+  act(() => toast('Pikachu hinzugefügt', { action: undo }));
+  expect(shown()).toBe('Pikachu hinzugefügtRückgängig');
+  wait(8);
+  expect(shown()).toBe('Glurak nicht gespeichertZurückholen');
+  // The minute goes on while it is covered.
+  wait(30);
+  expect(shown()).toBe('Glurak nicht gespeichertZurückholen');
+  wait(3);
+  expect(shown()).toBe(null);
+});
+
+test('an undo step whose time is over does not come back, and neither does what only says something', () => {
+  sayAll(['Gespeichert'], ['Glurak gelöscht', { action: undo }]);
+  wait(2);
+  act(() => toast('Pikachu gelöscht', { action: undo }));
+  wait(8);
+  expect(shown()).toBe(null);
+});
+
+test('what would be lost with its message waits for up to a minute below the others', () => {
+  sayAll(['Glurak nicht gespeichert', { action: bringBack, isKept: true }]);
+  wait(6);
+  for (const name of ['Pikachu', 'Evoli']) act(() => toast(`${name} hinzugefügt`, { action: undo }));
+  wait(8);
+  expect(shown()).toBe('Glurak nicht gespeichertZurückholen');
+  wait(8);
+  expect(shown()).toBe(null);
+});
+
+test('comes back for long enough to be read', () => {
+  sayAll(['Glurak nicht gespeichert', { kind: 'error', action: bringBack }]);
+  wait(51);
+  act(() => toast('Pikachu hinzugefügt', { action: undo }));
+  wait(7);
+  // Two seconds would be left, nobody can do anything with them.
+  expect(shown()).toBe(null);
+});
+
+test('several come back one after the other, the newest first, and each only once', () => {
+  sayAll(
+    ['Glurak nicht gespeichert', { kind: 'error', action: bringBack }],
+    ['Evoli nicht gespeichert', { kind: 'error', action: bringBack }],
+  );
+  fireEvent.click(button());
+  expect(shown()).toBe('Glurak nicht gespeichertZurückholen');
+  fireEvent.click(button());
+  expect(shown()).toBe(null);
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
+test('nothing comes back once all messages were sent away', () => {
+  sayAll(['Glurak nicht gespeichert', { kind: 'error', action: bringBack }], ['Pikachu hinzugefügt', { action: undo }]);
+  act(dismissToast);
+  expect(shown()).toBe(null);
+});
+
+test('what is not urgent waits until nothing else is on screen that one can still do something about', () => {
+  const update: [string, ToastOptions] = [
+    'Eine neue Version ist bereit.',
+    { action: { label: 'Neu laden', run }, waits: true },
+  ];
+  sayAll(['Glurak nicht gespeichert', { kind: 'error', action: bringBack }], update);
+  expect(shown()).toBe('Glurak nicht gespeichertZurückholen');
+  wait(61);
+  expect(shown()).toBe('Eine neue Version ist bereit.Neu laden');
+  wait(6);
+  expect(shown()).toBe('Eine neue Version ist bereit.Neu laden');
+  wait(2);
+  expect(shown()).toBe(null);
+  act(() => toast('Gespeichert'));
+  act(() => toast(...update));
+  expect(shown()).toBe('Eine neue Version ist bereit.Neu laden');
+});
+
+test('no time passes while the app is not on screen, neither for what one sees nor for what waits below', () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  onTestFinished(() => hidden.mockRestore());
+  const show = (isShown: boolean) => {
+    hidden.mockReturnValue(!isShown);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+  sayAll(['Glurak nicht gespeichert', { kind: 'error', action: bringBack }], ['Pikachu hinzugefügt', { action: undo }]);
+  wait(5);
+  show(false);
+  wait(600);
+  show(true);
+  expect(shown()).toBe('Pikachu hinzugefügtRückgängig');
+  wait(6);
+  expect(shown()).toBe('Pikachu hinzugefügtRückgängig');
+  wait(2);
+  expect(shown()).toBe('Glurak nicht gespeichertZurückholen');
+});

@@ -81,13 +81,21 @@ const settle = async (request: Promise<ChangeResult>, forget = () => {}): Promis
   }
 };
 
-export const changeMany = (change: BulkPatch, requestId?: string): Promise<ChangeResult> =>
-  settle(api.patch('/api/entries', change, { timeout: 60_000, repeatable: true, requestId }));
-
 /** Entries that are being deleted. */
 const leaving = new Set<number>();
 /** Entries this device has ever deleted, or tried to. */
 const deleted = new Set<number>();
+/** The answer to a change may arrive after that to a deletion. It must not bring the entry back. */
+const withoutDeleted = (result: ChangeResult): ChangeResult => ({
+  ...result,
+  rows: result.rows.filter(({ id }) => !deleted.has(id) || storedRowOf(id) !== undefined),
+});
+
+export const changeMany = (change: BulkPatch, requestId?: string): Promise<ChangeResult> => {
+  const options = { timeout: 60_000, repeatable: true, requestId };
+  return settle(api.patch<ChangeResult>('/api/entries', change, options).then(withoutDeleted));
+};
+
 /** Whether there is anything to change about an entry: it is neither gone nor about to be. */
 export const isStaying = (id: number): boolean => !leaving.has(id) && rowOf(id) !== undefined;
 /** Whether it was deleted here. Then nobody wants to hear any more what has become of its number. */
@@ -178,7 +186,8 @@ export const changeEntry = (id: number, { seen, ...patch }: EntryChange, request
     }
     const body: EntryPatch = { ...patch, seen: seenBy(id, shown) };
     const options = { keepalive: true, repeatable: true, requestId };
-    const result = await settle(api.patch(`/api/entries/${id}`, body, options), forget);
+    const request = api.patch<ChangeResult>(`/api/entries/${id}`, body, options);
+    const result = await settle(request.then(withoutDeleted), forget);
     const latest = rowOf(id)?.updatedAt;
     const trail = trails.get(id);
     if (latest) trails.set(id, [...(trail?.at(-1) === body.seen ? trail : [body.seen]), latest]);

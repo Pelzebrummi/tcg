@@ -193,7 +193,7 @@ export const Shell = ({ bootstrap }: { bootstrap: Bootstrap }) => {
     // Above a sheet the message would cover buttons, and loading anew would lose what is entered there.
     if (!hasUpdate || isInSheet || isOffered.current) return;
     isOffered.current = true;
-    toast('Eine neue Version ist bereit.', { action: { label: 'Neu laden', run: applyUpdate } });
+    toast('Eine neue Version ist bereit.', { action: { label: 'Neu laden', run: applyUpdate }, waits: true });
   }, [hasUpdate, isInSheet]);
 
   return (

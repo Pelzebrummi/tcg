@@ -5,7 +5,7 @@ import type { CollectionRow, PriceInfo } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
 import { ApiFailure } from '../../app/api.ts';
 import { type About, sendOnce, takeBackLost } from '../../app/attempts.ts';
-import { changeEntry, type EntryChange, rowOf, storedRowOf, toastWithUndo } from '../../app/changes.ts';
+import { changeEntry, type EntryChange, isDeleted, rowOf, storedRowOf, toastWithUndo } from '../../app/changes.ts';
 import { printQuery, useCollection } from '../../app/queries.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -88,6 +88,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
     name: cardName(row),
     message: 'Änderungen nicht gespeichert',
     about,
+    isOver: () => isDeleted(row.id),
   });
   // An entry may still know a price the catalogue has lost.
   const market =
@@ -116,7 +117,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
       const result = await sendOnce(about, change, send);
       onSaved?.(result);
       close();
-      toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
+      if (!isDeleted(row.id)) toastWithUndo(isPart ? `${count} von ${before.quantity} geändert` : 'Geändert', result);
     } catch (error) {
       const now = rowOf(row.id);
       if (!now || !(error instanceof ApiFailure && error.code === 'conflict')) throw error;

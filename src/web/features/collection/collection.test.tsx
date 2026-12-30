@@ -356,6 +356,13 @@ test('several cards can be put back where an attempt without an answer had put t
   };
   await move('Kiste 7');
   await screen.findByText(/nicht bereit/);
+  // A second try is the same change for the server.
+  act(() => lookAround());
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(server.sent(CHANGE)).toHaveLength(2));
+  const [first, second] = server.sent(CHANGE);
+  expect(second!.id).toBe(first!.id);
+  await waitFor(() => expect(screen.getByRole('dialog').querySelector('[inert]')).toBe(null));
   act(() => router.closeSheet());
   await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   // It had arrived, and the collection shows it.
@@ -369,7 +376,7 @@ test('several cards can be put back where an attempt without an answer had put t
     await move(location);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
   }
-  const sent = server.sent(CHANGE);
+  const sent = server.sent(CHANGE).slice(1);
   expect(sent.map(({ body }) => body.patch.location)).toEqual(['Kiste 7', 'Ordner 1', 'Kiste 7']);
   expect(new Set(sent.map(({ id }) => id)).size).toBe(3);
   expect(server.sent('POST /api/changes/5/undo')).toHaveLength(0);
@@ -437,6 +444,27 @@ describe('without the detour over its page', () => {
     act(refuse);
     expect(await screen.findByText('Speichern nicht möglich.')).toBeTruthy();
     expect(screen.getByText('2 × 5,00 €')).toBeTruthy();
+  });
+
+  test.each([
+    ['was saved', () => ({ changeId: 6, rows: [{ ...card, quantity: 3 }], removed: [] })],
+    ['could not be saved', () => refusal(404, 'not-found', 'Der Eintrag ist nicht mehr in deiner Sammlung.')],
+  ])('nobody hears about the one more piece of a card that is deleted by then, whether it %s', async (_, answer) => {
+    let arrive = () => {};
+    fakeServer({
+      'PATCH /api/entries/1': () => new Promise((resolve) => (arrive = () => resolve(answer()))),
+      'POST /api/entries/remove': { changeId: 7, rows: [], removed: [1] },
+      'GET /api/collection': { day: '2026-12-30', rows: [] },
+    });
+    open([card], { width: PHONE });
+    swipe('Noch eine');
+    await screen.findByText('3 × 5,00 €');
+    swipe('Löschen');
+    await act(async () => arrive());
+    expect(await screen.findByText('Flammpfote gelöscht')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
+    // Nothing else has waited below it.
+    expect(screen.queryByText(/Jetzt 3 ×|nicht mehr in deiner Sammlung/)).toBe(null);
   });
 
   test('a card is deleted at once and comes back with one step', async () => {

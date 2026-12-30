@@ -6,7 +6,7 @@ import { CONDITION_NAMES, CONDITIONS, GRADERS } from '#shared/conditions.ts';
 import { cardsText } from '#shared/counts.ts';
 import { dayOf } from '#shared/days.ts';
 import { type About, sendOnce } from '../../app/attempts.ts';
-import { changeMany, toastWithUndo } from '../../app/changes.ts';
+import { changeMany, isDeleted, toastWithUndo } from '../../app/changes.ts';
 import { useSettings } from '../../app/queries.ts';
 import { isTouch } from '../../app/screen.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
@@ -125,6 +125,7 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
     name: cards,
     message: 'Änderungen nicht gespeichert',
     about,
+    isOver: () => ids.every(isDeleted),
   });
   const change = (changes: Partial<Values>) => setValues((now) => ({ ...now, ...changes }));
   const report = (part: Part) => (isValid: boolean) =>

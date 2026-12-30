@@ -1,6 +1,6 @@
 import { WarningIcon } from '@phosphor-icons/react/Warning';
-import { useEffect, useEffectEvent, useState } from 'react';
-import { useWide } from '../app/screen.ts';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { isWide } from '../app/screen.ts';
 import { createStore, useStore } from '../app/store.ts';
 import css from './Toaster.module.css';
 
@@ -11,19 +11,63 @@ export interface ToastOptions {
   action?: { label: string; run: () => void };
   /** Stays for a minute, too. Not on the phone, where a message lies on top of the list. */
   stays?: boolean;
+  /** Without this message something would be lost. When others cover it, it waits below them for up to a minute. */
+  isKept?: boolean;
+  /** Not urgent: comes when nothing else is on screen that one can still do something about. */
+  waits?: boolean;
 }
 interface Toast extends ToastOptions {
   id: number;
   text: string;
+  /** How long it is on screen when nobody touches it, in milliseconds. */
+  time: number;
+  /** When others have covered it, it comes back until then. */
+  until: number;
 }
 
-const current = createStore<Toast | null>(null);
+const MINUTE = 60_000;
+/** In less time nobody can read a message that comes back and do something about it. */
+const LEAST = 3000;
+
+/** The last one is on screen. One can still do something about the others, so they come back when it has gone. */
+const messages = createStore<readonly Toast[]>([]);
 let count = 0;
 
-/** Says briefly what happened. A new message replaces the one before. */
-export const toast = (text: string, options: ToastOptions = {}): void => current.set({ id: ++count, text, ...options });
+const timeOf = ({ kind, action, stays }: ToastOptions): number => {
+  // Before a second try, the person may first have to look after the connection.
+  if ((kind === 'error' && action) || (stays && isWide())) return MINUTE;
+  return kind === 'error' || action ? 7000 : 3500;
+};
 
-export const dismissToast = (): void => current.set(null);
+/** Says briefly what happened. A new message covers the one before. */
+export const toast = (text: string, options: ToastOptions = {}): void => {
+  const time = timeOf(options);
+  const until = options.waits ? Number.POSITIVE_INFINITY : Date.now() + (options.isKept ? MINUTE : time);
+  const message = { id: ++count, text, ...options, time, until };
+  const others = messages.get().filter(({ action }) => action);
+  messages.set(options.waits ? [message, ...others] : [...others, message]);
+};
+
+const drop = (gone: number): void =>
+  messages.set(messages.get().filter(({ id, until }) => id !== gone && until - Date.now() >= LEAST));
+
+/** Takes all messages away for good. */
+export const dismissToast = (): void => messages.set([]);
+
+/** Whether the message with this action is still there, also when others cover it. */
+export const isOffered = (action: ToastOptions['action']): boolean =>
+  messages.get().some((message) => message.action === action);
+
+// No time passes while the app is not on screen.
+let hiddenAt = Date.now();
+const followVisibility = (listener: () => void) => {
+  document.addEventListener('visibilitychange', listener);
+  return () => document.removeEventListener('visibilitychange', listener);
+};
+followVisibility(() => {
+  if (document.hidden) hiddenAt = Date.now();
+  else messages.set(messages.get().map((message) => ({ ...message, until: message.until + Date.now() - hiddenAt })));
+});
 
 /** In a text field the same keys take back what was typed there. */
 const isUndo = ({ key, ctrlKey, metaKey, shiftKey, altKey, target }: KeyboardEvent): boolean =>
@@ -48,23 +92,24 @@ const useUndoKeys = (isOn: boolean, undo: () => void): void => {
   }, [isOn]);
 };
 
-const Message = ({ text, kind, action, stays }: Toast) => {
-  const isError = kind === 'error';
-  const wide = useWide();
+const Message = ({ id, text, kind, action, time, until }: Toast) => {
+  const isHidden = useSyncExternalStore(followVisibility, () => document.hidden);
   const [hasPointer, setHasPointer] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
-  const isHeld = hasPointer || hasFocus;
-  // Before a second try, the person may first have to look after the connection.
-  const isLong = (isError && action) || (stays && wide);
-  const time = isLong ? 60_000 : isError || action ? 7000 : 3500;
+  const isHeld = hasPointer || hasFocus || isHidden;
+  // One that has come back only gets what is left of its time.
+  const [left, setLeft] = useState(() => Math.min(time, until - Date.now()));
   useEffect(() => {
-    if (isHeld) return;
-    const timer = setTimeout(dismissToast, time);
+    if (isHeld) {
+      setLeft(time);
+      return;
+    }
+    const timer = setTimeout(() => drop(id), left);
     return () => clearTimeout(timer);
-  }, [isHeld, time]);
+  }, [id, isHeld, left, time]);
 
   const act = () => {
-    dismissToast();
+    drop(id);
     action?.run();
   };
   useUndoKeys(action?.label === 'Rückgängig', act);
@@ -77,7 +122,7 @@ const Message = ({ text, kind, action, stays }: Toast) => {
       onFocus={() => setHasFocus(true)}
       onBlur={() => setHasFocus(false)}
     >
-      {isError && <WarningIcon size={20} weight="fill" aria-hidden />}
+      {kind === 'error' && <WarningIcon size={20} weight="fill" aria-hidden />}
       <span className={css.text}>{text}</span>
       {action && (
         <button type="button" onClick={act}>
@@ -89,7 +134,7 @@ const Message = ({ text, kind, action, stays }: Toast) => {
 };
 
 export const Toaster = () => {
-  const message = useStore(current);
+  const message = useStore(messages).at(-1);
   // An open sheet hides everything behind it from screen readers, except what is marked with aria-live.
   return (
     <div className={css.place}>

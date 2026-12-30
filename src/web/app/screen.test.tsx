@@ -1,7 +1,8 @@
 import { act, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { useState } from 'react';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { show } from '../testing.tsx';
-import { useKept, usePreference } from './screen.ts';
+import { useKept, useOnLeave, usePreference } from './screen.ts';
 
 let add: (count: number) => void;
 const Count = () => {
@@ -16,6 +17,20 @@ test('what a field only hands over when its screen is already gone is kept as we
   unmount();
   add(10);
   show(<Count />);
+  expect(screen.getByText('12')).toBeTruthy();
+});
+
+const Field = () => {
+  const [taken, take] = useState('');
+  useOnLeave(() => take('12'));
+  return <output>{taken}</output>;
+};
+
+test('what a field only hands over when the app goes to the background is there before the page may be gone', () => {
+  show(<Field />);
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  onTestFinished(() => visibility.mockRestore());
+  document.dispatchEvent(new Event('visibilitychange'));
   expect(screen.getByText('12')).toBeTruthy();
 });
 

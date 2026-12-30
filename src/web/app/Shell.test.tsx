@@ -4,7 +4,7 @@ import { lazy } from 'react';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { sampleRow } from '#shared/report/sample.ts';
 import { bootstrap, fakeServer, lookAround, setCollection, show } from '../testing.tsx';
-import { dismissToast } from '../ui/Toaster.tsx';
+import { dismissToast, toast } from '../ui/Toaster.tsx';
 import { bootstrapQuery, queryClient } from './queries.ts';
 import { router } from './router.ts';
 import { ROUTES } from './routes.tsx';
@@ -238,6 +238,19 @@ test('a new version is offered', async () => {
   });
   expect(await screen.findByText('Eine neue Version ist bereit.')).toBeTruthy();
   expect(screen.getAllByRole('button', { name: /Neu laden/ }).length).toBeGreaterThan(0);
+});
+
+test('a new version waits until a form that would be lost is not offered any more', async () => {
+  await open('/mehr');
+  onTestFinished(() => {
+    dismissToast();
+    updateReady.set(false);
+  });
+  act(() => toast('Glurak: Änderungen nicht gespeichert', { action: { label: 'Zurückholen', run: () => {} } }));
+  act(() => updateReady.set(true));
+  expect(screen.queryByText('Eine neue Version ist bereit.')).toBe(null);
+  fireEvent.click(screen.getByRole('button', { name: 'Zurückholen' }));
+  expect(screen.getByText('Eine neue Version ist bereit.')).toBeTruthy();
 });
 
 test('a new version is not offered above a sheet, but once when it is closed', async () => {

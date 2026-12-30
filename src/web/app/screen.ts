@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { remembered } from './memory.ts';
 import { router } from './router.ts';
 import { createStore, type Store, useStore } from './store.ts';
@@ -9,8 +10,10 @@ const followWide = (listener: () => void) => {
   return () => wide.removeEventListener('change', listener);
 };
 
+export const isWide = (): boolean => wide.matches;
+
 /** True for the desktop layout with sidebar and tables. */
-export const useWide = (): boolean => useSyncExternalStore(followWide, () => wide.matches);
+export const useWide = (): boolean => useSyncExternalStore(followWide, isWide);
 
 /** Opened from the home screen, without the bars of the browser. */
 export const isInstalled = (): boolean =>
@@ -23,7 +26,8 @@ export const isTouch = (): boolean => matchMedia('(hover: none) and (pointer: co
 export const useOnLeave = (leave: () => void): void => {
   const run = useEffectEvent(leave);
   useEffect(() => {
-    const onHide = () => document.visibilityState === 'hidden' && run();
+    // At once, not when React gets round to it: iOS may throw the page away in a moment, and memory.ts writes it down.
+    const onHide = () => document.visibilityState === 'hidden' && flushSync(run);
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);

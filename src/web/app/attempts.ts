@@ -1,7 +1,7 @@
 import type { ChangeResult, NewEntry } from '#shared/api.ts';
 import { isRefused, newRequestId } from './api.ts';
 import { addEntry, toastWithUndo, undoChange } from './changes.ts';
-import { remembered } from './memory.ts';
+import { remembered, writeDown } from './memory.ts';
 import { collectionQuery, queryClient } from './queries.ts';
 
 /*
@@ -53,6 +53,8 @@ const settle = async <T>(id: string, work: () => Promise<T>): Promise<T> => {
     throw error;
   } finally {
     running.delete(id);
+    // The app may be in the background by now, and the page gone in a moment.
+    writeDown();
   }
 };
 
