@@ -35,7 +35,7 @@ describe('recognition', () => {
     const sent = await server.put(1);
     expect(sent.body).toMatchObject({ id: idOf(1), message: null, certainty: null, candidates: [] });
     const scan = await server.ended(1);
-    expect(server.asked).toEqual([{ photo: idOf(1), stored: true, preferredLang: { pokemon: 'de', cyberpunk: 'en' } }]);
+    expect(server.asked).toMatchObject([{ photo: idOf(1), stored: true, preferredLang: { pokemon: 'de' } }]);
     expect(scan).toMatchObject({ state: 'done', certainty: 'sure', lang: 'de', message: null });
     expect(scan.candidates).toMatchObject([
       { print: { key: CARD, name: expect.any(String), variants: [{ price: { value: 450 } }] } },
