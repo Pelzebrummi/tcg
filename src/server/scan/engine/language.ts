@@ -60,6 +60,12 @@ const lists = Object.entries(WORDS).map(([code, [certain, common]]) => ({
 const SIMPLIFIED = /[宝梦对这伤张战于个将区选择库则弃给点备数并后场从为击掷抛币态状过时无计与]/g;
 const TRADITIONAL = /[寶夢對這傷隻戰將從點擇庫鬥數棄規區備於並為丟擊擲獎幣賞與氣獲絕過給]/g;
 
+/**
+ * So many of them make a text Chinese. The reader knows no Korean letters and answers with Chinese characters instead,
+ * among them up to two of these. Real Chinese text on a card has at least three.
+ */
+const FEWEST_TYPICAL = 3;
+
 /** "SVI DE", also read as SVIDE. */
 const CORNER = /(?<![\p{L}\p{N}])[A-Z0-9]{3} ?(EN|DE|IT|FR|ES|PT)(?![\p{L}\p{N}])/u;
 
@@ -99,7 +105,8 @@ export const languageOf = (lines: readonly string[]): PrintedLanguage | null => 
   else if (run >= 4) {
     const simplified = count(text, SIMPLIFIED);
     const traditional = count(text, TRADITIONAL);
-    add(simplified > traditional ? 'zh-Hans' : simplified < traditional ? 'zh-Hant' : 'zh', 3 * run);
+    if (Math.max(simplified, traditional) >= FEWEST_TYPICAL)
+      add(simplified > traditional ? 'zh-Hans' : simplified < traditional ? 'zh-Hant' : 'zh', 3 * run);
   }
 
   const [best, second] = [...points].sort((a, b) => b[1] - a[1]);

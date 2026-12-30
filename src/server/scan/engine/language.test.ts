@@ -20,8 +20,14 @@ test('tells Japanese and the two Chinese scripts apart', () => {
   expect(languageOf(['相手のバトルポケモンをどくにする', 'にげる', '弱点'])?.codes).toEqual(['ja']);
   expect(languageOf(['擲1次硬幣若為反面，則這隻寶可夢也受到10點傷害', '弱點', '撤退'])?.codes).toEqual(['zh-Hant']);
   expect(languageOf(['回复这只宝可梦', '抛掷1次硬币', '弱点', '撤退'])?.codes).toEqual(['zh-Hans']);
-  // Nothing in this line belongs to one script alone.
-  expect(languageOf(['基本宝可梦能量'.replace(/[宝梦]/g, '可')])?.codes).toEqual(['zh-Hans', 'zh-Hant']);
+  // As many characters of the one as of the other.
+  expect(languageOf(['宝可梦对战', '寶可夢對戰'])?.codes).toEqual(['zh-Hans', 'zh-Hant']);
+});
+
+test('does not take Korean text for Chinese, of which the reader knows the characters', () => {
+  // Read on a photo of a Korean card.
+  expect(languageOf(['歪叶.', '章国', '司明司明看', '082/076'])).toBeNull();
+  expect(languageOf(['司与司明看', '弱点', '012/088'])).toBeNull();
 });
 
 test('forgives one wrong letter in the words of the last line', () => {
