@@ -41,7 +41,8 @@ export const linesOf = (groups: readonly CardGroup[], folded: ReadonlySet<string
 /** A card by its number, or a divider by its key. */
 export type Item = number | string;
 
-const itemsOf = (line: Line): readonly Item[] => (line.kind === 'cards' ? line.rows.map(({ id }) => id) : [line.key]);
+export const itemsOf = (line: Line): readonly Item[] =>
+  line.kind === 'cards' ? line.rows.map(({ id }) => id) : [line.key];
 const holds = (line: Line, item: Item | null): boolean =>
   line.kind === 'cards' ? line.rows.some(({ id }) => id === item) : line.key === item;
 
@@ -63,8 +64,10 @@ export interface DrawnLine {
 export const linesBetween = (drawn: readonly DrawnLine[], top: number, bottom: number): DrawnLine[] =>
   drawn.filter(({ start, end }) => (start + end) / 2 > top && start < bottom);
 
-export const isAmong = (drawn: readonly DrawnLine[], item: Item | null): boolean =>
-  drawn.some(({ line }) => holds(line, item));
+/** The line on which something stands, if it is one of these. */
+export const lineWith = (drawn: readonly DrawnLine[], item: Item | null): DrawnLine | undefined =>
+  drawn.find(({ line }) => holds(line, item));
+export const isAmong = (drawn: readonly DrawnLine[], item: Item | null): boolean => lineWith(drawn, item) !== undefined;
 
 /** Something in the list, and how far below the pinned part its line begins. */
 export interface Spot<T = Item> {
@@ -84,6 +87,15 @@ export const firstInSight = (around: readonly DrawnLine[], top: number, bottom: 
   const isSeen = whole && whole.middle <= bottom;
   const first = isSeen ? whole : (cards.find(({ middle }) => middle > top - 1) ?? cards.at(-1));
   return first ? { item: first.item, below: first.start - top } : null;
+};
+
+/** What to hold when lines get another width: the first card in sight, or a divider where there are only dividers. */
+export const firstToHold = (around: readonly DrawnLine[], top: number, bottom: number): Spot | null => {
+  const inSight = linesBetween(around, top, bottom);
+  const [first] = inSight;
+  return first && inSight.every(({ line }) => line.kind === 'divider')
+    ? { item: first.line.key, below: first.start - top }
+    : firstInSight(around, top, bottom);
 };
 
 /**

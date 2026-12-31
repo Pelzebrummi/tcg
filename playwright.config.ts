@@ -27,8 +27,12 @@ export default defineConfig({
         // On a developer's computer the installed Chrome is enough.
         ...(!process.env.CI && { channel: 'chrome' }),
         viewport: { width: 1440, height: 900 },
-        // A name without HTTPS that is not localhost, like the address of a server in the home network.
-        launchOptions: { args: ['--host-resolver-rules=MAP kartei.test 127.0.0.1'] },
+        launchOptions: {
+          // A name without HTTPS that is not localhost, like the address of a server in the home network.
+          args: ['--host-resolver-rules=MAP kartei.test 127.0.0.1'],
+          // They take room as they do on Windows, except while a sheet is open.
+          ignoreDefaultArgs: ['--hide-scrollbars'],
+        },
         permissions: ['clipboard-read', 'clipboard-write'],
       },
     },

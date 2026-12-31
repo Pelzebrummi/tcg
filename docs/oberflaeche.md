@@ -91,14 +91,19 @@ die Wischgeste vom linken Rand immer genau das Oberste.
 - Die Karten der Sammlung, auf die man schaut, bleiben mit `useSight`, wo sie sind, auch wenn daneben Einzelheiten
   erscheinen, das Fenster eine andere Breite bekommt oder ein anderes Gerät Karten hinzufügt. Das gilt auch, wenn man
   währenddessen in einer anderen Ansicht war. Beim Drehen zählt, was im alten Fenster zu sehen war: Manche Browser
-  verschieben die Seite, bevor sie Bescheid geben, und nennen die neue Höhe vor der neuen Breite.
+  verschieben die Seite, bevor sie Bescheid geben, und nennen die neue Höhe vor der neuen Breite. Wer zurückdreht, sieht
+  wieder dasselbe wie vorher.
+- Wie breit die Seite ist, sagt `document.documentElement.offsetWidth`. `innerWidth` ändert sich auch, wenn jemand die
+  Seite mit zwei Fingern vergrößert, und `clientWidth`, wenn ein offenes Blatt die Bildlaufleiste wegnimmt.
+- Dreht man die App vom Homescreen ins Hochformat, erscheint die Statusleiste wieder, und iOS verschiebt die Seite um
+  deren Höhe. `Screen` nimmt das zurück, sonst wäre der große Titel weggescrollt.
 - Wer andere Karten oder eine andere Reihenfolge verlangt, beginnt wieder am Anfang der Liste. Dafür sorgt `useStartOver`.
 - Ändert sich eine lange Liste im selben Moment, verschiebt nur `movePage` die Seite. Von jedem anderen Sprung erfährt
   die Liste erst mit dem nächsten Bild, und bis dahin holt sie die Seite an die alte Stelle zurück.
 - Wer selbst scrollt, geht immer vor. Was die Seite festhält, hört damit auf, sobald `onScrolling` sich meldet: für den
-  Finger, das Rad, die Tasten und die Bildlaufleiste. Was sie später noch einmal verschiebt, wartet mit `atRest`, bis sie
-  steht, und lässt es, wenn man bis dahin irgendetwas anderes getan hat. `isMoving` sagt, ob sich die Seite gerade bewegt
-  oder gleich bewegen wird.
+  Finger, das Rad, die Tasten, die Bildlaufleiste und den Tipp auf den offenen Reiter. Was sie später noch einmal
+  verschiebt, wartet mit `atRest`, bis sie steht, und lässt es, wenn man bis dahin irgendetwas anderes getan hat.
+  `isMoving` sagt, ob sich die Seite gerade bewegt oder gleich bewegen wird.
 - Was beim Scrollen oben stehen bleibt, bekommt `position: sticky; top: var(--covered)`. So viel verdecken Titelleiste
   und `pinned`. Was darunter den Fokus bekommen kann, braucht selbst ein `scroll-margin`, so hoch wie das, was oben und
   unten verdeckt.

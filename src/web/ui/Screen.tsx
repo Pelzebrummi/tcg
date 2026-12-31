@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { router } from '../app/router.ts';
 import { isTouch, useWide } from '../app/screen.ts';
 import { cx } from './cx.ts';
+import { movePage, movesOfPage } from './longList.ts';
 import css from './Screen.module.css';
 
 export interface ScreenProps {
@@ -36,6 +37,24 @@ const measurePinned = (part: HTMLDivElement) => {
   };
 };
 
+/**
+ * When an app on the home screen is turned upright the status bar comes back, and iOS moves the page by its height.
+ * That would scroll the large title away.
+ */
+const keepPlace = () => {
+  let height = innerHeight;
+  let place = scrollY;
+  const look = () => {
+    const bar = window.screen.height - innerHeight;
+    if (innerHeight !== height && bar > 0 && Math.abs(scrollY - place - bar) <= 1) movePage(place);
+    height = innerHeight;
+    place = scrollY;
+  };
+  const over = new AbortController();
+  for (const type of ['scroll', 'resize']) addEventListener(type, look, { signal: over.signal, passive: true });
+  return () => over.abort();
+};
+
 /** For so long, content that arrives late may still lead back to where one was. */
 const PATIENCE_MS = 8000;
 const TOUCHES = ['pointerdown', 'wheel', 'keydown'] as const;
@@ -60,8 +79,11 @@ const reachPlace = (screen: HTMLElement) => {
   const top = router.scrollOf(router.place());
   if (top === 0) return;
   const root = document.documentElement;
+  const moves = movesOfPage();
   let wasShort = false;
   const observer = new ResizeObserver(() => {
+    // In a window of another size the list has led to its cards by itself.
+    if (movesOfPage() !== moves) return stop();
     if (wasShort) window.scrollTo(0, top);
     wasShort = root.scrollHeight - root.clientHeight < top;
     if (!wasShort) stop();
@@ -114,6 +136,8 @@ export const Screen = ({ title, back, actions, pinned, width = 'full', children 
     if (screensShown === 0) window.scrollTo(0, router.scrollOf(router.place()));
     return reachPlace(screen.current!);
   }, []);
+
+  useEffect(keepPlace, []);
 
   useEffect(() => {
     // At the start of the app the focus stays where the browser puts it, and a field with autoFocus keeps it.

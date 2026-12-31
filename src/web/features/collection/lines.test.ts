@@ -10,6 +10,7 @@ import {
   cardsBetween,
   type DrawnLine,
   firstInSight,
+  firstToHold,
   groupsOf,
   type Line,
   lineOf,
@@ -91,6 +92,20 @@ test('the first card in sight is one that nothing covers, and one that is partly
   const end = lines.at(-1)!.end;
   expect(firstInSight(lines, end - 5, end + 800)).toEqual({ item: idOf(lines.length - 1), below: -35 });
   expect(firstInSight([divider!], 0, 800)).toBeNull();
+});
+
+test('where there are only dividers the first of them is held, however near the next cards are', () => {
+  const groups = groupsOf(report());
+  const folded = new Set(groups.slice(1).map(({ id }) => id));
+  const lines = draw(linesOf(groups, folded, 1));
+  const dividers = lines.filter(({ line }) => line.kind === 'divider');
+  const [, second, third] = dividers;
+  expect(firstToHold(lines, second!.start - 10, third!.end)).toEqual({ item: groups[1]!.id, below: 10 });
+  // Most of the second one is covered.
+  expect(firstToHold(lines, second!.end - 10, third!.end)).toEqual({ item: groups[2]!.id, below: 10 });
+  const last = lines[lines.indexOf(second!) - 1]!;
+  expect(firstToHold(lines, last.start, third!.end)).toEqual({ item: idsOf([last.line])[0], below: 0 });
+  expect(firstToHold([], 0, 800)).toBeNull();
 });
 
 describe('when only the data changes', () => {

@@ -26,11 +26,16 @@ let pressedAt = Number.NEGATIVE_INFINITY;
 export const isMoving = (): boolean =>
   performance.now() - pressedAt < BEGIN_MS || [...lists].some(({ isScrolling }) => isScrolling);
 
+/** A tap on the tab one is on, which leads back to the start. */
+const isTab = ({ target }: MouseEvent) => target instanceof Element && target.closest('nav') !== null;
+
 /** Calls `tell` whenever someone sets about scrolling. */
 export const onScrolling = (tell: () => void, signal: AbortSignal): void => {
   for (const type of ['touchmove', 'wheel']) addEventListener(type, () => tell(), { signal, passive: true });
   addEventListener('keydown', ({ key }: KeyboardEvent) => SCROLL_KEYS.includes(key) && tell(), { signal });
   addEventListener('mousedown', (event: MouseEvent) => isGrip(event) && tell(), { signal });
+  // Before the page moves.
+  addEventListener('click', (event: MouseEvent) => isTab(event) && tell(), { signal, capture: true });
 };
 
 /** The page stands still when it is at the same place in so many pictures. Browsers tell late of a movement. */
@@ -60,12 +65,16 @@ export const atRest = (look: () => void): void => {
 
 /** Where the page has been sent to since the last picture. */
 let sentTo: number | null = null;
+let moves = 0;
+/** How often the page has been moved so far while a list changed. */
+export const movesOfPage = (): number => moves;
 
 /**
  * Moves the page while a long list changes. Lines that turn out higher than expected make the list move the page as
  * well, and it hears of any other movement only with the next picture. Until then it would go back to the old place.
  */
 export const movePage = (top: number): void => {
+  moves++;
   sentTo = top;
   requestAnimationFrame(() => {
     sentTo = null;

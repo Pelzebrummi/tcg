@@ -7,4 +7,5 @@ import { afterEach } from 'vitest';
 configure({ asyncUtilTimeout: 4000 });
 afterEach(cleanup);
 // Nothing is laid out here. Without this, every place in the window would be one on the scroll bar beside the page.
-Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => innerWidth });
+for (const width of ['clientWidth', 'offsetWidth'])
+  Object.defineProperty(document.documentElement, width, { configurable: true, get: () => innerWidth });

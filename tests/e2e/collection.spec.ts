@@ -64,8 +64,8 @@ test('an entry is opened, its number changed, and the back button leads to the l
 });
 
 /** More of them than the window has room for, one piece each. */
-const addMany = async (person: Person) => {
-  for (let at = 1; at <= 60; at++) await person.add({ ...SILVARRO, location: `Fach ${at}` });
+const addMany = async (person: Person, count = 60) => {
+  for (let at = 1; at <= count; at++) await person.add({ ...SILVARRO, location: `Fach ${at}` });
 };
 /** Has to come before the page is opened. */
 const arrange = (page: Page, arrangement: object) =>
@@ -115,14 +115,15 @@ test('a table with many columns moves sideways by itself and does not make the p
   expect(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBe(0);
 });
 
-/** The first card one can see in the middle of a long collection. */
-/** Like a person, who needs a moment between a click and the wheel. The list keeps its cards in place for that long. */
+/** Until the list knows that the page stands still. In a slow browser it hears of the last movement 150 ms later. */
+const REST_MS = 500;
+/** Scrolls with the wheel, as the list keeps its cards in place until someone does. */
+const WHEEL = `dispatchEvent(new Event('wheel'))`;
 const scrollTo = async (page: Page, top: number) => {
-  await page.waitForTimeout(150);
-  await page.evaluate(`scrollTo(0, ${top})`);
-  // The list hears of it with the next picture.
-  await page.waitForTimeout(300);
+  await page.evaluate(`${WHEEL}; scrollTo(0, ${top})`);
+  await page.waitForTimeout(REST_MS);
 };
+/** The first card one can see in the middle of a long collection. */
 const cardInTheMiddle = async (page: Page, top = 1000) => {
   const cards = 'main a[href^="/sammlung/"]';
   await expect(page.locator(cards).first()).toBeVisible();
@@ -168,14 +169,17 @@ for (const view of ['list', 'pictures']) {
     isMobile,
   }) => {
     test.skip(isMobile, 'The window of a phone keeps its size');
-    await addMany(person);
+    await addMany(person, 200);
     await arrange(page, { view });
     await open('/sammlung');
-    const card = await cardInTheMiddle(page);
+    const card = await cardInTheMiddle(page, 3500);
+    const { y } = (await card.boundingBox())!;
     for (const width of [1200, 960, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(card).toBeInViewport();
     }
+    // In the window it was in before it has its old place.
+    await expect.poll(async () => Math.abs((await card.boundingBox())!.y - y)).toBeLessThan(1);
   });
 }
 
@@ -356,29 +360,34 @@ const beginLineAt = async (page: Page, top: number) => {
   // Lines that are measured in the same moment take the page back.
   await expect(async () => {
     const { y } = (await line.boundingBox())!;
-    if (Math.abs(y - top) >= 1) await page.evaluate(`scrollBy(0, ${y - top})`);
-    await page.waitForTimeout(300);
+    if (Math.abs(y - top) >= 1) await page.evaluate(`${WHEEL}; scrollBy(0, ${y - top})`);
+    await page.waitForTimeout(REST_MS);
     expect(Math.abs((await line.boundingBox())!.y - top)).toBeLessThan(1);
   }).toPass();
   return index;
 };
 
+const UPRIGHT = { width: 402, height: 812 };
+const SIDEWAYS = { width: 874, height: 402 };
 test('the pictures one looks at stay in sight when the phone is turned', async ({ open, page, person, isMobile }) => {
   test.skip(!isMobile, 'Nobody turns a desktop');
   await addMany(person);
   await arrange(page, { view: 'pictures', groupBy: null });
-  await page.setViewportSize({ width: 874, height: 402 });
+  await page.setViewportSize(SIDEWAYS);
   await open('/sammlung');
-  await cardInTheMiddle(page);
+  await cardInTheMiddle(page, 800);
   // The filters cover only its upper edge, and hardly anything is to be seen of the next line.
   const line = page.locator(`main li[data-index="${await beginLineAt(page, 150)}"]`);
   const card = page.locator(`main a[href="${await line.getByRole('link').first().getAttribute('href')}"]`);
-  await page.setViewportSize({ width: 402, height: 812 });
   // There is none while another list takes the place of this one.
   const top = async () => (await card.boundingBox())?.y ?? Number.NaN;
-  await expect.poll(async () => Math.abs((await top()) - 162)).toBeLessThan(2);
-  await page.waitForTimeout(500);
-  expect(Math.abs((await top()) - 162)).toBeLessThan(2);
+  // However often one does it, and even though the card is the first one of a line only sideways.
+  for (const size of [UPRIGHT, SIDEWAYS, UPRIGHT]) {
+    await page.setViewportSize(size);
+    await expect.poll(async () => Math.abs((await top()) - 162)).toBeLessThan(2);
+    await page.waitForTimeout(500);
+    expect(Math.abs((await top()) - 162)).toBeLessThan(2);
+  }
 });
 
 test('the End key leads to the last card, whatever the server answers on the way', async ({
@@ -567,6 +576,23 @@ test('another order begins at its first card, also after its sheet is closed', a
   expect(await page.evaluate('scrollY')).toBeLessThan(250);
 });
 
+test('whoever scrolls on after a sheet stays where the wheel leads', async ({ open, page, person, isMobile }) => {
+  test.skip(isMobile, 'Only the desktop has a wheel');
+  await addMany(person);
+  await open('/sammlung');
+  await cardInTheMiddle(page);
+  // An open sheet takes the scroll bar away, and the page gets wider.
+  await page.getByRole('button', { name: /^Nach / }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await page.mouse.move(600, 600);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate('scrollY')).toBe(1200);
+});
+
 test('a second click on a head turns the order around, however far one has scrolled', async ({
   open,
   page,
@@ -575,22 +601,29 @@ test('a second click on a head turns the order around, however far one has scrol
 }) => {
   test.skip(isMobile, 'Only the desktop shows a table');
   await addMany(person);
+  await person.add(ZYGARDE);
   await open('/sammlung');
   const head = page.getByRole('columnheader', { name: /^Name/ });
   await expect(head).toBeVisible();
   await page.evaluate('scrollTo(0, 800)');
   await page.waitForTimeout(300);
   const { x, y } = (await head.boundingBox())!;
-  for (const order of ['ascending', 'descending']) {
+  const firstCard = page.locator('main tbody tr[id]').first();
+  for (const [order, first] of [
+    ['ascending', 'Mega-Zygarde'],
+    ['descending', 'Silvarro'],
+  ] as const) {
     await page.mouse.click(x + 20, y + 15);
-    // The head stays there, even if the pointer leaves it at once.
-    await page.mouse.move(x + 20, y + 300);
     await expect(head).toHaveAttribute('aria-sort', order);
+    // The cards follow a moment later.
+    await expect.poll(() => firstCard.innerText(), { intervals: [20] }).toContain(first);
+    // The head stays there, even if the pointer leaves it right after that.
+    await page.mouse.move(x + 20, y + 300);
     await page.waitForTimeout(500);
     expect((await head.boundingBox())!.y).toBe(y);
   }
   // The order begins at its first card.
-  await expect(page.locator('main tbody tr').first()).toBeInViewport();
+  await expect(firstCard).toBeInViewport();
 });
 
 test('a table pushed sideways stays there when cards arrive', async ({ open, page, person, isMobile }) => {

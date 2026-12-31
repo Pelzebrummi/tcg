@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { router, usePlace } from '../app/router.ts';
 import { Link } from './Link.tsx';
+import { movePage } from './longList.ts';
 import { Screen } from './Screen.tsx';
 
 /** Long lists only draw their lines once they know how much room there is. */
@@ -75,6 +76,15 @@ describe('where one was', () => {
     expect(open().scrollTo.mock.calls).toEqual([[0, 700]]);
   });
 
+  test('unless a list has led to its cards by itself meanwhile, in a window of another size', () => {
+    const { scrollTo, grow } = open();
+    grow(800);
+    movePage(300);
+    scrollTo.mockClear();
+    expect(grow(1000)).toEqual([]);
+    expect(grow(1600)).toEqual([]);
+  });
+
   test('one gets there as soon as the server has delivered enough to scroll', () => {
     const { grow } = open();
     grow(800);
@@ -94,6 +104,42 @@ describe('where one was', () => {
     later.grow(800);
     vi.advanceTimersByTime(60_000);
     expect(later.grow(1600)).toEqual([]);
+  });
+});
+
+describe('on an iPhone whose status bar takes 62 pixels away from the app', () => {
+  const turn = (height: number, y: number) => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(height);
+    window.scrollTo(0, y);
+    fireEvent(window, new Event('resize'));
+  };
+  const open = (height: number, y: number) => {
+    vi.spyOn(window.screen, 'height', 'get').mockReturnValue(874);
+    turn(height, y);
+    render(<App />);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      window.scrollTo(0, 0);
+    });
+  };
+
+  test.each([
+    ['at once', 402],
+    ['after it had the whole glass', 874],
+  ])('the page stays where it is when the bar comes back %s', (_when, height) => {
+    open(height, 0);
+    turn(812, 62);
+    expect(scrollY).toBe(0);
+  });
+
+  test('but not when someone scrolls that far', () => {
+    open(812, 0);
+    window.scrollTo(0, 62);
+    fireEvent.scroll(window);
+    expect(scrollY).toBe(62);
+    turn(402, 0);
+    turn(812, 80);
+    expect(scrollY).toBe(80);
   });
 });
 
