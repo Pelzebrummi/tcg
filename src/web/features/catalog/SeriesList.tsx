@@ -6,7 +6,7 @@ import { setName } from '#shared/names.ts';
 import { router, setPath } from '../../app/router.ts';
 import { useWide } from '../../app/screen.ts';
 import { List, Row } from '../../ui/List.tsx';
-import { useLongList } from '../../ui/longList.ts';
+import { rememberHeights, useLongList } from '../../ui/longList.ts';
 import { Paper } from '../../ui/Paper.tsx';
 import { Progress } from '../../ui/Progress.tsx';
 import css from './SeriesList.module.css';
@@ -33,8 +33,7 @@ export interface Series {
   sets: SetInfo[];
 }
 
-/** Heights of index cards that were on screen, so that going back finds every set where it was. */
-const heights = new Map<string, number>();
+const heights = rememberHeights('series');
 const keyOf = ({ sets }: Series) => `${innerWidth} ${sets[0]!.key} ${sets.length}`;
 
 /** An index card for every series. Only those near the window exist, because some languages have 450 sets. */

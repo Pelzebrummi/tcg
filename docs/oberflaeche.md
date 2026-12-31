@@ -86,8 +86,9 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   seinen Anfang. `router.tab(path)` beginnt einen Bereich von vorn, wie die Seitenleiste am Desktop.
 - Ansichten stehen in `src/web/app/routes.tsx` und bekommen die Teile der Adresse als Props.
 - Die Seite selbst scrollt, nie ein innerer Bereich. Lange Listen: `useLongList` mit
-  `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet. Tabellen, die sich seitwärts schieben
-  lassen, nehmen `useSideways`.
+  `initialOffset: router.scrollOf(place)`, damit Zurück an derselben Stelle landet. Sind ihre Zeilen verschieden hoch,
+  gehört `rememberHeights` dazu, sonst steht dort nach Zurück oder einem Neuladen etwas anderes. Tabellen, die sich
+  seitwärts schieben lassen, nehmen `useSideways`.
 - Die Karten der Sammlung, auf die man schaut, bleiben mit `useSight`, wo sie sind, auch wenn daneben Einzelheiten
   erscheinen, das Fenster eine andere Breite bekommt oder ein anderes Gerät Karten hinzufügt. Das gilt auch, wenn man
   währenddessen in einer anderen Ansicht war. Beim Drehen zählt, was im alten Fenster zu sehen war: Manche Browser

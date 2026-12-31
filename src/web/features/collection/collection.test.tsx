@@ -911,6 +911,23 @@ test('another order begins at its first card, but nobody loses the place because
   expect(scrollY).toBe(0);
 });
 
+test('over a reload only those heights of lines are kept that this window needs', () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, 100));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+  const keptIn = (width: number) => {
+    const { unmount } = open(few, { width });
+    fireEvent(window, new Event('pagehide'));
+    unmount();
+    const { cards } = JSON.parse(sessionStorage.getItem('kartei-window')!) as { cards: [string, number][] };
+    return [...new Set(cards.map(([key, height]) => `${key.split(' ')[0]}: ${height}`))];
+  };
+  expect(keptIn(380)).toEqual(['380: 100']);
+  expect(keptIn(385)).toEqual(['385: 100']);
+});
+
 /** The browser tells of a movement as soon as another list has appeared, before the old one has stopped listening. */
 const Movement = () => {
   const [{ view }] = usePreference<Partial<Arrangement>>('collection', {});

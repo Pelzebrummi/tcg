@@ -1,6 +1,6 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { SetInfo } from '#shared/api.ts';
 import { sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
@@ -61,6 +61,20 @@ test('sets stand under their series and tell how far the collection has got', as
   expect(names()).toEqual([expect.stringContaining('Nachtlicht')]);
   await user.type(field, 'winter');
   expect(screen.getByText('Kein Set gefunden')).toBeTruthy();
+});
+
+test('a reload finds every set where it was, because it knows the heights of the series above', async () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, 210));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+  fakeServer({ [SETS]: [aSet({ key: 'pokemon/german/high' })] });
+  show(<SetsScreen />);
+  await screen.findByText('Testset');
+  fireEvent(window, new Event('pagehide'));
+  const { series } = JSON.parse(sessionStorage.getItem('kartei-window')!);
+  expect(series).toContainEqual([`${innerWidth} pokemon/german/high 1`, 210]);
 });
 
 test('game and language stay chosen on the device', async () => {

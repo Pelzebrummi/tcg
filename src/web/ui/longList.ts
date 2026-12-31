@@ -1,5 +1,6 @@
 import { useWindowVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
 import { useLayoutEffect } from 'react';
+import { beforeSaving, remembered } from '../app/memory.ts';
 
 /** The long lists on screen. */
 const lists = new Set<Pick<Virtualizer<Window, Element>, 'isScrolling' | 'scrollToOffset'>>();
@@ -12,6 +13,19 @@ export const useLongList: typeof useWindowVirtualizer = (options) => {
     return () => void lists.delete(list);
   }, [list]);
   return list;
+};
+
+/**
+ * Heights that lines of a list have had on screen, so that going back or a reload finds everything where it was. Their
+ * keys begin with the width of the window. Dragging its edge leaves behind those of many widths, and all the others are
+ * not worth keeping.
+ */
+export const rememberHeights = (name: string): Map<string, number> => {
+  const heights = remembered<number>(name);
+  beforeSaving.on(() => {
+    for (const key of heights.keys()) if (!key.startsWith(`${innerWidth} `)) heights.delete(key);
+  });
+  return heights;
 };
 
 /** Keys that move the page. The arrow keys lead to the next card, and the page only follows. */

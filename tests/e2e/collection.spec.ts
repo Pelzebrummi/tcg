@@ -352,6 +352,27 @@ test('back from a card one sees the same ones as before, also if others have arr
   expect(Math.abs((await card.boundingBox())!.y - y)).toBeLessThan(1);
 });
 
+test('after a reload one sees the same cards, however high the lines above them are', async ({
+  open,
+  page,
+  person,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'All rows of the table have the same height');
+  await addHighOnes(person, 60);
+  await arrange(page, { groupBy: null });
+  await open('/sammlung');
+  // Whoever reads has every line on screen on the way.
+  for (let top = 500; top < 3000; top += 500) await cardInTheMiddle(page, top);
+  const card = await cardInTheMiddle(page, 3000);
+  const { y } = (await card.boundingBox())!;
+  // iOS does this whenever it has thrown the app out of memory.
+  await page.reload();
+  await expect(card).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(Math.abs((await card.boundingBox())!.y - y)).toBeLessThan(1);
+});
+
 /** Moves the page a little, so that a line begins there, and tells which one. */
 const beginLineAt = async (page: Page, top: number) => {
   const index = await page.evaluate<string>(`[...document.querySelectorAll('main li[data-index]')]

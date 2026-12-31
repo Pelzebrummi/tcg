@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import { cx } from '../../ui/cx.ts';
+import { rememberHeights } from '../../ui/longList.ts';
 import { startOver } from '../../ui/startOver.ts';
 import css from './CardsList.module.css';
 import { Divider } from './Divider.tsx';
@@ -10,8 +11,7 @@ import type { Sight } from './sight.ts';
 
 const DIVIDER = 58;
 
-/** Heights of lines that have been on screen, so that going back finds every card where it was. */
-const heights = new Map<string, number>();
+const heights = rememberHeights('cards');
 
 export interface CardsListProps {
   lines: readonly Line[];
