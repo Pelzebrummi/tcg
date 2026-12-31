@@ -26,7 +26,12 @@ export const usePictureGrid = (place: HTMLElement | null): PictureGrid => {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(place);
-    return () => observer.disconnect();
+    // A busy phone tells of the place long after it has been turned, and shows tiny pictures until then.
+    addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      removeEventListener('resize', measure);
+    };
   }, [place]);
   const inside = room - 2 * EDGE + GAP;
   const fitting = wide ? Math.floor(inside / (COMFORTABLE + GAP)) : Math.round(inside / (HANDY + GAP));

@@ -11,6 +11,7 @@ import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { usePreference } from '../../app/screen.ts';
 import { type Call, fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
+import { movePage } from '../../ui/longList.ts';
 import { GRADED_NOTE } from '../../ui/Price.tsx';
 import type { Arrangement } from './arrange.ts';
 import CollectionScreen from './CollectionScreen.tsx';
@@ -906,7 +907,7 @@ describe('right after cards have arrived, while the list still holds those one i
   let clock = 0;
   const cards = sampleRows(60, 3);
   /** Someone looks at cards further down, and another one is about to come. */
-  const lookOn = async () => {
+  const lookOn = async (setting: Setting = {}) => {
     vi.useFakeTimers();
     // What somebody has done in the test before is long over.
     clock += 10_000;
@@ -916,14 +917,14 @@ describe('right after cards have arrived, while the list still holds those one i
     const [first] = idsOf(report(cards, { groupBy: [] }));
     open(
       cards.filter(({ id }) => id !== first),
-      { arrangement: { groupBy: null } },
+      { arrangement: { groupBy: null }, ...setting },
     );
     await scrollTo(900);
     // While one scrolls, no card is held.
     await act(() => pictures(20));
   };
-  const arrive = async () => {
-    await lookOn();
+  const arrive = async (setting?: Setting) => {
+    await lookOn(setting);
     act(() => setCollection(cards));
     await act(() => pictures(1));
     // The page has followed the cards, and nobody has told the list of it.
@@ -944,6 +945,128 @@ describe('right after cards have arrived, while the list still holds those one i
     window.scrollTo(0, 300);
     await act(() => pictures(2));
     expect(scrollY).toBe(y);
+  });
+
+  /** The list remembers the heights, also for the next test. */
+  const turnOut = (height: number) =>
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return new DOMRect(0, -scrollY, 0, this.matches('li') ? height : 0);
+    });
+  test('lines above them that turn out higher meanwhile move the page as well', async () => {
+    await arrive({ width: PHONE });
+    const y = scrollY;
+    turnOut(200);
+    await act(() => pictures(1));
+    expect(scrollY).toBeGreaterThan(y);
+  });
+
+  test('but not under a finger', async () => {
+    await arrive({ width: PHONE });
+    const height = () => document.querySelector('section')!.parentElement!.style.height;
+    const before = height();
+    turnOut(300);
+    fireEvent(window, new Event('touchmove'));
+    await act(() => pictures(8));
+    expect(height()).toBe(before);
+  });
+
+  test('in a window of another size they stay as well, even if the browser moves the page before it tells', async () => {
+    await lookOn();
+    // The last bit of a movement draws no other lines.
+    for (const y of [930, 935]) {
+      window.scrollTo(0, y);
+      fireEvent.scroll(window);
+    }
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1000);
+    // Near its end the page has become too short.
+    window.scrollTo(0, 860);
+    fireEvent.scroll(window);
+    fireEvent(window, new Event('resize'));
+    await act(() => pictures(2));
+    expect(scrollY).toBe(935);
+  });
+
+  test('as long as the page is too short for them the list does not let go of them', async () => {
+    await arrive();
+    const y = scrollY;
+    const { scrollTo } = window;
+    let end = 300;
+    vi.spyOn(window, 'scrollTo').mockImplementation(((to: ScrollToOptions) =>
+      Reflect.apply(scrollTo, window, [{ ...to, top: Math.min(to.top!, end) }])) as typeof scrollTo);
+    movePage(y);
+    fireEvent.scroll(window);
+    await act(() => pictures(10));
+    expect(scrollY).toBe(300);
+    end = 5000;
+    await act(() => pictures(2));
+    expect(scrollY).toBe(y);
+  });
+
+  /** The end of the page comes closer when the window gets higher. */
+  const getHigher = async () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1200);
+    window.scrollTo(0, 700);
+    fireEvent.scroll(window);
+    fireEvent(window, new Event('resize'));
+    await act(() => pictures(1));
+  };
+  const getNarrower = async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1000);
+    fireEvent(window, new Event('resize'));
+    await act(() => pictures(2));
+  };
+  test('a window that is turned may get its new height first', async () => {
+    await lookOn();
+    await getHigher();
+    await getNarrower();
+    expect(scrollY).toBe(900);
+  });
+
+  test('there the first card in sight stays even if it has only just taken the place of another one', async () => {
+    await lookOn();
+    const order = idsOf(report(cards, { groupBy: [] })).slice(1);
+    const [first, last] = [order[21]!, order.at(-1)!].map((id) => cards.find((card) => card.id === id)!);
+    const swapped = new Map([
+      [first!.id, { ...last!, id: first!.id }],
+      [last!.id, { ...first!, id: last!.id }],
+    ]);
+    act(() => setCollection(cards.flatMap((card) => (order.includes(card.id) ? [swapped.get(card.id) ?? card] : []))));
+    await act(() => pictures(10));
+    await getNarrower();
+    expect(scrollY).toBe(900);
+  });
+
+  test('whoever scrolls on in a higher window stays there when it gets narrower as well', async () => {
+    await lookOn();
+    await getHigher();
+    await act(() => pictures(40));
+    window.scrollTo(0, 500);
+    fireEvent.scroll(window);
+    await getNarrower();
+    expect(scrollY).toBe(500);
+  });
+
+  test('there they are also found again when the list has already measured lines for it', async () => {
+    // At this width no line is known to have another height.
+    await lookOn({ width: 500 });
+    const lines = () => [...document.querySelectorAll<HTMLElement>('li[data-index]')];
+    /** How far below the upper edge a line is when all lines on screen are of this height. */
+    const placeOf = (index: string, height: number) => {
+      const start = Number.parseFloat(lines()[0]!.parentElement!.style.paddingTop);
+      return start + height * lines().findIndex(({ dataset }) => dataset.index === index) - scrollY;
+    };
+    const usual = 82.25;
+    const [first] = lines().flatMap(({ dataset }) => (placeOf(dataset.index!, usual) >= 0 ? [dataset.index!] : []));
+    const before = placeOf(first!, usual);
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(700);
+    turnOut(120);
+    // Right after it has moved the page, the list measures every line as soon as it is drawn.
+    movePage(scrollY);
+    window.scrollTo(0, 300);
+    fireEvent.scroll(window);
+    fireEvent(window, new Event('resize'));
+    await act(() => pictures(2));
+    expect(placeOf(first!, 120)).toBeCloseTo(before, 0);
   });
 
   const presses: [string, Event][] = [

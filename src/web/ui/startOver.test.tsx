@@ -33,10 +33,10 @@ const setUp = () => {
     vi.useRealTimers();
     window.scrollTo(0, 0);
   });
-  render(<List />);
+  const { unmount } = render(<List />);
   const again = () => startOver(screen.getByTestId('list'));
   const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-  return { again, wait };
+  return { again, wait, unmount };
 };
 
 test('a page that still glides is led to the start again when it stands still, also a second time', async () => {
@@ -103,4 +103,14 @@ test('that is so even if the page seemed to stand still, because a busy phone te
   glideTo(700);
   await wait(400);
   expect(scrollY).toBe(0);
+});
+
+test('a list that has gone by then does not move the page any more', async () => {
+  const { again, wait, unmount } = setUp();
+  glideTo(3000);
+  again();
+  unmount();
+  glideTo(700);
+  await wait(2000);
+  expect(scrollY).toBe(700);
 });

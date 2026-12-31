@@ -10,7 +10,17 @@ import {
 } from 'react';
 import { router } from '../../app/router.ts';
 import { isMoving, movePage, onScrolling, placeOf } from '../../ui/longList.ts';
-import { type DrawnLine, type Item, isAmong, type Line, lineOf, linesBetween, type Spot, steadySpot } from './lines.ts';
+import {
+  type DrawnLine,
+  firstInSight,
+  type Item,
+  isAmong,
+  type Line,
+  lineOf,
+  linesBetween,
+  type Spot,
+  steadySpot,
+} from './lines.ts';
 
 /** What one is looking at. */
 export interface Sight {
@@ -37,10 +47,14 @@ export interface SightOptions {
 }
 
 const pixels = (length: string) => Number.parseFloat(length) || 0;
+/** Unlike the inner width of the window it stays the same while someone enlarges the page with two fingers. */
+const pageWidth = () => document.documentElement.clientWidth;
 
-/** How long something is kept where it is once the list knows its place, and how long at most. */
+/** How long something is kept where it is once it is there and the list knows the place, and how long at most. */
 const PICTURES = 4;
 const MOST_PICTURES = 60;
+/** Some browsers give a window that is turned its new height first, and the width that much later at most. */
+const TURN_MS = 500;
 
 /** What lists showed when one went on to another screen, by history entry. */
 const left = new Map<string, readonly DrawnLine[]>();
@@ -52,40 +66,42 @@ const left = new Map<string, readonly DrawnLine[]>();
  */
 export const useSight = ({ lines, view, box, virtualizer, active, start, sight }: SightOptions): void => {
   const covered = () => pixels(getComputedStyle(box.current!).scrollMarginTop);
+  /** The edges of what one can see with the page at `y`. */
+  const edgesAt = (y: number, height: number) => ({
+    top: y + covered(),
+    bottom: y + height - pixels(getComputedStyle(box.current!).getPropertyValue('--totals')),
+  });
   const startOf = (item: Item) => virtualizer.measurementsCache[lineOf(lines, item)]?.start;
 
   /** Before the new lines are measured, which already moves the page. */
   const wasAt = placeOf(virtualizer);
   const items = virtualizer.getVirtualItems();
-  const drawn = items.map(({ index }): DrawnLine => {
+  const lineAt = (index: number): DrawnLine => {
     const { start, end } = virtualizer.measurementsCache[index]!;
     return { line: lines[index]!, index, start, end };
-  });
+  };
+  const drawn = items.map(({ index }) => lineAt(index));
   /**
    * How much further up the lines are drawn than the list counts them: on an iPhone it does not move the page while a
    * finger is on the glass and shortly after, a tap included. Until then the page lags behind by the same.
    */
   const back = items.length > 0 ? drawn[0]!.start - items[0]!.start : 0;
 
-  const look = (id: number | null, y = scrollY, height = innerHeight): Spot<number> | null => {
-    const upper = y + covered();
-    const lower = y + height - pixels(getComputedStyle(box.current!).getPropertyValue('--totals'));
-    const first = virtualizer.getVirtualItemForOffset(upper)?.index ?? 0;
-    const startAt = (index: number) => virtualizer.measurementsCache[index]!.start;
-    const middleOf = (index: number) => (startAt(index) + virtualizer.measurementsCache[index]!.end) / 2;
-    const firstBelow = (placeAt: (index: number) => number) =>
-      lines.findIndex(({ kind }, index) => index >= first && kind === 'cards' && placeAt(index) > upper - 1);
-    let at = lineOf(lines, id);
-    const isSeen = at >= 0 && middleOf(at) > upper && middleOf(at) <= lower;
-    if (!isSeen) {
-      at = firstBelow(startAt);
-      // In a low window there may be none that is not partly covered.
-      if (at < 0 || middleOf(at) > lower) at = firstBelow(middleOf);
+  const look = (id: number | null, y = scrollY): Spot<number> | null => {
+    const { top, bottom } = edgesAt(y, innerHeight);
+    const at = lineOf(lines, id);
+    if (at >= 0) {
+      const { start, end } = lineAt(at);
+      const middle = (start + end) / 2;
+      if (middle > top && middle <= bottom) return { item: id!, below: start - top };
     }
-    if (at < 0) at = lines.findLastIndex(({ kind }) => kind === 'cards');
-    const line = lines[at];
-    if (line?.kind !== 'cards') return null;
-    return { item: isSeen ? id! : line.rows[0]!.id, below: virtualizer.measurementsCache[at]!.start - upper };
+    const isCards = (index: number) => lines[index]?.kind === 'cards';
+    let first = virtualizer.getVirtualItemForOffset(top)?.index ?? 0;
+    let last = first + 1;
+    while (first > 0 && !isCards(first)) first--;
+    while (last < lines.length - 1 && !(isCards(last) && lineAt(last).start > bottom)) last++;
+    const around = lines.slice(first, last + 1).map((_, index) => lineAt(first + index));
+    return firstInSight(around, top, bottom);
   };
   /** What to hold while other lines take the place of those that were drawn with the page at `y`. */
   const steady = (before: readonly DrawnLine[], y: number) =>
@@ -95,19 +111,33 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
   const held = useRef<Spot | number | null>(start);
   /** Whether someone has set about scrolling since something was held. */
   const isPushed = useRef(false);
-  const hold = (height?: number) => {
-    const y = placeOf(virtualizer);
-    return held.current ?? ((y > 0 && look(null, y, height)) || y);
+  /**
+   * The window, where the page was in it, and the lines that were drawn. In a window of another size the browser moves
+   * the page, and the list measures lines, before anybody tells of it.
+   */
+  const seen = useRef<{ width: number; height: number; y: number; drawn: readonly DrawnLine[]; since?: number }>(null);
+  const hold = (): Spot | number => {
+    if (held.current !== null) return held.current;
+    const was = seen.current;
+    if (!was || was.width === pageWidth()) {
+      const y = placeOf(virtualizer);
+      return (y > 0 && look(null, y)) || y;
+    }
+    // Something one has seen, and has room in the other window.
+    const { top, bottom } = edgesAt(was.y, Math.min(was.height, innerHeight));
+    return (was.y > 0 && firstInSight(was.drawn, top, bottom)) || was.y;
   };
 
+  /** Tells whether it is there. For a while the page may be too short for that. */
   const correct = useEffectEvent(() => {
     const spot = held.current;
-    if (spot === null || typeof spot === 'number') return;
+    if (spot === null || typeof spot === 'number') return true;
     const place = startOf(spot.item);
-    if (place === undefined) return;
+    if (place === undefined) return true;
     const top = box.current!.getBoundingClientRect().top + place - back - virtualizer.options.scrollMargin;
     const by = Math.round(top - covered() - spot.below);
     if (by !== 0) movePage(scrollY + back + by);
+    return by === 0;
   });
   /** Whether the list knows where the page is. Until then it does not make up for lines of another height than expected. */
   const isHeard = useEffectEvent(() => Math.abs(scrollY + back - virtualizer.scrollOffset!) <= 1);
@@ -120,7 +150,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     }
   };
   const frame = useRef(0);
-  /** Keeps it there until the list knows its place, and a few pictures more. */
+  /** Keeps it there until it is there and the list knows the place, and a few pictures more. */
   const holdOn = useEffectEvent((spot: Spot | number | null) => {
     held.current = spot;
     isPushed.current = false;
@@ -128,18 +158,20 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     let shown = 0;
     let still = 0;
     const next = () => {
-      correct();
-      // Correcting may have replaced this list.
+      if (held.current === null) return;
+      measure();
+      const isThere = correct();
+      // That may have replaced this list.
       if (held.current === null) return;
       shown++;
-      still = isHeard() ? still + 1 : 0;
+      still = isThere && isHeard() ? still + 1 : 0;
       if (still < PICTURES && shown < MOST_PICTURES) frame.current = requestAnimationFrame(next);
       else held.current = null;
     };
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(next);
   });
-  const stay = (height?: number) => holdOn(hold(height));
+  const stay = () => holdOn(hold());
   useImperativeHandle(sight, () => ({ look, hold, stay }));
 
   const [key] = useState(() => router.place().key);
@@ -160,7 +192,7 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     begin();
     return () => leave();
   }, []);
-  useLayoutEffect(() => correct());
+  useLayoutEffect(() => void correct());
 
   const last = useRef<Pick<SightOptions, 'active' | 'lines' | 'view'> & { drawn: readonly DrawnLine[] }>(null);
   useLayoutEffect(() => {
@@ -198,19 +230,23 @@ export const useSight = ({ lines, view, box, virtualizer, active, start, sight }
     if (was.lines === lines || isDeleted) holdOn(look(active ?? was.active, y));
   });
 
-  const size = useRef({ width: innerWidth, height: innerHeight });
-  const onResize = useEffectEvent(() => {
-    const was = size.current;
-    size.current = { width: innerWidth, height: innerHeight };
+  /** The first who tells of a window of another size may be anyone: the browser, a movement of the page, or new lines. */
+  const see = useEffectEvent((y: number) => {
+    const width = pageWidth();
+    const was = seen.current;
+    if (was && was.width !== width) stay();
     // The bars of the browser come and go while one scrolls. They only change the height.
-    if (was.width === innerWidth) return;
-    // Something one has seen, and has room in the other window.
-    stay(Math.min(was.height, innerHeight));
+    else if (was && was.height !== innerHeight) {
+      was.since ??= performance.now();
+      if (performance.now() - was.since < TURN_MS) return;
+    }
+    seen.current = { width, height: innerHeight, y, drawn };
   });
+  useLayoutEffect(() => see(wasAt));
   useEffect(() => {
     const over = new AbortController();
     const { signal } = over;
-    addEventListener('resize', () => onResize(), { signal });
+    for (const type of ['scroll', 'resize']) addEventListener(type, () => see(scrollY), { signal, passive: true });
     // Whoever scrolls goes on to other cards.
     onScrolling(() => {
       held.current = null;

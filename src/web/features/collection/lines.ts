@@ -73,6 +73,20 @@ export interface Spot<T = Item> {
 }
 
 /**
+ * The first card one can see as a whole between two edges of the page. In a low window there may be none that is not
+ * partly covered, and behind the last card there is none at all: then the last one before it.
+ */
+export const firstInSight = (around: readonly DrawnLine[], top: number, bottom: number): Spot<number> | null => {
+  const cards = around.flatMap(({ line, start, end }) =>
+    line.kind === 'cards' ? [{ item: line.rows[0]!.id, start, middle: (start + end) / 2 }] : [],
+  );
+  const whole = cards.find(({ start }) => start > top - 1);
+  const isSeen = whole && whole.middle <= bottom;
+  const first = isSeen ? whole : (cards.find(({ middle }) => middle > top - 1) ?? cards.at(-1));
+  return first ? { item: first.item, below: first.start - top } : null;
+};
+
+/**
  * What to hold when cards have come or gone: of all cards in sight the one that has moved the least, or a divider where
  * there are only dividers. Nothing at the start of the list, where one wants to see what has come.
  */

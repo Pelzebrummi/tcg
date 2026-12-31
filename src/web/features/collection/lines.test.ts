@@ -9,6 +9,7 @@ import {
   cardInstead,
   cardsBetween,
   type DrawnLine,
+  firstInSight,
   groupsOf,
   type Line,
   lineOf,
@@ -67,16 +68,32 @@ describe('lines on screen', () => {
   });
 });
 
+/** Dividers 60 px high and cards 40 px high, below each other. */
+const draw = (lines: readonly Line[]): DrawnLine[] => {
+  let end = 200;
+  return lines.map((line, index) => {
+    const start = end;
+    end += line.kind === 'divider' ? 60 : 40;
+    return { line, index, start, end };
+  });
+};
+
+test('the first card in sight is one that nothing covers, and one that is partly covered only if there is no other', () => {
+  const lines = draw(linesOf(groupsOf(report()), OPEN, 1));
+  const [divider, first, second] = lines;
+  const idOf = (at: number) => idsOf([lines[at]!.line])[0];
+  expect([divider!.line.kind, first!.line.kind, second!.line.kind]).toEqual(['divider', 'cards', 'cards']);
+  expect(firstInSight(lines, 0, 800)).toEqual({ item: idOf(1), below: 260 });
+  expect(firstInSight(lines, 260, 800)).toEqual({ item: idOf(1), below: 0 });
+  expect(firstInSight(lines, 265, 800)).toEqual({ item: idOf(2), below: 35 });
+  // Of the second card there is hardly anything to be seen.
+  expect(firstInSight(lines, 265, 310)).toEqual({ item: idOf(1), below: -5 });
+  const end = lines.at(-1)!.end;
+  expect(firstInSight(lines, end - 5, end + 800)).toEqual({ item: idOf(lines.length - 1), below: -35 });
+  expect(firstInSight([divider!], 0, 800)).toBeNull();
+});
+
 describe('when only the data changes', () => {
-  /** Dividers 60 px high and cards 40 px high, below each other. */
-  const draw = (lines: readonly Line[]): DrawnLine[] => {
-    let end = 200;
-    return lines.map((line, index) => {
-      const start = end;
-      end += line.kind === 'divider' ? 60 : 40;
-      return { line, index, start, end };
-    });
-  };
   const steady = (before: readonly Line[], after: readonly Line[], top: number, bottom: number) => {
     const now = draw(after);
     return steadySpot(linesBetween(draw(before), top, bottom), top, (item) => now[lineOf(after, item)]?.start);

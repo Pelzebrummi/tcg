@@ -127,9 +127,12 @@ const cardInTheMiddle = async (page: Page, top = 1000) => {
   const cards = 'main a[href^="/sammlung/"]';
   await expect(page.locator(cards).first()).toBeVisible();
   await scrollTo(page, top);
-  const address = await page.evaluate<string>(`[...document.querySelectorAll('${cards}')]
-    .find((card) => card.getBoundingClientRect().top > 220).getAttribute('href')`);
-  return page.locator(`main a[href="${address}"]`);
+  const address = () =>
+    page.evaluate<string | undefined>(`[...document.querySelectorAll('${cards}')]
+      .find((card) => card.getBoundingClientRect().top > 220)?.getAttribute('href')`);
+  // A slow machine draws the lines there later.
+  await expect.poll(address).toBeTruthy();
+  return page.locator(`main a[href="${await address()}"]`);
 };
 
 test('a picture stays where it is while the details beside it come and go', async ({
@@ -333,9 +336,11 @@ test('back from a card one sees the same ones as before, also if others have arr
   await page.waitForURL(/sammlung\/\d+$/);
   for (let at = 1; at <= 12; at++) await person.add({ ...ZYGARDE, location: `Fach ${at}` });
   await expect(async () => {
-    const answer = page.waitForResponse(/api\/collection$/, { timeout: 700 });
-    await page.evaluate(`dispatchEvent(new Event('focus'))`);
-    expect((await answer).status()).toBe(200);
+    const [answer] = await Promise.all([
+      page.waitForResponse(/api\/collection$/, { timeout: 700 }),
+      page.evaluate(`dispatchEvent(new Event('focus'))`),
+    ]);
+    expect(answer.status()).toBe(200);
   }).toPass();
   await page.goBack();
   await expect(page.getByText('72 Karten', { exact: true }).first()).toBeAttached();
@@ -369,8 +374,11 @@ test('the pictures one looks at stay in sight when the phone is turned', async (
   const line = page.locator(`main li[data-index="${await beginLineAt(page, 150)}"]`);
   const card = page.locator(`main a[href="${await line.getByRole('link').first().getAttribute('href')}"]`);
   await page.setViewportSize({ width: 402, height: 812 });
+  // There is none while another list takes the place of this one.
+  const top = async () => (await card.boundingBox())?.y ?? Number.NaN;
+  await expect.poll(async () => Math.abs((await top()) - 162)).toBeLessThan(2);
   await page.waitForTimeout(500);
-  expect(Math.abs((await card.boundingBox())!.y - 162)).toBeLessThan(2);
+  expect(Math.abs((await top()) - 162)).toBeLessThan(2);
 });
 
 test('the End key leads to the last card, whatever the server answers on the way', async ({
@@ -575,8 +583,11 @@ test('a second click on a head turns the order around, however far one has scrol
   const { x, y } = (await head.boundingBox())!;
   for (const order of ['ascending', 'descending']) {
     await page.mouse.click(x + 20, y + 15);
+    // The head stays there, even if the pointer leaves it at once.
+    await page.mouse.move(x + 20, y + 300);
     await expect(head).toHaveAttribute('aria-sort', order);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
+    expect((await head.boundingBox())!.y).toBe(y);
   }
   // The order begins at its first card.
   await expect(page.locator('main tbody tr').first()).toBeInViewport();
