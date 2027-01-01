@@ -33,3 +33,14 @@
     display: block;
   }
 }
+
+/* Large enough to compare it with the cards beside it, and in view while those scroll. */
+@media (min-width: 1024px) {
+  .head {
+    position: sticky;
+    top: 0;
+    grid-template-columns: minmax(0, max(168px, (100dvh - 360px) * 63 / 88));
+    align-self: start;
+    justify-content: center;
+  }
+}

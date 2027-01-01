@@ -163,3 +163,64 @@ test('a discarded photo leaves nothing behind', async ({ open, person }) => {
   expect(await owned(page)).toEqual([]);
   expect(await (await page.request.get('/api/scans')).json()).toEqual([]);
 });
+
+test.describe('on the desktop', () => {
+  // With a service worker the test could not draw the pictures of the cards.
+  test.use({ serviceWorkers: 'block' });
+
+  for (const [width, height, least] of [
+    [1024, 700, 230],
+    [1440, 900, 380],
+    [1861, 911, 420],
+  ] as const)
+    test(`in a window of ${width} by ${height} photo and card are large enough to compare`, async ({
+      open,
+      person,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'The phone has no room for it');
+      for (const card of [SILVARRO, WEBARAK]) await person.nextScan({ certainty: 'sure', candidates: [seen(card)] });
+      const page = await open('/scannen');
+      const art = await sharp({ create: { width: 480, height: 670, channels: 3, background: '#db3' } })
+        .png()
+        .toBuffer();
+      await page.route('**/api/img/**', (route) => route.fulfill({ contentType: 'image/png', body: art }));
+      await page.setViewportSize({ width, height });
+      await choosePhotos(page, [await photo(), await photo('#a43')]);
+      const sheet = page.getByRole('dialog', { name: 'Neue Karte' });
+      await page.getByRole('button', { name: 'Silvarro ex', exact: true }).click();
+      await expect(sheet.getByRole('heading', { name: 'Silvarro ex' })).toBeVisible();
+
+      const own = sheet.getByAltText('Dein Foto');
+      // The picture of the card has no name of its own, because the heading says it.
+      const found = sheet.locator('img[src^="/api/img/"]').last();
+      await expect(found).toBeInViewport({ ratio: 1 });
+      await expect(own).toBeInViewport({ ratio: 1 });
+      await expect(sheet.getByRole('button', { name: 'Verwerfen' })).toBeInViewport({ ratio: 1 });
+      await expect(async () => {
+        const [left, right] = [(await own.boundingBox())!, (await found.boundingBox())!];
+        expect(left.width).toBeGreaterThan(least);
+        expect(Math.abs(left.width - right.width)).toBeLessThan(1);
+        expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+        expect(right.x).toBeGreaterThan(left.x + left.width);
+      }).toPass();
+
+      // What is said about one card covers neither the next one nor what one clicks for it.
+      await sheet.getByRole('button', { name: 'In die Sammlung' }).click();
+      await expect(sheet.getByRole('heading', { name: 'Webarak' })).toBeVisible();
+      const message = page.locator('[role="status"] > *').first();
+      await expect(message).toBeVisible();
+      await expect(async () => {
+        const lies = (await message.boundingBox())!;
+        for (const one of [own, found, ...(await sheet.getByRole('button').all())]) {
+          const { x, y, ...size } = (await one.boundingBox())!;
+          const isApart =
+            x >= lies.x + lies.width ||
+            x + size.width <= lies.x ||
+            y >= lies.y + lies.height ||
+            y + size.height <= lies.y;
+          expect(isApart, (await one.textContent()) ?? '').toBe(true);
+        }
+      }).toPass({ timeout: 5000 });
+    });
+});

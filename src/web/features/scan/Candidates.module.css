@@ -44,6 +44,12 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 22px 18px;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .grid button:hover strong {
     color: var(--pen);

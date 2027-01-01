@@ -227,6 +227,30 @@
 .atCentre .foot {
   border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
 }
+
+/*
+ * Two columns: on the left what one looks at, on the right, --large-side wide, what there is to say about it. The
+ * buttons stand below the right one.
+ */
+:root {
+  --large-side: clamp(21rem, 30vw, 27rem);
+  --large-width: min(100vw - 64px, 1480px);
+}
+.large > .popup {
+  width: var(--large-width);
+  max-width: none;
+  height: calc(100dvh - 64px);
+  max-height: none;
+}
+.large .foot {
+  grid-template-columns: var(--large-side);
+  justify-content: end;
+}
+/* A message takes the free place beside the buttons. */
+:root:has(.large > .popup[data-open]) {
+  --action-side: calc((100vw - var(--large-width)) / 2 + var(--large-side) + var(--gutter));
+  --action-bar: 16px;
+}
 /* Its line lies over what scrolls behind it. */
 .atSide .foot,
 .atCentre .foot {

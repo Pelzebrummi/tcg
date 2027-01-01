@@ -58,25 +58,25 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
   return (
     <>
       <div className={css.form} inert={isSaving}>
-        <div className={css.card}>
-          <Compare
-            photo={photo}
-            card={{ game: print.game, image: variant?.image ?? print.image }}
-            name={cardName(print)}
-            cardRef={picture}
-            belowPhoto={discard}
-            belowCard={
-              onWrong && (
-                <Button kind="plain" onClick={onWrong}>
-                  Nicht die richtige?
-                </Button>
-              )
-            }
-          />
+        <Compare
+          photo={photo}
+          card={{ game: print.game, image: variant?.image ?? print.image }}
+          name={cardName(print)}
+          cardRef={picture}
+          belowPhoto={discard}
+          belowCard={
+            onWrong && (
+              <Button kind="plain" onClick={onWrong}>
+                Nicht die richtige?
+              </Button>
+            )
+          }
+        />
+        <div className={css.details}>
           <CardLines card={print} lang={draft.lang} owned={print.owned} />
+          <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
+          <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
         </div>
-        <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
-        <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
       </div>
       <SheetFooter>
         <SaveBar market={variant?.price} entry={draft}>

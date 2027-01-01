@@ -44,16 +44,19 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
       <ConfirmForm photo={photo} request={request} known={known} isNext={isNext} discard={discard} onWrong={onWrong} />
     );
   };
-  const head = (text: string, action?: ReactNode) => (
-    <PhotoHead photo={photo} text={text}>
-      {action}
-      {discard}
-    </PhotoHead>
+  /** The photo with what to do now, and the cards or fields for it below or, on the desktop, beside it. */
+  const beside = (text: string, content: ReactNode, action?: ReactNode) => (
+    <div className={css.beside}>
+      <PhotoHead photo={photo} text={text}>
+        {action}
+        {discard}
+      </PhotoHead>
+      <div className={css.content}>{content}</div>
+    </div>
   );
   const choose = (from: typeof candidates, text: string) => (
     <>
-      {head(text)}
-      <Candidates candidates={from} lang={lang} onPick={pick} />
+      {beside(text, <Candidates candidates={from} lang={lang} onPick={pick} />)}
       <SheetFooter>
         <Button wide onClick={search}>
           Andere Karte suchen
@@ -61,22 +64,13 @@ export const PhotoPage = ({ sheet, page: { page, card, isNext = false }, photo, 
       </SheetFooter>
     </>
   );
-  const find = (text: string, action?: ReactNode) => (
-    <>
-      {head(text, action)}
-      <SearchPage id={id} onPick={pick} onManual={() => open({ page: 'manual' })} />
-    </>
-  );
+  const find = (text: string, action?: ReactNode) =>
+    beside(text, <SearchPage id={id} onPick={pick} onManual={() => open({ page: 'manual' })} />, action);
 
   const content = () => {
     if (card) return confirm(card);
     if (page === 'manual')
-      return (
-        <>
-          {head('Trage ein, was auf der Karte steht. Nur der Name ist nötig.')}
-          <ManualPage id={id} />
-        </>
-      );
+      return beside('Trage ein, was auf der Karte steht. Nur der Name ist nötig.', <ManualPage id={id} />);
     if (page === 'search') return find('Suche die Karte nach Name, Set oder Nummer.');
     const [best, ...others] = candidates;
     if (page === 'candidates') return choose(others, 'Diese Karten sehen ähnlich aus. Ist die richtige dabei?');

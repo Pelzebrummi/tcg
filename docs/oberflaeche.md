@@ -36,7 +36,7 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `form` | `goToNextField`, `goToProblem` | Eingabetaste springt ins nächste leere Feld, nach einem Fehler steht der Cursor im falschen Feld |
 | `Button` | `Button`, `IconButton` | Pro Ansicht höchstens ein `primary` |
 | `Chip` | `Chip`, `Chips` | Filter und schnelle Auswahl |
-| `Sheet` | `Sheet`, `SheetFooter`, `useCloseSheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte; `SheetFooter` hält den Hauptknopf sichtbar |
+| `Sheet` | `Sheet`, `SheetFooter`, `useCloseSheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte, mit `shape="large"` fast so groß wie das Fenster, wo man genau hinsehen muss: links das Bild, rechts in `--large-side` die Angaben; `SheetFooter` hält den Hauptknopf sichtbar |
 | `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage, auch über Strg+Z. Unter dem Zeiger oder mit dem Fokus bleibt sie stehen, mit `stays` am Desktop eine Minute |
 | `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
 | `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte. Ein großes zeigt zuerst das kleine aus der Liste und behält es ohne Verbindung. Eine Karte im Querformat trägt `data-landscape`: In Listen liegt sie in der Mitte ihres Platzes, um eine große nimmt der Platz mit `:has([data-landscape])` ihre Form an |
@@ -196,7 +196,8 @@ die Wischgeste vom linken Rand immer genau das Oberste.
   wächst.
 - Ist auf dem Telefon ein Blatt offen, kommen Meldungen von oben und nehmen den Platz seines Titels zwischen „Zurück“
   und „Schließen“ ein, denn unten lägen sie auf Zeilen und Knöpfen. Außer ihrem Knopf lassen sie dort alles durch, damit
-  man das Blatt am Titel nach unten ziehen kann. Am Desktop stehen sie neben dem Blatt. Beides bringt `Sheet` mit.
+  man das Blatt am Titel nach unten ziehen kann. Am Desktop stehen sie neben dem Blatt, in einem
+  großen links neben dessen Knöpfen. Beides bringt `Sheet` mit.
 
 ### Große Schrift
 

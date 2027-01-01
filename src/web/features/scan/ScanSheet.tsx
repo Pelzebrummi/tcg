@@ -42,7 +42,7 @@ export const ScanSheet = ({ sheet, photos, goesOn }: ScanSheetProps) => {
     return (!card && last?.id === id && STAGES[last.stage]) || 'Neue Karte';
   };
   return (
-    <Sheet sheet={sheet} title={titleOf} tall>
+    <Sheet sheet={sheet} title={titleOf} shape="large" tall>
       {(page) => (
         <>
           {page.id === undefined && <WaitingList photos={photos} onOpen={(id) => sheet.open({ id })} />}

@@ -1,10 +1,19 @@
-.form {
+.form,
+.details {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.form {
+  gap: 6px;
+}
+.details {
   gap: 18px;
 }
-.card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+
+@media (min-width: 1024px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr) var(--large-side);
+    gap: 32px;
+  }
 }

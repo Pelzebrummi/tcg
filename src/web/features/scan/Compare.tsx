@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { useWide } from '../../app/screen.ts';
 import { CardPicture } from '../../ui/CardPicture.tsx';
 import css from './Compare.module.css';
 import { PhotoPicture } from './PhotoPicture.tsx';
@@ -16,17 +17,20 @@ export interface CompareProps {
 }
 
 /** The own photo and the card that was found side by side, so that a wrong one is noticed. */
-export const Compare = ({ photo, card, name, belowPhoto, belowCard, cardRef }: CompareProps) => (
-  <div className={css.compare}>
-    <div className={css.side}>
-      <PhotoPicture src={photo.picture} alt="Dein Foto" />
-      {belowPhoto}
-    </div>
-    <div className={css.side}>
-      <div ref={cardRef}>
-        <CardPicture game={card?.game ?? ''} image={card?.image ?? null} name={name} width={168} eager />
+export const Compare = ({ photo, card, name, belowPhoto, belowCard, cardRef }: CompareProps) => {
+  const wide = useWide();
+  return (
+    <div className={css.compare}>
+      <div className={css.side}>
+        <PhotoPicture src={photo.picture} alt="Dein Foto" />
+        {belowPhoto}
       </div>
-      {belowCard}
+      <div className={css.side}>
+        <div ref={cardRef}>
+          <CardPicture game={card?.game ?? ''} image={card?.image ?? null} name={name} width={wide ? 480 : 168} eager />
+        </div>
+        {belowCard}
+      </div>
     </div>
-  </div>
-);
+  );
+};

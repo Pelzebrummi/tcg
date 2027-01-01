@@ -10,3 +10,16 @@
   text-align: center;
   text-wrap: pretty;
 }
+
+/* Everything stays where it is when the result arrives. */
+@media (min-width: 1024px) {
+  .pending {
+    grid-template-columns: minmax(0, 1fr) var(--large-side);
+    gap: 32px;
+  }
+  .text {
+    max-width: none;
+    margin: 0;
+    text-align: left;
+  }
+}

@@ -1,7 +1,14 @@
-.page {
+.page,
+.beside,
+.content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+}
+.content {
+  align-content: start;
+}
+.page {
   /* The room above the content of a sheet. */
   scroll-margin-top: 4px;
   outline: none;
@@ -21,5 +28,12 @@
   from {
     opacity: 0;
     transform: translateX(36px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .beside {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 32px;
   }
 }

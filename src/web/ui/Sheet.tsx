@@ -16,8 +16,11 @@ export interface SheetProps<T> {
   /** From useSheet(). Opening adds a step to the browser history, so the back gesture closes the sheet. */
   sheet: SheetControl<T>;
   title: string | ((data: T) => string);
-  /** panel: beside the content on the desktop. dialog: in the middle, for short questions. */
-  shape?: 'panel' | 'dialog';
+  /**
+   * panel: beside the content on the desktop. dialog: in the middle, for short questions. large: in the middle and
+   * almost as large as the window, for something one has to look at closely.
+   */
+  shape?: 'panel' | 'dialog' | 'large';
   /** The sheet always takes the whole height on the phone, for example when its content changes while typing. */
   tall?: boolean;
   children: ReactNode | ((data: T) => ReactNode);
@@ -155,7 +158,13 @@ export const Sheet = <T,>({ sheet, title, shape = 'panel', tall, children }: She
         <Drawer.Portal>
           {/* A question above a sheet dims the sheet, too. */}
           <Drawer.Backdrop className={css.backdrop} forceRender />
-          <Drawer.Viewport className={cx(css.viewport, wide && (sideways ? css.atSide : css.atCentre))}>
+          <Drawer.Viewport
+            className={cx(
+              css.viewport,
+              wide && (sideways ? css.atSide : css.atCentre),
+              wide && shape === 'large' && css.large,
+            )}
+          >
             <Drawer.Popup className={cx(css.popup, tall && css.tall)} finalFocus={() => focusAfter(last.before)}>
               {!wide && <div className={css.grabber} aria-hidden />}
               {/* Opened again while it still slides out, the sheet must not go on with what was there before. */}
