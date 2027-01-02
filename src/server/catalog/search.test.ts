@@ -165,6 +165,22 @@ describe('sealed products', () => {
     expect(found('optimale ordnung')).toEqual([...cards, DISPLAY, BOX, ENGLISH_BOX]);
     expect(found('por')).toEqual([...cards, DISPLAY, BOX, ENGLISH_BOX]);
   });
+  test('stay behind the cards of a set they are called after, also in another set', () => {
+    const [own, other] = ['products/6003/de', 'products/6004/de'];
+    const cards = ['german/reprints/8', 'spanish/reprints/8'];
+    expect(found('nachdrucke')).toEqual(['german/reprints/7', ...cards, 'spanish/reprints/151', own, other]);
+    expect(found('nachdrucke ditto')).toEqual([...cards, own, other]);
+  });
+  test('come first when a word says that one is wanted', () => {
+    const [own, other] = ['products/6003/de', 'products/6004/de'];
+    expect(found('nachdrucke tin')).toEqual([own, other]);
+    expect(found('nachdrucke mini-tin')).toEqual([own]);
+    // Without the word a card comes first, and a product that needs no name of a set before the cards that do.
+    expect(found('ditto')).toEqual(['german/reprints/8', 'spanish/reprints/8', own, other]);
+    expect(found('por box')).toEqual(['products/5002/de', 'products/5001/de', 'products/5001/en']);
+    // 151 is a set then, not the number of a card.
+    expect(found('151 box')).toEqual(['products/6002/de', 'products/6001/de', 'spanish/reprints/151']);
+  });
   test('come first when the text is exactly their name', () => {
     expect(found('Optimale Ordnung Top-Trainer-Box')[0]).toBe(BOX);
     expect(found('Perfect Order Elite Trainer Box')[0]).toBe(ENGLISH_BOX);

@@ -66,7 +66,8 @@ export const writeProducts = (
   const pairs = pair(market, offers);
   const taken = new Set(pairs.values());
   const written = new Set(homes.filter((home) => home.written).map(({ set }) => set.key));
-  const only = offers.filter((offer) => !taken.has(offer));
+  // A name that says nothing may be a card TCGplayer knows nothing else about yet.
+  const only = offers.filter((offer) => !taken.has(offer) && productType('', offer.name) !== 'other');
   for (const { product, offer } of [
     ...market.map((product) => ({ product, offer: pairs.get(product.id) })),
     ...only.map((offer) => ({ product: null, offer })),

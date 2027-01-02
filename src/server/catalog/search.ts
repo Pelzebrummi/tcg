@@ -1,5 +1,6 @@
 import type { SearchResult } from '#shared/api.ts';
 import { dayOf } from '#shared/days.ts';
+import { isProductWord } from '#shared/products.ts';
 import { fold, numberSort, shortNumber, splitNumber } from '#shared/text.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
@@ -72,9 +73,14 @@ const byNumber = (db: Db, word: string): [id: number, exact: number][] => {
     .all(...spelled, ...spelled, ...digits, ...(start ? [start.length, start] : [])) as [number, number][];
 };
 
-/** Single letters and plain numbers must be a whole word of the set's name, or they would fit nearly every set. */
+/**
+ * Single letters and plain numbers must be a whole word of the set's name, or they would fit nearly every set. So must
+ * a word like Tin, which is a part of Destinos.
+ */
 const inSetName = (set: IndexedSet, word: string): boolean =>
-  word.length >= 3 && !/^\d+$/.test(word) ? set.names.some((name) => name.includes(word)) : set.words.has(word);
+  word.length >= 3 && !/^\d+$/.test(word) && !isProductWord(word)
+    ? set.names.some((name) => name.includes(word))
+    : set.words.has(word);
 
 interface Terms {
   words: string[];
@@ -108,8 +114,9 @@ const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlySe
 
 /**
  * All matching prints, best first. Every word must fit a name, the number, or the code or name of the set.
- * Exact numbers and names come first, then matches that need the set's name last, within that cards before products, the
- * preferred language or the one behind the code, then the newest set, and there the shortest name of a type of product.
+ * Exact numbers and names come first, then matches that need the set's name last, within that cards before products or
+ * the other way round when a word asks for a product, the preferred language or the one behind the code, then the newest
+ * set, and there the shortest name of a type of product.
  */
 const findIds = (
   { db, games }: Pick<AppContext, 'db' | 'games'>,
@@ -128,6 +135,7 @@ const findIds = (
 
   const size = Math.max(0, index.maxId - index.minId + 1);
   const all = 2 ** words.length - 1;
+  const isProductWanted = words.some((word) => word.split('-').some(isProductWord));
   /** Bit i: the print itself fits word i. */
   const fits = new Uint8Array(size);
   const exact = new Uint8Array(size);
@@ -135,10 +143,16 @@ const findIds = (
     for (const id of byName(db, word, codes.has(word))) fits[id - index.minId]! |= 1 << i;
     for (const [id, same] of byNumber(db, word)) {
       fits[id - index.minId]! |= 1 << i;
-      exact[id - index.minId]! += same;
+      // "151 Tin" means the set, not a card with that number.
+      if (!isProductWanted) exact[id - index.minId]! += same;
     }
   });
   for (const id of byWholeName(db, names)) exact[id - index.minId]!++;
+  /** Bit i: word i is in the name of any set. */
+  const inSets = words.reduce(
+    (mask, word, i) => (index.sets.some((set) => inSetName(set, word)) ? mask | (1 << i) : mask),
+    0,
+  );
 
   const ranks: number[][] = [];
   for (const set of index.sets) {
@@ -156,16 +170,17 @@ const findIds = (
       if (kind && kind !== which) continue;
       const isProduct = which === 'product';
       for (const id of ids) {
-        // A product is called after its set. That alone must not bring every box before the cards.
-        const own = (isProduct ? fits[id - index.minId]! & ~named : fits[id - index.minId]!) | code;
-        if ((own | named) !== all) continue;
+        const fit = fits[id - index.minId]!;
+        if ((fit | code | named) !== all) continue;
+        // Products are called after a set, often after another than their own. That alone must not bring them to the front.
+        const own = (isProduct && !isProductWanted ? fit & ~inSets : fit) | code;
         const langs = langsOf(index, set, id);
         if (lang && !langs.includes(lang)) continue;
         const foreign = words.length > 0 && !langs.includes(printed.get(set.game) ?? preferred[set.game] ?? '');
         const rank =
           (words.length + 1 - exact[id - index.minId]!) * 8 +
           (own === all ? 0 : 4) +
-          (isProduct ? 2 : 0) +
+          (isProduct === isProductWanted ? 0 : 2) +
           (foreign ? 1 : 0);
         ranks[rank] ??= [];
         ranks[rank].push(id);

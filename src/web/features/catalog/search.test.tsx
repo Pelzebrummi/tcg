@@ -5,10 +5,12 @@ import type { JobState, Status } from '#shared/api.ts';
 import type { PrintSummary } from '#shared/card.ts';
 import type { GameMeta } from '#shared/game.ts';
 import { SAMPLE_GAMES } from '#shared/report/sample.ts';
-import { type Call, fakeServer, refusal, sampleBox, samplePrint, show } from '../../testing.tsx';
+import { useKept } from '../../app/screen.ts';
+import { type Call, fakeServer, refusal, sampleBox, samplePrint, setCollection, show } from '../../testing.tsx';
 import { SearchBox } from './SearchBox.tsx';
 import { SearchResults } from './SearchResults.tsx';
-import { useCardSearch } from './search.ts';
+import SearchScreen from './SearchScreen.tsx';
+import { type SearchWish, useCardSearch } from './search.ts';
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -27,6 +29,15 @@ const Search = ({ onPick = () => {} }: { onPick?: (print: PrintSummary) => void 
       <SearchBox search={search} />
       <SearchResults search={search} onPick={onPick} otherwise={<button type="button">Selbst eintragen</button>} />
     </>
+  );
+};
+/** Leaves something behind for the search screen that is shown in its place. */
+const KeepingScreen = ({ wish }: { wish: Partial<SearchWish> }) => {
+  const [, keep] = useKept<Partial<SearchWish>>('search', {});
+  return (
+    <button type="button" onClick={() => keep(wish)}>
+      Merken
+    </button>
   );
 };
 const SEARCH = 'GET /api/catalog/search';
@@ -94,6 +105,16 @@ test('what was not found has the name of what was searched for', async () => {
   expect(text.textContent).not.toContain('Nummer');
   await user.clear(screen.getByPlaceholderText('Name, Set oder Nummer'));
   expect(await screen.findByText('Dafür gibt es im Katalog noch keine Produkte.')).toBeTruthy();
+});
+
+test('a search kept by the version before an update still works without what has been added since', async () => {
+  fakeServer({ [SEARCH]: { prints: [], next: null } });
+  setCollection([]);
+  const before = show(<KeepingScreen wish={{ q: 'xyz', game: '', lang: '', set: '' }} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Merken' }));
+  before.unmount();
+  show(<SearchScreen />);
+  expect(await screen.findByText(/^Zu „xyz“ gibt es im Katalog nichts\./)).toBeTruthy();
 });
 
 test('a card printed in several languages carries the one that was chosen', async () => {

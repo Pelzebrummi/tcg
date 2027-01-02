@@ -30,7 +30,7 @@ const card = ({ id, number, name, rarity = 'C', type = 'Unit', more = {} }: Card
   productId: id,
   name,
   imageCount: 1,
-  extendedData: Object.entries(number ? { Number: number, Rarity: rarity, CardType: type, ...more } : {}).map(
+  extendedData: Object.entries(number ? { Number: number, Rarity: rarity, CardType: type, ...more } : more).map(
     ([key, value]) => ({ name: key, value }),
   ),
 });
@@ -43,6 +43,9 @@ interface Sealed {
   expansion: number;
   category?: string;
 }
+/** Groups that came out later than the rest. TCGplayer names the newest group first. */
+const LATER: Record<number, string> = { 24927: '2026-11-01' };
+
 /** Cardmarket sells sets of singles in the same list. */
 const NO_PRODUCTS: Sealed[] = [{ id: 907079, name: 'Main Set', expansion: 6714, category: 'CPK Set' }];
 
@@ -54,12 +57,15 @@ const source = (
 ) => {
   const answers: Record<string, unknown> = {
     'https://tcgcsv.com/tcgplayer/92/groups': envelope(
-      Object.keys(groups).map((id) => ({
-        groupId: Number(id),
-        name: `Group ${id}`,
-        abbreviation: '',
-        publishedOn: '2026-09-10T00:00:00',
-      })),
+      Object.keys(groups)
+        .map(Number)
+        .sort((a, b) => (LATER[b] ?? '').localeCompare(LATER[a] ?? ''))
+        .map((id) => ({
+          groupId: id,
+          name: `Group ${id}`,
+          abbreviation: '',
+          publishedOn: `${LATER[id] ?? '2026-09-10'}T00:00:00`,
+        })),
     ),
     'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_23.json': {
       version: 1,
@@ -209,6 +215,12 @@ describe('a print', () => {
         .map((row) => row.key)
         .sort(),
     ).toEqual(['cyberpunk/JDG-WNC/promo/001', 'cyberpunk/NCB01-WNC/promo/037', 'cyberpunk/NCS01-WNC/promo/005']);
+  });
+
+  test('of a later group leaves its set the release day of the first card', async () => {
+    const moth = { id: 1, number: '001', name: 'Moth' };
+    await run({ 24884: [moth], 24927: [{ id: 2, number: '037', name: 'Kestrel' }] }, kestrelMarket);
+    expect(print('cyberpunk/NCB01-WNC/promo/037')!.released).toBe('2026-09-10');
   });
 
   test('is corrected by overrides.json', async () => {
@@ -430,6 +442,17 @@ describe('sealed products', () => {
       { key: 'cyberpunk/products/904782', product: 'deck', set_key: 'cyberpunk/products', set_name: 'Sonderprodukte' },
       { key: 'cyberpunk/products/930001', product: 'display', set_key: 'cyberpunk/products', langs: 'en', image: null },
     ]);
+  });
+
+  test('are not the cards TCGplayer announces before it knows their number', async () => {
+    const announced: Card[] = [
+      { id: 80, name: 'Moth - Booster Junkie', more: { Rarity: 'E' } },
+      { id: 81, name: 'Kestrel - Box Kicker', more: { CardType: 'Legend' } },
+      { id: 82, name: 'Neon Courier' },
+    ];
+    await run({ [BETA]: [...offers, ...announced] }, kestrelMarket, [box]);
+    expect(products().map(({ key }) => key)).toEqual(['cyberpunk/products/904791', 'cyberpunk/products/tcg-714347']);
+    expect(prints()).toHaveLength(3);
   });
 
   test('of a group nobody has sorted yet stay with its cards', async () => {

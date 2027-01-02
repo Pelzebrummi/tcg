@@ -236,6 +236,7 @@ test('an import whose process is killed leaves the old catalogue', async () => {
        download: async () => ${JSON.stringify(path.join(dir, 'dataset.zip'))},
        progress: () => {},
        note: () => {},
+       incomplete: () => {},
      };
      let prints = 0;
      await importCatalog(openCatalogDb(${JSON.stringify(path.join(dir, 'catalog.db'))}), 'pokemon', 1, (out) =>

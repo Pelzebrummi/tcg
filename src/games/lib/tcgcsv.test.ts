@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { SourceError } from '#server/net.ts';
 import { tcgcsvClient } from './tcgcsv.ts';
 import { fakeSource } from './testing.ts';
 
@@ -74,6 +75,14 @@ test('lists what a group sells without prices, and says when that last changed',
     { id: 12, name: 'Booster Box', hasImage: true, attributes: new Map() },
   ]);
   expect(json.mock.calls).toEqual([[`${URL}/1/products`, changed]]);
+});
+
+test('a group without a list of its own sells nothing, but any other failure is one', async () => {
+  const group = { id: 1, name: 'Night Market', code: null, released: null, changed: null };
+  const source = fakeSource({});
+  expect(await tcgcsvClient(source, 92).items(group)).toEqual([]);
+  vi.spyOn(source, 'json').mockRejectedValue(new SourceError('tcgcsv.com antwortet mit Fehler 503.', 503));
+  await expect(tcgcsvClient(source, 92).items(group)).rejects.toThrow('503');
 });
 
 test('fails instead of delivering half of a group', async () => {

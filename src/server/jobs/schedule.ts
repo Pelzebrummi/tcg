@@ -37,10 +37,13 @@ const dueJobs = ({ db, games, paths, jobs, now }: AppContext, day: Day, isStart:
   if (failed.has('fingerprints')) due.push('fingerprints');
   for (const { meta, prices, catalog: source } of games) {
     const catalog = readCatalogInfo(db, meta.id);
+    const revision = `${source.revision}/`;
+    // What the last import had to leave out is hopefully back the next day.
+    const days = catalog?.version === revision ? 1 : CATALOG_DAYS;
     // Another revision: an update of the app makes something else of the same source. Nobody has to ask the source.
-    if (!catalog?.version.startsWith(`${source.revision}/`) || countPrints(db, meta.id) === 0) {
+    if (!catalog?.version.startsWith(revision) || countPrints(db, meta.id) === 0) {
       catalogs.push(`catalog:${meta.id}`);
-    } else if (catalog.checked > today || daysBetween(catalog.checked, day) >= CATALOG_DAYS) {
+    } else if (catalog.checked > today || daysBetween(catalog.checked, day) >= days) {
       outdated.push(`catalog:${meta.id}`);
     }
     const priceDay = readPricesInfo(db, meta.id)?.day ?? '';

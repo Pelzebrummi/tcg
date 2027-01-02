@@ -377,6 +377,29 @@ describe('catalog.db', () => {
     db.close();
   });
 
+  test('lets a handful of products shrink, because the shops drop some now and then', async () => {
+    const db = openCatalogDb(p.catalogDb);
+    const withTins = (count: number) => async (out: CatalogWriter) => {
+      await oneCard()(out);
+      for (let id = 1; id <= count; id++) {
+        const variants = [{ key: 'product', label: 'Tin' }];
+        out.print({
+          key: `pokemon/tin/${id}`,
+          setKey: 'pokemon/x',
+          product: 'tin',
+          langs: ['de'],
+          name: `Tin ${id}`,
+          variants,
+        });
+      }
+    };
+    await importCatalog(db, 'pokemon', 1, withTins(20));
+    expect(await importCatalog(db, 'pokemon', 1, withTins(10))).toMatchObject({ products: 10 });
+    await importCatalog(db, 'pokemon', 1, withTins(100));
+    await expect(importCatalog(db, 'pokemon', 1, withTins(79))).rejects.toThrow('nur 79 statt bisher 100 Produkte');
+    db.close();
+  });
+
   test('from before there were products keeps its cards until the next import', async () => {
     const old = openCatalogDb(p.catalogDb);
     await importCatalog(old, 'pokemon', 1, pokemonSample);
@@ -393,6 +416,37 @@ describe('catalog.db', () => {
     expect(db.prepare('SELECT count(*) FROM print WHERE product IS NULL').pluck().get()).toBe(6);
     expect(readCatalogInfo(db, 'pokemon')).toEqual(info);
     expect(await importCatalog(db, 'pokemon', 1, withProducts)).toMatchObject({ prints: 6, products: 3 });
+    db.close();
+  });
+
+  test('from before there were products forgets that a box was worth the least possible price', async () => {
+    const old = openCatalogDb(p.catalogDb);
+    await importCatalog(old, 'pokemon', 1, pokemonSample);
+    const put = old.prepare(
+      `INSERT INTO price (source, product, sub, day, trend, avg7, avg, value, value_day)
+       VALUES (:source, :product, '', '2027-01-02', :trend, :avg7, :avg, :value, '2027-01-01')`,
+    );
+    const slip = { source: 'cardmarket', trend: 2, avg7: null, avg: null, value: 2 };
+    put.run({ ...slip, product: 1, avg: 5750 });
+    put.run({ ...slip, product: 2 });
+    put.run({ ...slip, product: 3, avg: 5750, value: 6000 });
+    put.run({ ...slip, product: 4, avg7: 2, avg: 2 });
+    put.run({ ...slip, product: 5, source: 'tcgplayer' });
+    old.exec(`
+      DROP INDEX print_product;
+      ALTER TABLE print DROP COLUMN product;
+      ALTER TABLE card_set DROP COLUMN products;
+      UPDATE meta SET value = '2' WHERE key = 'cards-version';
+    `);
+    old.close();
+    const db = openCatalogDb(p.catalogDb);
+    expect(db.prepare('SELECT product, value, value_day FROM price ORDER BY product').raw().all()).toEqual([
+      [1, 5750, '2027-01-02'],
+      [2, null, null],
+      [3, 6000, '2027-01-01'],
+      [4, 2, '2027-01-01'],
+      [5, 2, '2027-01-01'],
+    ]);
     db.close();
   });
 

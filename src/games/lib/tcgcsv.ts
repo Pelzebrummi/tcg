@@ -1,3 +1,4 @@
+import { SourceError } from '#server/net.ts';
 import type { Day } from '#shared/days.ts';
 import { type Cents, centsOf } from '#shared/money.ts';
 import type { SourceIo } from '../types.ts';
@@ -99,7 +100,15 @@ export const tcgcsvClient = (io: Pick<SourceIo, 'text' | 'json'>, category: numb
         changed: timeOf(group.modifiedOn),
       })),
 
-    items: async (group) => (await list<RawProduct>(`${group.id}/products`, group.changed)).map(itemOf),
+    items: async (group) => {
+      try {
+        return (await list<RawProduct>(`${group.id}/products`, group.changed)).map(itemOf);
+      } catch (error) {
+        // A group that has just been emptied or dropped.
+        if (error instanceof SourceError && error.status === 404) return [];
+        throw error;
+      }
+    },
 
     products: async (group) => {
       const products = await list<RawProduct>(`${group}/products`);

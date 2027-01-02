@@ -12,8 +12,8 @@ const megabytes = (bytes: number): string => (bytes / 1e6).toFixed(0);
 /** How much of the whole work a download is, so the bar does not stand still meanwhile. */
 const DOWNLOAD = 0.1;
 
-/** The outside world as a catalogue module sees it. */
-export const createSourceIo = (work: Work): SourceIo => {
+/** The outside world as a catalogue module sees it. `onIncomplete` learns that it had to leave something out. */
+export const createSourceIo = (work: Work, onIncomplete: () => void = () => {}): SourceIo => {
   const { net, dir, signal, events } = work;
   const copies = createCopies(work);
   let part = 0;
@@ -57,6 +57,10 @@ export const createSourceIo = (work: Work): SourceIo => {
       events.progress(value, message);
     },
     note: events.note,
+    incomplete: (message) => {
+      onIncomplete();
+      events.note(`${message} Kartei versucht es morgen wieder.`);
+    },
     previousPrices: (under) => {
       // The import has already emptied the tables on its own connection; another one still sees the last state.
       const reader = new BetterSqlite3(work.catalogFile, { readonly: true });

@@ -70,6 +70,28 @@ test('imports the same version again after a change of the module', async () => 
   expect((await runCatalog(work)).changed).toBe(true);
 });
 
+test('imports the same version again after an import that had to leave something out', async () => {
+  const whole = load;
+  load = async (io, out) => {
+    io.incomplete('TCGplayer war nicht erreichbar.');
+    await pokemonSample(out);
+  };
+  mkdirSync(work.dir, { recursive: true });
+  const big = path.join(work.dir, 'data.zip');
+  writeFileSync(big, Buffer.alloc(6_000_000));
+  expect((await runCatalog(work)).changed).toBe(true);
+  expect(readCatalogInfo(work.db, 'pokemon')?.notes).toEqual([
+    'TCGplayer war nicht erreichbar. Kartei versucht es morgen wieder.',
+  ]);
+  expect(existsSync(big)).toBe(true);
+
+  load = whole;
+  expect((await runCatalog(work)).changed).toBe(true);
+  expect(readCatalogInfo(work.db, 'pokemon')?.notes).toEqual(['Unbekannte Edition 6899.']);
+  expect(existsSync(big)).toBe(false);
+  expect((await runCatalog(work)).changed).toBe(false);
+});
+
 test('keeps catalogue, version and downloads when the import fails', async () => {
   await runCatalog(work);
   version = 'v2';

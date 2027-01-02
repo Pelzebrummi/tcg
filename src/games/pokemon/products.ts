@@ -140,7 +140,7 @@ const readListings = async (io: SourceIo, offered: ReadonlyMap<number, number>):
     return { groups, offers, near };
   } catch (error) {
     if (io.signal.aborted) throw error;
-    io.note('TCGplayer war nicht erreichbar. Neue Produkte haben noch kein Bild.');
+    io.incomplete('TCGplayer war nicht erreichbar. Neue Produkte haben noch kein Bild.');
     return null;
   }
 };

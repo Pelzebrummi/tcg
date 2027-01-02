@@ -64,7 +64,10 @@ const middle = (raw: RawPrice): Valued => {
   const flags: PriceFlag[] = seen.at(-1)! > 2 * a ? ['thin'] : [];
   if (c !== undefined) return { value: b!, flags };
   if (b !== undefined) return { value: b > 3 * a ? a : Math.round((a + b) / 2), flags };
-  return { value: a, flags };
+  if (!known(raw.avg)) return { value: a, flags };
+  // Sealed products come without averages of 7 and 30 days. Only the overall one shows when their trend has slipped.
+  const isFar = Math.max(a, raw.avg) > 2 * Math.min(a, raw.avg);
+  return { value: raw.avg > 5 * a ? raw.avg : a, flags: isFar ? ['thin'] : [] };
 };
 
 /**

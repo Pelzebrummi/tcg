@@ -23,19 +23,18 @@ export const runCatalog = async (work: Work): Promise<WorkResult> => {
   const game = module.meta.id;
   const today = dayOf(work.now());
   const notes: string[] = [];
-  const io = createSourceIo({
-    ...work,
-    events: {
-      ...events,
-      note: (message) => {
-        notes.push(message);
-        events.note(message);
-      },
-    },
+  let isComplete = true;
+  const note = (message: string) => {
+    notes.push(message);
+    events.note(message);
+  };
+  const io = createSourceIo({ ...work, events: { ...events, note } }, () => {
+    isComplete = false;
   });
 
   io.progress(0, 'Katalog wird geprüft');
-  const version = `${module.catalog.revision}/${await module.catalog.version(io)}`;
+  const revision = `${module.catalog.revision}/`;
+  const version = `${revision}${await module.catalog.version(io)}`;
   const known = readCatalogInfo(db, game);
   if (known?.version === version && countPrints(db, game) > 0) {
     writeCatalogInfo(db, game, { ...known, checked: today });
@@ -50,7 +49,7 @@ export const runCatalog = async (work: Work): Promise<WorkResult> => {
       },
     }),
   );
-  writeCatalogInfo(db, game, { version, day: today, checked: today, notes });
-  removeBigFiles(work.dir);
+  writeCatalogInfo(db, game, { version: isComplete ? version : revision, day: today, checked: today, notes });
+  if (isComplete) removeBigFiles(work.dir);
   return { changed: true, message: `${piecesText({ cards: prints, products })} aus ${sets} Sets übernommen.` };
 };

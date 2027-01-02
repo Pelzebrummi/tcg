@@ -133,7 +133,11 @@ export const EntryForm = ({
   const isOwnPriceFirst = needsOwnPrice(value) && !withoutOwnPrice;
   const changeCondition = (condition: Condition) => {
     // The field for the price goes elsewhere then, and starts again with the last amount that was one.
-    if (needsOwnPrice({ condition }) !== needsOwnPrice(value)) report('ownPrice')(true);
+    if (needsOwnPrice({ condition }) !== needsOwnPrice(value)) {
+      report('ownPrice')(true);
+      // It still counts, so it must not disappear among the details.
+      if (value.ownPrice !== null && !needsOwnPrice({ condition })) setOpen(true);
+    }
     onChange({ condition });
   };
   const ownPrice = !withoutOwnPrice && (
@@ -164,7 +168,14 @@ export const EntryForm = ({
           onChange={(variantKey) => onChange({ variantKey })}
         />
       )}
-      {product && <ProductConditions value={value.condition} onChange={changeCondition} hasMarket={market !== null} />}
+      {product && (
+        <ProductConditions
+          value={value.condition}
+          onChange={changeCondition}
+          hasMarket={market !== null}
+          hasOwnPrice={value.ownPrice !== null}
+        />
+      )}
       {(!product || !withoutQuantity || isOwnPriceFirst) && (
         <Fields>
           {!product && (

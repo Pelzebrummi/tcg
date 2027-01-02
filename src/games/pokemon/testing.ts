@@ -343,7 +343,7 @@ export const sampleSource = (
     previous?: Map<string, PriceRef>;
     signal?: AbortSignal;
   } = {},
-): SourceIo & { notes: string[] } => {
+): SourceIo & { notes: string[]; gaps: string[] } => {
   const file = path.join(dir, 'dataset.zip');
   writeFileSync(file, sampleZip(files));
   return Object.assign(

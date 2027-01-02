@@ -1,0 +1,4 @@
+/* On a line of its own, so that nothing below moves when it changes while a price is typed. */
+.effect {
+  display: block;
+}

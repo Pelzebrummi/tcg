@@ -76,5 +76,8 @@ export const useCardSearch = (start: Partial<SearchWish> = {}): CardSearch =>
   useResults(...useState<SearchWish>({ ...ANYTHING, ...start }));
 
 /** The same for a screen of its own: what was typed is still there after going back to it. */
-export const useKeptCardSearch = (start: Partial<SearchWish> = {}): CardSearch =>
-  useResults(...useKept<SearchWish>('search', { ...ANYTHING, ...start }));
+export const useKeptCardSearch = (start: Partial<SearchWish> = {}): CardSearch => {
+  const [kept, setWish] = useKept<SearchWish>('search', { ...ANYTHING, ...start });
+  // The version before an update may have kept it, without what has been added since.
+  return useResults({ ...ANYTHING, ...kept }, setWish);
+};

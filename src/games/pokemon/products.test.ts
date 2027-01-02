@@ -22,11 +22,11 @@ afterEach(() => {
   rmSync(dir, { recursive: true });
 });
 
-/** Runs a real import after the one before and returns the messages for the owner. */
+/** Runs a real import after the one before and returns the messages for the owner, and those about what is missing. */
 const run = async (
   shops: SampleShops = sampleShops(),
   { files = sampleFiles(), without = '' }: { files?: ReturnType<typeof sampleFiles>; without?: string } = {},
-): Promise<string[]> => {
+): Promise<{ notes: string[]; gaps: string[] }> => {
   const answers = Object.entries(shopAnswers(shops)).filter(([url]) => !without || !url.includes(without));
   const source = sampleSource(dir, {
     files,
@@ -34,7 +34,8 @@ const run = async (
     previous: readPriceRefs(db, 'pokemon'),
   });
   await importCatalog(db, 'pokemon', 1, (out) => catalog.load(source, out));
-  return source.notes;
+  const { notes, gaps } = source;
+  return { notes, gaps };
 };
 
 const product = (key: string): Record<string, unknown> => {
@@ -91,7 +92,7 @@ const withSet = (name: string, expansion: number, catalogs: Record<string, strin
 };
 
 test('a product is there once in every language of its set', async () => {
-  expect(await run()).toEqual([]);
+  expect(await run()).toEqual({ notes: [], gaps: [] });
   expect(places(5001)).toEqual({ de: 'german/alpha', en: 'english/alpha' });
   expect(product('5001/de')).toMatchObject({
     name: 'Erste Ordnung Top-Trainer-Box',
@@ -270,15 +271,23 @@ test('without TCGplayer the products still come, and known pictures stay', async
   await run();
   const shops = sampleShops();
   shops.sealed.push({ id: 5003, name: 'Alpha Booster', category: 'Pokémon Booster', expansion: 10 });
-  expect(await run(shops, { without: 'tcgcsv' })).toEqual([
-    'TCGplayer war nicht erreichbar. Neue Produkte haben noch kein Bild.',
-  ]);
+  expect(await run(shops, { without: 'tcgcsv' })).toEqual({
+    notes: [],
+    gaps: ['TCGplayer war nicht erreichbar. Neue Produkte haben noch kein Bild.'],
+  });
   expect(product('5001/en')).toMatchObject({ image: '655001', refs: { cardmarket: 5001, tcgplayer: 655001 } });
   expect(readPriceRefs(db, 'pokemon').get('pokemon/products/5001/en|product')?.tcgplayer).toEqual({
     product: 655001,
     sub: 'Normal',
   });
   expect(product('5003/de')).toMatchObject({ name: 'Erste Ordnung Booster', image: null, refs: { cardmarket: 5003 } });
+});
+
+test('a group TCGplayer has just dropped takes no picture from the others', async () => {
+  const shops = sampleShops();
+  shops.groups.push({ category: 3, id: 8, name: 'Gone', items: [] });
+  expect(await run(shops, { without: '/3/8/products' })).toEqual({ notes: [], gaps: [] });
+  expect(product('5001/en')).toMatchObject({ image: '655001' });
 });
 
 test.each(['products_nonsingles', 'products_singles', 'price_guide'])(

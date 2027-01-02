@@ -508,6 +508,28 @@ describe('adding a product', () => {
     expect(server.sent('POST /api/entries')[0]!.body).toMatchObject({ condition: 'OPENED', ownPrice: 3500 });
   });
 
+  test('that is sealed after all keeps a price of ones own in sight, and says that it counts', async () => {
+    const user = userEvent.setup();
+    const { save } = await open({ settings: deducting.settings });
+    const details = screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' });
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    await user.type(screen.getByLabelText('Eigener Preis'), '35');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt(?! mit).*eigenen Preis/ }));
+    expect(worth(save)).toContain('35,00\u00a0€');
+    const field = screen.getByLabelText<HTMLInputElement>('Eigener Preis');
+    expect(field.value).toBe('35,00');
+    expect(screen.queryByRole('radio', { name: /Marktpreis|Abschlag/ })).toBe(null);
+    await user.click(details);
+    // The other way round it is in sight by itself.
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    await user.clear(screen.getByLabelText('Eigener Preis'));
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt(?! mit).*Marktpreis/ }));
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(worth(save)).toContain('60,00\u00a0€');
+  });
+
   test('can be saved again after an amount that was none went away with its field', async () => {
     const user = userEvent.setup();
     const { save } = await open();

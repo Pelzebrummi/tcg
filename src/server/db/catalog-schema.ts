@@ -7,7 +7,10 @@ export const CARDS_VERSION = 3;
 const ADDED: Record<string, string> = {
   3: `ALTER TABLE card_set ADD COLUMN products INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE print ADD COLUMN product TEXT;
-      CREATE INDEX print_product ON print(set_id) WHERE product IS NOT NULL;`,
+      CREATE INDEX print_product ON print(set_id) WHERE product IS NOT NULL;
+      -- Some sealed products counted as worth the least possible price, which is no trend of theirs.
+      UPDATE price SET value = avg, value_day = iif(avg IS NULL, NULL, day)
+      WHERE source = 'cardmarket' AND value = 2 AND avg7 IS NULL AND avg30 IS NULL;`,
 };
 
 const CARDS = ['search', 'search_short', 'variant', 'print', 'card_set', 'card_text', 'moved'];

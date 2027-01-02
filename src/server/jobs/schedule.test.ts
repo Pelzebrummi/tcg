@@ -36,9 +36,9 @@ const setPrices = (day: Day) => {
   writePricesInfo(cat, 'pokemon', { day, file: null, notes: [] });
   cat.close();
 };
-const setCatalog = (day: Day) => {
+const setCatalog = (day: Day, version = '1/v1') => {
   const cat = openCatalogDb(ctx.paths.catalogDb);
-  writeCatalogInfo(cat, 'pokemon', { version: '1/v1', day, checked: day, notes: [] });
+  writeCatalogInfo(cat, 'pokemon', { version, day, checked: day, notes: [] });
   cat.close();
 };
 const setBackup = (day: Day) => writeFileSync(path.join(ctx.paths.backups, `kartei-${day}.db`), '');
@@ -200,6 +200,16 @@ describe('every day', () => {
     begin('2026-12-28T12:00:00Z');
     log.length = 0;
     await pass(6 * 24);
+    expect(log.filter((line) => line.endsWith('catalog:pokemon'))).toEqual(['04:30 catalog:pokemon']);
+    expect(readCatalogInfo(ctx.db, 'pokemon')?.checked).toBe('2026-12-29');
+  });
+
+  test('fetches what a catalogue lacks the next day, and not before', async () => {
+    settled('2026-12-28');
+    setCatalog('2026-12-28', '1/');
+    begin('2026-12-28T05:00:00Z');
+    log.length = 0;
+    await pass(3 * 24);
     expect(log.filter((line) => line.endsWith('catalog:pokemon'))).toEqual(['04:30 catalog:pokemon']);
     expect(readCatalogInfo(ctx.db, 'pokemon')?.checked).toBe('2026-12-29');
   });

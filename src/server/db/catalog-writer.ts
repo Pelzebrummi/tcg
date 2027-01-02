@@ -227,11 +227,13 @@ export const importCatalog = async (
     if (stats.prints < minPrints) {
       throw new ImportRefused(`Der Katalog enthält nur ${stats.prints} Karten, erwartet sind mindestens ${minPrints}.`);
     }
-    for (const [kind, name] of [
-      ['prints', 'Karten'],
-      ['products', 'Produkte'],
+    // Of a handful of products the shops may drop more than a fifth. That must not keep new cards away.
+    const few = Math.max(before.products - 10, 1);
+    for (const [kind, name, least] of [
+      ['prints', 'Karten', before.prints * 0.8],
+      ['products', 'Produkte', Math.min(before.products * 0.8, few)],
     ] as const) {
-      if (stats[kind] >= before[kind] * 0.8) continue;
+      if (stats[kind] >= least) continue;
       throw new ImportRefused(`Der neue Katalog hat nur ${stats[kind]} statt bisher ${before[kind]} ${name}.`);
     }
     const setCounts = db.prepare('UPDATE card_set SET prints = ?, products = ? WHERE id = ?');

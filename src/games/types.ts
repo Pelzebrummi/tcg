@@ -58,6 +58,8 @@ export interface SourceIo {
   progress(part: number, message: string): void;
   /** Collected and shown on the status page, German. For problems the owner should know. */
   note(message: string): void;
+  /** The same for something that could not be fetched. The catalogue is good enough, but is made again the next day. */
+  incomplete(message: string): void;
   /**
    * Price references of the current catalogue, keyed by print key and variant key. With `under` only those whose key
    * begins with it.

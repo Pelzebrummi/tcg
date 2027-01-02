@@ -1,7 +1,7 @@
 import { formatCount } from '#shared/counts.ts';
 import { type Day, dayOf, formatDay } from '#shared/days.ts';
 import { centsOf } from '#shared/money.ts';
-import { marketValue } from '#shared/valuation.ts';
+import { marketValue, type RawPrice } from '#shared/valuation.ts';
 import { type PricesInfo, readPricesInfo, writePricesInfo } from '../jobs/info.ts';
 import { readText } from '../jobs/read-text.ts';
 import type { Work, WorkResult } from '../jobs/work.ts';
@@ -38,6 +38,13 @@ const parseFile = (text: string, now: Date): PriceFile => {
   return { createdAt: createdAt as string, day: dayOf(new Date(time)), rows };
 };
 
+/**
+ * For some sealed products the trend is the least anybody can ask, 0.02 €, while nobody sells them below 40 €. Cards
+ * have averages of 7 and 30 days as well, and many of them are really worth that little.
+ */
+const withoutSlip = (raw: RawPrice): RawPrice =>
+  raw.trend === 2 && raw.avg7 === null && raw.avg30 === null ? { ...raw, trend: null } : raw;
+
 const published = function* (rows: PriceFile['rows'], alt: string): Generator<PublishedRow> {
   for (const row of rows) {
     for (const [sub, suffix] of [
@@ -48,13 +55,13 @@ const published = function* (rows: PriceFile['rows'], alt: string): Generator<Pu
       yield {
         product: row.idProduct,
         sub,
-        raw: {
+        raw: withoutSlip({
           trend: cents('trend'),
           avg7: cents('avg7'),
           avg30: cents('avg30'),
           avg: cents('avg'),
           low: cents('low'),
-        },
+        }),
       };
     }
   }

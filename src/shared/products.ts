@@ -44,6 +44,13 @@ const WORDS: Record<ProductType, string[]> = {
 /** What people call such a product, whatever language its name is in. Belongs into PrintInput.aka. */
 export const searchWords = (type: ProductType): string[] => WORDS[type];
 
+const ASKING = new Set([
+  ...['display', 'displays', 'booster', 'boosters', 'boosterbox', 'boosterpack', 'boosterbundle', 'bundle'],
+  ...['etb', 'ttb', 'trainerbox', 'blister', 'tin', 'tins', 'box', 'boxen', 'deck', 'decks', 'case'],
+]);
+/** Whoever types such a word wants a product. Trainer, Kollektion or Pack are in the names of cards and sets, too. */
+export const isProductWord = (word: string): boolean => ASKING.has(word);
+
 /**
  * Takes the place of the number when sorting. Larger than every numberSort of a printed number, and with last digits
  * that none of them has, so that nobody who types a number finds a box.

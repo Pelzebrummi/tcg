@@ -92,8 +92,10 @@ const readListings = async (io: SourceIo): Promise<{ cards: Card[]; offers: Offe
   for (const [i, group] of groups.entries()) {
     io.progress(i / (groups.length + 1), `Karten werden geladen: ${group.name}`);
     for (const listed of await client.products(group.id)) {
-      if (!listed.attributes.has('Number')) {
-        offers.push({ ...listed, group: group.id });
+      const { attributes } = listed;
+      if (!attributes.has('Number')) {
+        // With a rarity or a type it is a card that has been announced, and comes with its number.
+        if (!attributes.has('Rarity') && !attributes.has('CardType')) offers.push({ ...listed, group: group.id });
         continue;
       }
       const product = corrected(listed);
@@ -250,15 +252,17 @@ const load: CatalogSource['load'] = async (io, out) => {
   const homes: Home[] = [];
 
   for (const set of SETS) {
-    const own = placed.filter((card) => card.set === set);
+    const own = placed
+      .filter((card) => card.set === set)
+      .sort((a, b) => numberSort(a.number.card) - numberSort(b.number.card));
     const { code, series, name, langs } = set;
     const run = RUNS[set.run] ?? set.run;
+    // A set of several groups came out with its first card.
     const released = own[0]?.group.released ?? null;
     const input = { key: setKey(set), lang: langs[0]!, name, code: code.split('-')[0], series, released };
     const groups = set.groups.map(({ id }) => id);
     homes.push({ set: input, langs, run, expansion: set.expansion, groups, written: own.length > 0 });
     if (own.length === 0) continue;
-    own.sort((a, b) => numberSort(a.number.card) - numberSort(b.number.card));
     const products = expansions.get(set.expansion) ?? [];
     const { pairs, problem } = pairSet(set, own, products, known);
     const entries = own.map((card): Entry => {

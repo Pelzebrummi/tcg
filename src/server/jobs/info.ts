@@ -5,7 +5,7 @@ import type { Db } from '../db/open.ts';
 // process (attached as `cat`) as well as in the child process (`main`).
 
 export interface CatalogInfo {
-  /** `<revision of the module>/<version of the source>` */
+  /** `<revision of the module>/<version of the source>`. Ends with the slash when the import had to leave something out. */
   version: string;
   /** Day of the last import. */
   day: Day;
