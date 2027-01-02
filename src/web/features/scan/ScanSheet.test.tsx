@@ -141,6 +141,20 @@ describe('one photo', () => {
     expect(server.confirmed('a')[0]).not.toHaveProperty('printKey');
   });
 
+  test('what was photographed can also be entered as a product', async () => {
+    const server = await open([scan('a', nothing)]);
+    await tap('Keine passende Karte gefunden');
+    await tap('Selbst eintragen');
+    await userEvent.type(await screen.findByLabelText('Name'), 'Messe-Tin');
+    await userEvent.click(screen.getByRole('radio', { name: 'Produkt' }));
+    await userEvent.selectOptions(screen.getByLabelText('Produktart'), 'Tin');
+    await tap('In die Sammlung');
+    await isClosed();
+    expect(server.confirmed('a')).toMatchObject([
+      { manual: { name: 'Messe-Tin', product: 'tin' }, condition: 'SEALED' },
+    ]);
+  });
+
   test('the search is as it was after going back from a card that was not the right one', async () => {
     const server = await open([scan('a', nothing)]);
     server.on('GET /api/catalog/search', { total: 1, prints: [water] });

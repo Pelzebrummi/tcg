@@ -2,7 +2,7 @@ import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { TrashIcon } from '@phosphor-icons/react/Trash';
 import { useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText, formatCount } from '#shared/counts.ts';
+import { formatCount, shortPiecesText } from '#shared/counts.ts';
 import { defaultConfig, READY_REPORTS } from '#shared/report/defaults.ts';
 import { filterRows } from '#shared/report/filter.ts';
 import { totalsOf } from '#shared/report/totals.ts';
@@ -65,7 +65,7 @@ const OwnReports = ({ rows }: { rows: readonly CollectionRow[] }) => {
                     rows.length > 0 && (
                       <span className={css.value}>
                         <Amount cents={totals.value} />
-                        <small>{cardsText(totals.pieces)}</small>
+                        <small>{shortPiecesText(totals)}</small>
                         {totals.value !== null && totals.withoutPrice > 0 && (
                           <small>{formatCount(totals.withoutPrice)} ohne Preis</small>
                         )}

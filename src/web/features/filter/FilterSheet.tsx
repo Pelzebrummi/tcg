@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText, formatCount } from '#shared/counts.ts';
+import { formatCount, shortPiecesText } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
+import type { Kind } from '#shared/products.ts';
 import type { FieldId, Filter, ReportConfig } from '#shared/report/config.ts';
 import { describeReport } from '#shared/report/describe.ts';
 import { facetCounts } from '#shared/report/facets.ts';
@@ -14,6 +15,7 @@ import {
   type ReportField,
 } from '#shared/report/field.ts';
 import { activeFilters } from '#shared/report/filter.ts';
+import { kindOf } from '#shared/report/kind.ts';
 import { indexValues } from '#shared/report/values.ts';
 import { fold } from '#shared/text.ts';
 import { useGames } from '../../app/queries.ts';
@@ -136,7 +138,7 @@ const ValuesEditor = ({ field, rows, config, filter, onFilter }: EditorProps) =>
       />
       {values.length > 12 && <SearchField value={search} onChange={setSearch} placeholder={`${field.label} suchen`} />}
       {found.length === 0 ? (
-        <p className={css.nothing}>{words ? `„${search}“ kommt nicht vor.` : 'Dazu gibt es keine Karten.'}</p>
+        <p className={css.nothing}>{words ? `„${search}“ kommt nicht vor.` : 'Dazu gibt es nichts.'}</p>
       ) : (
         <Choices label={field.label} hidden>
           {found.slice(0, MOST).map(({ key, label, pieces, value }) => (
@@ -160,7 +162,7 @@ const ValuesEditor = ({ field, rows, config, filter, onFilter }: EditorProps) =>
   );
 };
 
-/** Whether cards with, without or regardless of a value are meant. Entering a limit always means cards with one. */
+/** Whether entries with, without or regardless of a value are meant. Entering a limit always means those with one. */
 const Presence = ({ field, filter, onFilter }: Pick<EditorProps, 'field' | 'filter' | 'onFilter'>) => {
   const name = useId();
   const known = filter?.op === 'known' ? filter.known : null;
@@ -168,7 +170,7 @@ const Presence = ({ field, filter, onFilter }: Pick<EditorProps, 'field' | 'filt
     onFilter(value === null ? null : { field: field.id, op: 'known', known: value });
   return (
     <Choices label="Angabe" hidden>
-      <Choice name={name} title="Alle Karten" checked={!filter} onChange={() => set(null)} />
+      <Choice name={name} title="Alle" checked={!filter} onChange={() => set(null)} />
       <Choice name={name} title={field.present} checked={known === true} onChange={() => set(true)} />
       <Choice name={name} title={field.missing} checked={known === false} onChange={() => set(false)} />
     </Choices>
@@ -303,10 +305,18 @@ const Editor = (props: EditorProps) => {
   return <DaysEditor {...props} field={field} />;
 };
 
+/** What the button says when nothing is left to show. */
+const NOTHING: Record<Kind | 'both', string> = {
+  card: 'Keine Karten',
+  product: 'Keine Produkte',
+  both: 'Keine Treffer',
+};
+
 const FilterPage = ({ sheet, rows, config, onChange, id }: FilterSheetProps & { id: FieldId | null }) => {
   const fields = useReportFields();
   const field = fields.find((entry) => entry.id === id);
-  const pieces = useMemo(() => countPieces(rows, config, fields), [rows, config, fields]);
+  const found = useMemo(() => countPieces(rows, config, fields), [rows, config, fields]);
+  const kind = rows.some(({ product }) => product) ? (kindOf(config) ?? 'both') : 'card';
   const isSet = field ? filterOf(config, field.id) !== undefined : activeFilters(config, fields).length > 0;
   return (
     <>
@@ -332,7 +342,7 @@ const FilterPage = ({ sheet, rows, config, onChange, id }: FilterSheetProps & { 
             Zurücksetzen
           </Button>
           <Button kind="primary" wide onClick={sheet.close}>
-            {pieces === 0 ? 'Keine Karten' : `${cardsText(pieces)} zeigen`}
+            {found.cards + found.products === 0 ? NOTHING[kind] : `${shortPiecesText(found)} zeigen`}
           </Button>
         </div>
       </SheetFooter>

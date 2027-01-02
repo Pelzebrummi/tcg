@@ -1,6 +1,8 @@
 import { useCallback, useDeferredValue, useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import type { Kind } from '#shared/products.ts';
 import type { Filter, ReportConfig } from '#shared/report/config.ts';
+import { withKind } from '#shared/report/kind.ts';
 import { runReport } from '#shared/report/run.ts';
 import { useKept } from '../../app/screen.ts';
 import { useReportFields, withFilter } from '../filter/filters.ts';
@@ -63,10 +65,11 @@ export const useShownCards = (rows: readonly CollectionRow[], { groupBy, sort }:
     setFilters,
     /** Only the cards without a price. */
     findMissing: () => setFilters(withFilter(config, 'price', { field: 'price', op: 'known', known: false }).filters),
-    clear: () => {
+    /** Takes search and filters away, except for the kind that is to stay. */
+    clear: (kind: Kind | null) => {
       setSearch('');
       setFoldedHits(OPEN);
-      setFilters([]);
+      setFilters(withKind({ ...config, filters: [] }, kind).filters);
     },
   };
 };

@@ -28,8 +28,8 @@ export const meta: GameMeta = {
     { label: 'Preise: Cardmarket', url: 'https://www.cardmarket.com/de/CyberpunkTCG' },
   ],
   requests: [
-    { host: 'tcgcsv.com', about: 'Cyberpunk-Karten und Dollarpreise.' },
-    { host: 'downloads.s3.cardmarket.com', about: 'Die Preislisten von Cardmarket, immer im Ganzen.' },
+    { host: 'tcgcsv.com', about: 'Cyberpunk-Karten, versiegelte Produkte und Dollarpreise.' },
+    { host: 'downloads.s3.cardmarket.com', about: 'Die Preis- und Produktlisten von Cardmarket, immer im Ganzen.' },
     { host: 'tcgplayer-cdn.tcgplayer.com', about: 'Cyberpunk-Bilder.' },
   ],
   notice:

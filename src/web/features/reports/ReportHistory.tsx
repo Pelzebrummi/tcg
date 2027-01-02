@@ -44,8 +44,8 @@ const whyNoLine = (all: readonly HistoryPoint[]): string => {
   if (all.length < 2) return 'Der Verlauf beginnt heute. Ab morgen steht hier eine Linie, jeden Tag ein Stück mehr.';
   // Without a price the sum is 0, which would look as if the cards were worth nothing.
   return all.every(({ value }) => value === 0)
-    ? 'Für diese Karten gab es bisher keinen Preis.'
-    : 'In diesem Zeitraum gab es für diese Karten keinen Preis.';
+    ? 'Dafür gab es bisher keinen Preis.'
+    : 'In diesem Zeitraum gab es dafür keinen Preis.';
 };
 
 export interface ReportHistoryProps {

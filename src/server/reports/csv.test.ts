@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { CollectionRow } from '#shared/card.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { runReport } from '#shared/report/run.ts';
-import { SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { writeCsv } from './csv.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
@@ -82,6 +82,33 @@ test('a grouped report names the groups first and has every card once, in the or
       'Ohne Typ;Ohne Kaufdatum;Ohne\r\n' +
       'Pflanze;Ohne Kaufdatum;Cent\r\n',
   );
+});
+
+describe('with sealed products', () => {
+  const rows = [{ name: 'Glut' }, sampleProduct({ id: 2, name: '=Box' })];
+
+  test('a column behind the name says what each line is', () => {
+    expect(csv(rows, ['set', 'name', 'number', 'condition', 'price'])).toBe(
+      'Set;Name;Art;Nummer;Zustand;Preis\r\n' +
+        'Testset;Glut;Karte;001/100;Near Mint;5,00\r\n' +
+        "Testset;'=Box;Top-Trainer-Box;;Versiegelt;60,00\r\n",
+    );
+    expect(csv(rows, ['quantity'], { groupBy: ['lang'] })).toBe(
+      'Gruppe: Sprache;Art;Stückzahl\r\nDeutsch;Karte;1\r\nDeutsch;Top-Trainer-Box;1\r\n',
+    );
+  });
+
+  test('a file with nothing but products has no column for what only cards have', () => {
+    const filters = [{ field: 'kind', op: 'in' as const, values: ['product'] }];
+    expect(csv(rows, ['name', 'number', 'rarity', 'variant', 'condition'], { filters })).toBe(
+      "Name;Produktart;Zustand\r\n'=Box;Top-Trainer-Box;Versiegelt\r\n",
+    );
+  });
+
+  test('a file that says it already, or that has only cards, stays as it is', () => {
+    expect(csv(rows, ['name', 'product'])).toBe("Name;Produktart\r\nGlut;\r\n'=Box;Top-Trainer-Box\r\n");
+    expect(csv(rows.slice(0, 1), ['name'])).toBe('Name\r\nGlut\r\n');
+  });
 });
 
 test('a report without a card is a table with a head', () => {

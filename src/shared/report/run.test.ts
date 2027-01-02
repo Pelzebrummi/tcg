@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { CollectionRow } from '../card.ts';
+import { PRODUCTS } from '../products.ts';
 import type { Filter, ReportConfig } from './config.ts';
 import { reportFields } from './fields.ts';
 import { type Group, runReport } from './run.ts';
-import { SAMPLE_GAMES, sampleRandom, sampleRow, sampleRows } from './sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRandom, sampleRow, sampleRows } from './sample.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
 const config = (changes: Partial<ReportConfig> = {}): ReportConfig => ({
@@ -155,6 +156,60 @@ describe('search', () => {
   ])('%s', (search, expected) => expect(ids(run(rows, { search }).rows)).toEqual(expected));
 });
 
+describe('sealed products', () => {
+  const rows = [
+    sampleRow({ id: 1, quantity: 3, price: price(500) }),
+    sampleProduct({ id: 2, quantity: 2, price: price(6000) }),
+    sampleProduct({ id: 3, product: 'display', condition: 'OPENED', price: price(null) }),
+    sampleRow({ id: 4, condition: 'PO', price: price(100) }),
+    sampleProduct({ id: 5, product: 'display', condition: 'DAMAGED', lang: 'en', price: price(9000) }),
+  ];
+
+  test('have a group of their own beside the cards', () => {
+    const { groups, totals } = run(rows, { groupBy: ['kind', 'product'] });
+    expect(groups.map((g) => [g.label, g.totals.pieces, g.totals.value])).toEqual([
+      ['Produkte', 4, 21000],
+      ['Karten', 4, 1600],
+    ]);
+    expect(groups.map((g) => outline(g.children))).toEqual([
+      [
+        ['Top-Trainer-Box', 2],
+        ['Display', 2],
+      ],
+      [['Karten', 4]],
+    ]);
+    expect(totals).toMatchObject({ pieces: 8, cards: 4, products: 4, value: 22600, withoutPrice: 1 });
+  });
+
+  test.each<[string, Filter, number[]]>([
+    ['cards only', { field: 'kind', op: 'in', values: ['card'] }, [1, 4]],
+    ['products only', { field: 'kind', op: 'in', values: ['product'] }, [2, 3, 5]],
+    ['one type', { field: 'product', op: 'in', values: ['etb'] }, [2]],
+    ['any type', { field: 'product', op: 'known', known: true }, [2, 3, 5]],
+    ['sealed ones', { field: 'condition', op: 'in', values: ['SEALED', 'NM'] }, [1, 2]],
+  ])('are found by %s', (_, filter, expected) => expect(ids(run(rows, { filters: [filter] }).rows)).toEqual(expected));
+
+  test.each([
+    ['etb', [2]],
+    ['trainerbox de', []],
+    ['testset trainer-box', [2]],
+    ['booster box', [3, 5]],
+    ['testset', [1, 2, 3, 4, 5]],
+  ])('are found by what people call them: %s', (search, expected) =>
+    expect(ids(run(rows, { search }).rows)).toEqual(expected),
+  );
+
+  test('follow the cards in the order of conditions', () => {
+    expect(ids(run(rows, { sort: [{ field: 'condition', dir: 'asc' }] }).rows)).toEqual([1, 4, 2, 5, 3]);
+  });
+
+  test('belong to every report that says nothing about them', () => {
+    const saved = { filters: [{ field: 'lang', op: 'in' as const, values: ['de'] }], groupBy: ['set'] };
+    expect(run(rows, saved).totals).toMatchObject({ cards: 4, products: 3, value: 13600 });
+    expect(run([rows[0]!, rows[3]!], saved).totals).toMatchObject({ cards: 4, products: 0, value: 1600 });
+  });
+});
+
 describe('sorting', () => {
   const by = (rows: CollectionRow[], field: string, dir: 'asc' | 'desc') =>
     ids(run(rows, { sort: [{ field, dir }] }).rows);
@@ -246,7 +301,7 @@ describe('totals', () => {
     const { totals, rows, groups } = run([], { groupBy: ['set', 'lang'], sort: [{ field: 'name', dir: 'asc' }] });
     expect(rows).toEqual([]);
     expect(groups).toEqual([]);
-    expect(totals).toMatchObject({ pieces: 0, cards: 0, value: 0, withoutPrice: 0, gainPercent: null });
+    expect(totals).toMatchObject({ pieces: 0, distinct: 0, value: 0, withoutPrice: 0, gainPercent: null });
   });
   test('reports pieces without a price instead of counting them as zero', () => {
     const rows = rowsOf({ quantity: 2, price: price(500) }, { quantity: 3, lang: 'ja', price: price(null, ['offer']) });
@@ -286,7 +341,7 @@ describe('totals', () => {
   });
   test('counts a card once, whatever its variant and condition, but every language', () => {
     const rows = rowsOf({}, { variantKey: 'holo' }, { condition: 'PO' }, { lang: 'fr' }, { printKey: 'x' });
-    expect(run(rows).totals.cards).toBe(3);
+    expect(run(rows).totals.distinct).toBe(3);
   });
 });
 
@@ -410,7 +465,10 @@ describe('groups', () => {
 });
 
 describe('random reports', () => {
-  const rows = sampleRows(600, 7);
+  const rows = [
+    ...sampleRows(600, 7),
+    ...PRODUCTS.map((product, i) => sampleProduct({ id: 601 + i, product, quantity: 1 + (i % 3), paid: i * 100 })),
+  ];
   const random = sampleRandom(42);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
   const groupable = fields.filter((f) => f.can.group);
@@ -421,6 +479,7 @@ describe('random reports', () => {
     { field: 'location', op: 'notIn', values: ['Vitrine'] },
     { field: 'paid', op: 'known', known: true },
     { field: 'addedAt', op: 'days', from: '2025-06-01', to: null },
+    { field: 'kind', op: 'in', values: ['product'] },
   ];
   const add = (list: Group[], pickFigure: (g: Group) => number | null) =>
     list.reduce((n, g) => n + (pickFigure(g) ?? 0), 0);

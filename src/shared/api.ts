@@ -1,8 +1,9 @@
 import type { CollectionRow, PrintDetail, PrintSummary, SetRef } from './card.ts';
-import type { Condition } from './conditions.ts';
+import type { CardCondition, Condition } from './conditions.ts';
 import type { Day } from './days.ts';
 import type { GameMeta } from './game.ts';
 import type { Cents } from './money.ts';
+import type { ProductType } from './products.ts';
 import type { ReportConfig } from './report/config.ts';
 
 /** Body of every answer that is not 2xx. `message` is German and may be shown as it is. */
@@ -48,7 +49,8 @@ export interface PasswordReset {
 export interface Settings {
   /** Language offered first, per game. */
   preferredLang: Record<string, string>;
-  defaultCondition: Condition;
+  /** Of new cards. Products are sealed unless someone says otherwise. */
+  defaultCondition: CardCondition;
   /** Keep the photo of a confirmed scan with the entry. */
   keepPhotos: boolean;
   /** Keep the camera open after a photo and collect the results. */
@@ -79,6 +81,8 @@ export interface ManualCard {
   setName: string;
   number: string | null;
   rarity: string | null;
+  /** Kind of a sealed product, which then has neither number nor rarity. Left out or null for a card. */
+  product?: ProductType | null;
 }
 
 export interface EntryFields {
@@ -154,7 +158,7 @@ export interface ValueChange {
 
 // ---- Catalogue -----------------------------------------------------------------------------------------------------
 
-/** GET /api/catalog/search?q=&game=&lang=&set=&offset= */
+/** GET /api/catalog/search?q=&game=&lang=&set=&kind=&offset= where kind is card, product or empty for both. */
 export interface SearchResult {
   prints: PrintSummary[];
   /** Offset for the next page, null at the end. */
@@ -163,12 +167,15 @@ export interface SearchResult {
 
 /** GET /api/catalog/sets?game=&lang= */
 export interface SetInfo extends SetRef {
+  /** Cards. Products never count as such, so that a set can be complete without them. */
   prints: number;
-  /** Distinct prints of the set the user owns. */
+  /** Distinct cards of the set the user owns. */
   ownedPrints: number;
+  products: number;
+  ownedProducts: number;
 }
 
-/** GET /api/catalog/set?key= answers with every card of the set, by number. */
+/** GET /api/catalog/set?key= answers with every card of the set, by number, and then with its products. */
 export type SetAnswer = PrintSummary[];
 
 /** GET /api/catalog/print?key= */
@@ -256,6 +263,7 @@ export interface Status {
   games: {
     id: string;
     prints: number;
+    products: number;
     /** Day of the imported catalogue. */
     catalogDay: Day | null;
     priceDay: Day | null;

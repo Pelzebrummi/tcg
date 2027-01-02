@@ -85,12 +85,10 @@ export default function SourcesScreen() {
           ))}
         </List>
         <p className={css.note}>
-          Bilder ruft dein Server von neuen Karten für die Kartenerkennung ab und von allen, die sich jemand ansieht.
-          Welche Karten das sind, sieht die Adresse, von der die Bilder kommen.
+          Bilder ruft dein Server von neuen Karten für die Kartenerkennung ab und von allem, was sich jemand ansieht.
+          Welche Karten und Produkte das sind, sieht die Adresse, von der die Bilder kommen.
         </p>
-        <p className={css.note}>
-          Öffnest du auf einer Karte den Link zu Cardmarket oder TCGplayer, besuchst du diese Seite selbst.
-        </p>
+        <p className={css.note}>Öffnest du den Link zu Cardmarket oder TCGplayer, besuchst du diese Seite selbst.</p>
       </Paper>
     </Screen>
   );

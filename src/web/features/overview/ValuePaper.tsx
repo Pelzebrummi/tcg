@@ -2,22 +2,24 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { HistoryPoint, ValueChange } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText, formatCount } from '#shared/counts.ts';
+import { formatCount, piecesText, unitsText } from '#shared/counts.ts';
 import { addDays, type Day, dayOf, formatDay } from '#shared/days.ts';
 import { type Cents, formatChange } from '#shared/money.ts';
-import { READY_REPORTS } from '#shared/report/defaults.ts';
+import type { ReportConfig } from '#shared/report/config.ts';
+import { defaultConfig, READY_REPORTS } from '#shared/report/defaults.ts';
 import type { Totals } from '#shared/report/field.ts';
-import { estimateText, totalsOf } from '#shared/report/totals.ts';
+import { withKind } from '#shared/report/kind.ts';
+import { estimateText, totalsByKind, totalsOf } from '#shared/report/totals.ts';
 import { messageOf } from '../../app/api.ts';
 import { pointsSince, RANGES, type Range } from '../../app/history.ts';
 import { historyQuery, statusQuery, valueChangeQuery } from '../../app/queries.ts';
-import { usePreference } from '../../app/screen.ts';
+import { usePreference, useWide } from '../../app/screen.ts';
 import { Button } from '../../ui/Button.tsx';
 import { HistoryChart } from '../../ui/chart/HistoryChart.tsx';
 import { HeroAmount } from '../../ui/HeroAmount.tsx';
 import { Link } from '../../ui/Link.tsx';
 import { TabbedPaper } from '../../ui/Paper.tsx';
-import { Change } from '../../ui/Price.tsx';
+import { Amount, Change } from '../../ui/Price.tsx';
 import { Waiting } from '../../ui/states.tsx';
 import { reportPath } from '../reports/link.ts';
 import { pricesFrom } from '../settings/when.ts';
@@ -68,8 +70,25 @@ const Since = ({ points, totals, range, from }: SinceProps) => {
   return (
     <>
       <Change cents={totals.gain} percent={totals.gainPercent === null ? null : totals.gainPercent / 100} />
-      gegenüber dem Kaufpreis von {cardsText(totals.gainPieces)}
+      gegenüber dem Kaufpreis von {unitsText(totals.gainPieces, totals)}
     </>
+  );
+};
+
+/** What the cards and the products have of the total. Each leads to an evaluation of its own. */
+const Shares = ({ rows }: { rows: readonly CollectionRow[] }) => {
+  const wide = useWide();
+  const { card, product } = useMemo(() => totalsByKind(rows), [rows]);
+  const report = (changes: Partial<ReportConfig>) => ({ ...defaultConfig(wide ? 'desktop' : 'phone'), ...changes });
+  return (
+    <p className={css.shares}>
+      <Link to={reportPath(withKind(report({ groupBy: ['set'] }), 'card'))}>
+        Karten <Amount cents={card.value} />
+      </Link>
+      <Link to={reportPath(withKind(report({ groupBy: ['product'] }), 'product'))}>
+        Produkte <Amount cents={product.value} />
+      </Link>
+    </p>
   );
 };
 
@@ -90,6 +109,7 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
         <p className={css.since}>
           <Since points={points} totals={totals} range={range} from={from} />
         </p>
+        {totals.cards > 0 && totals.products > 0 && <Shares rows={rows} />}
       </div>
       <div className={css.history}>
         {points.length > 1 ? (
@@ -111,7 +131,7 @@ export const ValuePaper = ({ rows }: { rows: readonly CollectionRow[] }) => {
       </div>
       <p className={css.foot}>
         <span>
-          {cardsText(totals.pieces)}
+          {piecesText(totals)}
           {totals.withoutPrice > 0 && (
             <>
               , <Link to={reportPath(withoutPrice.config)}>{formatCount(totals.withoutPrice)} ohne Preis</Link>

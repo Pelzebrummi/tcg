@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import type { ChangeResult } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { cardName, fullCardName } from '#shared/names.ts';
+import { kindWord } from '#shared/products.ts';
 import { useAction } from '../../app/action.ts';
 import { removeEntries, toastWithUndo } from '../../app/changes.ts';
 import { historyQuery, printQuery, useCollection } from '../../app/queries.ts';
@@ -50,7 +51,8 @@ interface EntryProps {
 }
 
 const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
-  const { id, printKey, variantKey, lang, image, photo } = row;
+  const { id, printKey, variantKey, product, lang, image, photo } = row;
+  const kind = kindWord(row);
   const isManual = printKey.startsWith('manual/');
   const back = useBack();
   const { data: print } = useQuery({ ...printQuery(printKey), enabled: !isManual });
@@ -83,6 +85,7 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
           <>
             <HeroPicture
               game={row.game}
+              product={product}
               name={cardName(row)}
               image={image}
               foil={variant?.foil}
@@ -115,8 +118,8 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
             {isManual ? (
               <Row
                 leading={<PencilSimpleIcon size={21} aria-hidden />}
-                title="Angaben zur Karte ändern"
-                detail="Name, Set, Nummer, Seltenheit und Sprache"
+                title={`Angaben ${product ? 'zum' : 'zur'} ${kind} ändern`}
+                detail={product ? 'Name, Set, Art und Sprache' : 'Name, Set, Nummer, Seltenheit und Sprache'}
                 onClick={() => {
                   save();
                   correct.open(undefined);
@@ -135,15 +138,19 @@ const Entry = ({ row, edit, add, onLeave }: EntryProps) => {
             )}
             <Row
               leading={<ArrowsLeftRightIcon size={21} aria-hidden />}
-              title="Andere Karte zuordnen"
-              detail={isManual ? 'Aus dem Katalog, mit Bild und Marktpreis' : 'Wenn es nicht diese Karte ist'}
+              title={product ? 'Anderes Produkt zuordnen' : 'Andere Karte zuordnen'}
+              detail={
+                isManual
+                  ? 'Aus dem Katalog, mit Bild und Marktpreis'
+                  : `Wenn es nicht ${product ? 'dieses' : 'diese'} ${kind} ist`
+              }
               to={`/suchen/fuer/${id}`}
             />
             {!isManual && (
               <Row
                 leading={<IdentificationCardIcon size={21} aria-hidden />}
-                title="Seite der Karte"
-                detail="Alle Varianten, Preise und Sprachen"
+                title={`Seite ${product ? 'des Produkts' : 'der Karte'}`}
+                detail={product ? 'Alle Preise und Sprachen' : 'Alle Varianten, Preise und Sprachen'}
                 to={cardPath(printKey)}
               />
             )}

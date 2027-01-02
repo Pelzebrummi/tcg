@@ -69,6 +69,19 @@ describe('Cardmarket', () => {
     expect(readPricesInfo(work.db, 'pokemon')).toMatchObject({ day: '2026-12-29', file: { prices: 2 }, notes: [] });
   });
 
+  test('does not take the least possible price for the trend of a sealed product', async () => {
+    const sealed = (id: number, more: object) => ({ idProduct: id, trend: 0.02, avg: null, low: null, ...more });
+    web.pages.set(
+      FILE,
+      file(D29, [row(1, 0.02), sealed(2, { avg: 57.5, low: 40 }), sealed(3, { low: 2250 }), sealed(4, {})]),
+    );
+    await runPrices(work, []);
+    expect(price(1)).toMatchObject({ trend: 2, value: 2, flags: '' });
+    expect(price(2)).toMatchObject({ trend: null, avg: 5750, value: 5750, flags: '' });
+    expect(price(3)).toMatchObject({ trend: null, value: null, flags: 'offer' });
+    expect(price(4)).toBeUndefined();
+  });
+
   test('reads reverse holo from the suffixed columns only', async () => {
     web.pages.set(
       FILE,

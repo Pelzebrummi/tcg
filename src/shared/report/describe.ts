@@ -3,6 +3,7 @@ import { formatDay } from '../days.ts';
 import type { Filter, ReportConfig } from './config.ts';
 import { isList, isNumeric, NONE, type ReportField } from './field.ts';
 import { activeFilters } from './filter.ts';
+import { KIND_FIELD, kindOf } from './kind.ts';
 import { distinctLabels, indexValues } from './values.ts';
 
 export interface Phrase {
@@ -30,7 +31,9 @@ const describeList = (field: ReportField, filter: Filter, rows: readonly Collect
     if (field.kind === 'flag') return value === 'true' ? 'ja' : 'nein';
     return names.get(value) ?? field.nameOf(value);
   };
-  return `${field.label}${not ? ' nicht' : ''}: ${filter.values.map(nameOf).join(', ')}`;
+  const chosen = filter.values.map(nameOf).join(', ');
+  if (field.speaks) return `${not ? 'Ohne' : 'Nur'} ${chosen}`;
+  return `${field.label}${not ? ' nicht' : ''}: ${chosen}`;
 };
 
 const describeFilter = (field: ReportField, filter: Filter, rows: readonly CollectionRow[]): string => {
@@ -62,7 +65,10 @@ export const describeReport = (
   const phrases: Phrase[] = [];
   const search = config.search.trim();
   if (search) phrases.push({ part: 'search', index: 0, text: `Suche: „${search}“` });
+  // Where there are only cards, nobody has to read that only cards are meant.
+  const isIdle = kindOf(config) === 'card' && !rows.some(({ product }) => product);
   for (const { filter, field, index } of activeFilters(config, fields)) {
+    if (isIdle && field.id === KIND_FIELD) continue;
     phrases.push({ part: 'filter', index, text: describeFilter(field, filter, rows) });
   }
   const levels = config.groupBy.flatMap((id) => fields.find((f) => f.id === id && f.can.group)?.label ?? []);

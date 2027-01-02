@@ -12,8 +12,12 @@ export interface IndexedSet {
   names: string[];
   /** Words of the names. */
   words: Set<string>;
-  /** Internal ids of the prints, by number. */
+  /** Internal ids of the cards, by number. */
   prints: number[];
+  /** Those of the sealed products, by type and name. */
+  products: number[];
+  /** The same by type and length of the name: a search finds the plain box before the one of a single shop. */
+  shortestFirst: number[];
   /** Languages of all prints, or null when they differ and have to be looked up in mixedLangs. */
   langs: string[] | null;
 }
@@ -56,12 +60,29 @@ const build = (db: Db): CardIndex => {
     .all() as SetRow[];
   const index: CardIndex = { sets: [], mixedLangs: new Map(), minId: Number.MAX_SAFE_INTEGER, maxId: 0 };
   const langsOfSet = db.prepare('SELECT id, langs FROM cat.print WHERE set_id = ?').raw();
+  const productsBy = (order: string): Map<number, number[]> => {
+    const sealed = db
+      .prepare(`SELECT set_id, id FROM cat.print WHERE product IS NOT NULL ORDER BY number_sort, ${order}, id`)
+      .raw()
+      .all() as [set: number, id: number][];
+    const bySet = new Map<number, number[]>();
+    for (const [set, id] of sealed) {
+      const ids = bySet.get(set);
+      if (ids) ids.push(id);
+      else bySet.set(set, [id]);
+    }
+    return bySet;
+  };
+  const byName = productsBy('name');
+  const byLength = productsBy('length(name), name');
   for (const row of rows) {
-    const prints = JSON.parse(row.prints) as number[];
-    for (const id of prints) {
+    const all = JSON.parse(row.prints) as number[];
+    for (const id of all) {
       if (id < index.minId) index.minId = id;
       if (id > index.maxId) index.maxId = id;
     }
+    const products = byName.get(row.id) ?? [];
+    const isProduct = new Set(products);
     const uniform = row.first_langs === row.last_langs;
     if (!uniform) {
       for (const [id, langs] of langsOfSet.all(row.id) as [number, string][])
@@ -75,7 +96,9 @@ const build = (db: Db): CardIndex => {
       code: row.code === null ? null : trimWord(fold(row.code)),
       names,
       words: new Set(names.flatMap((name) => name.split(/[^\p{L}\p{N}]+/u))),
-      prints,
+      prints: all.filter((id) => !isProduct.has(id)),
+      products,
+      shortestFirst: byLength.get(row.id) ?? [],
       langs: uniform ? row.first_langs.split(',') : null,
     });
   }

@@ -2,7 +2,7 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/PencilSimple';
 import { TrashIcon } from '@phosphor-icons/react/Trash';
 import { XIcon } from '@phosphor-icons/react/X';
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText } from '#shared/counts.ts';
+import { piecesText } from '#shared/counts.ts';
 import { totalsOf } from '#shared/report/totals.ts';
 import { useWide } from '../../app/screen.ts';
 import { Button, IconButton } from '../../ui/Button.tsx';
@@ -36,7 +36,7 @@ const measure = (bar: HTMLElement) => {
 /** What to do with the chosen cards, within reach of the thumb. */
 export const SelectionBar = ({ rows, isAll, onAll, onEdit, onRemove, onEnd }: SelectionBarProps) => {
   const wide = useWide();
-  const { pieces, value } = totalsOf(rows);
+  const totals = totalsOf(rows);
   return (
     <section ref={measure} className={css.bar} aria-label="Auswahl">
       <div className={css.chosen}>
@@ -45,7 +45,7 @@ export const SelectionBar = ({ rows, isAll, onAll, onEdit, onRemove, onEnd }: Se
             'Nichts ausgewählt'
           ) : (
             <>
-              {cardsText(pieces)} <Amount cents={value} />
+              {piecesText(totals)} <Amount cents={totals.value} />
             </>
           )}
         </p>

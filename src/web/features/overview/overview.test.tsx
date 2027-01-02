@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 import type { HistoryPoint, JobState, Status, ValueChange } from '#shared/api.ts';
 import { addDays, dayOf } from '#shared/days.ts';
-import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { historyQuery, queryClient } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { fakeServer, refusal, setCollection, show } from '../../testing.tsx';
@@ -26,6 +26,34 @@ test('shows the value of all pieces and names the cards it does not contain', as
   const missing = screen.getByRole('link', { name: '2 ohne Preis' });
   const config = readViewPath(missing.getAttribute('href')!)?.config;
   expect(config!.filters).toEqual([{ field: 'price', op: 'known', known: false }]);
+});
+
+test('says what cards and products are worth each, as long as there are both, and leads to them', async () => {
+  fakeServer({ 'POST /api/history': { points: [] } });
+  const box = sampleProduct({ id: 4, change30: 500 });
+  const display = sampleProduct({ id: 5, product: 'display' });
+  setCollection([...rows, box, display]);
+  show(<OverviewScreen />);
+  expect((await screen.findAllByText('200,00 €'))[0]!.tagName).toBe('P');
+  expect(screen.getByText('6 Karten und 2 Produkte', { exact: false })).toBeTruthy();
+  const shares = () => screen.queryAllByRole('link', { name: /^(Karten|Produkte) / });
+  expect(shares().map(({ textContent }) => textContent)).toEqual(['Karten 80,00\u00a0€', 'Produkte 120,00\u00a0€']);
+  const configs = shares().map((link) => readViewPath(link.getAttribute('href')!)!.config);
+  expect(configs.map(({ filters }) => filters)).toEqual([
+    [{ field: 'kind', op: 'in', values: ['card'] }],
+    [{ field: 'kind', op: 'in', values: ['product'] }],
+  ]);
+  // The name of a product says already what it is.
+  const movers = screen.getByText('Größte Veränderungen').closest('section')!;
+  const ofBox = [...movers.querySelectorAll('li')].find(({ textContent }) => textContent!.includes('Testset Top'))!;
+  expect(ofBox.textContent!.match(/Top-Trainer-Box/g)).toHaveLength(1);
+  expect(ofBox.textContent).toContain('Versiegelt');
+  act(() => setCollection(rows));
+  await waitFor(() => expect(shares()).toEqual([]));
+  expect(screen.getByText('6 Karten', { exact: false })).toBeTruthy();
+  act(() => setCollection([box]));
+  expect(await screen.findByText('1 Produkt', { exact: false })).toBeTruthy();
+  expect(shares()).toEqual([]);
 });
 
 test('says how much of the value is only an estimate, like a report', async () => {
@@ -167,8 +195,8 @@ const job = (
 const firstStart: Status = {
   version: '1',
   games: [
-    { id: 'pokemon', prints: 0, catalogDay: null, priceDay: null, notes: [] },
-    { id: 'cyberpunk', prints: 554, catalogDay: SAMPLE_DAY, priceDay: SAMPLE_DAY, notes: [] },
+    { id: 'pokemon', prints: 0, products: 0, catalogDay: null, priceDay: null, notes: [] },
+    { id: 'cyberpunk', prints: 554, products: 0, catalogDay: SAMPLE_DAY, priceDay: SAMPLE_DAY, notes: [] },
   ],
   recognition: { state: 'downloading', progress: 0.43, message: null },
   jobs: [
@@ -201,7 +229,7 @@ test('what could not be fetched gives its reason instead of loading for ever', a
   fakeServer({
     'GET /api/status': {
       ...firstStart,
-      games: firstStart.games.map((game) => ({ ...game, prints: 554, priceDay: null })),
+      games: firstStart.games.map((game) => ({ ...game, prints: 554, products: 0, priceDay: null })),
       recognition: { state: 'missing', progress: null, message: null },
       jobs: [
         job('prices:pokemon', 'waiting', null),

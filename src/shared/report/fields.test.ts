@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { CollectionRow } from '../card.ts';
 import type { GameMeta } from '../game.ts';
 import { reportFields } from './fields.ts';
-import { SAMPLE_GAMES, sampleRow } from './sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRow } from './sample.ts';
 import { indexValues } from './values.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
@@ -21,7 +21,7 @@ describe('reportFields', () => {
     const ids = fields.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
     const common =
-      'game lang set series name number rarity category artist variant finish edition condition grading location quantity price value paid paidTotal gain gainPercent change7 change30 priceOrigin priceFlag priceDay released addedAt paidOn note photo ownPrice';
+      'game kind product lang set series name number rarity category artist variant finish edition condition grading location quantity price value paid paidTotal gain gainPercent change7 change30 priceOrigin priceFlag priceDay released addedAt paidOn note photo ownPrice';
     expect(ids).toEqual(expect.arrayContaining(common.split(' ')));
     expect(fields.filter((f) => f.game === 'cyberpunk').map((f) => f.id)).toEqual([
       'cyberpunk.color',
@@ -41,6 +41,17 @@ describe('reportFields', () => {
     expect(raw('value', { ...row, quantity: 1000 })).toBe('5000,00');
     expect(raw('change30', row)).toBe('-1,50');
     expect(raw('gainPercent', { price: { ...none, value: 1000 }, paid: 300 })).toBe('233,3');
+  });
+  test('tells cards and products apart, also in rows from before there were any', () => {
+    const { product: _, ...old } = sampleRow();
+    const texts = (id: string, method: 'show' | 'raw') =>
+      [sampleRow(), old as CollectionRow, sampleProduct()].map((row) => get(id)[method](row));
+    expect(texts('kind', 'show')).toEqual(['Karte', 'Karte', 'Produkt']);
+    expect(texts('kind', 'raw')).toEqual(['Karte', 'Karte', 'Produkt']);
+    expect(texts('product', 'show')).toEqual(['–', '–', 'Top-Trainer-Box']);
+    expect(texts('product', 'raw')).toEqual(['', '', 'Top-Trainer-Box']);
+    expect(texts('condition', 'show')).toEqual(['Near Mint', 'Near Mint', 'Versiegelt']);
+    expect(texts('number', 'show')).toEqual(['001/100', '001/100', '–']);
   });
   test('never shows a missing price as zero', () => {
     expect(show('price', { price: none })).toBe('kein Preis');

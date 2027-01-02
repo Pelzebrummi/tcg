@@ -24,7 +24,11 @@ describe('GET /api/status', () => {
   test('works on a new installation', async () => {
     const status = await get();
     expect(status.version).toBe('1.0.0-test');
-    expect(status.games[0]).toEqual({ id: 'pokemon', prints: 6, catalogDay: null, priceDay: null, notes: [] });
+    const nothing = { catalogDay: null, priceDay: null, notes: [] };
+    expect(status.games).toEqual([
+      { id: 'pokemon', prints: 6, products: 3, ...nothing },
+      { id: 'cyberpunk', prints: 3, products: 1, ...nothing },
+    ]);
     expect(status.recognition.state).toBe('ready');
     expect(status.backupDay).toBeNull();
     expect(status.jobs).toEqual([]);

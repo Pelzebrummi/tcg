@@ -29,8 +29,15 @@ const IDS = [
 const status = (jobs: JobState[] = [], changes: Partial<Status> = {}): Status => ({
   version: '1.0.0',
   games: [
-    { id: pokemon, prints: 231_635, catalogDay: '2026-12-01', priceDay: today, notes: [] },
-    { id: cyberpunk, prints: 554, catalogDay: today, priceDay: addDays(today, -1), notes: ['Edition 7011 fehlt.'] },
+    { id: pokemon, prints: 231_635, products: 0, catalogDay: '2026-12-01', priceDay: today, notes: [] },
+    {
+      id: cyberpunk,
+      prints: 554,
+      products: 25,
+      catalogDay: today,
+      priceDay: addDays(today, -1),
+      notes: ['Edition 7011 fehlt.'],
+    },
   ],
   recognition: { state: 'ready', progress: null, message: null },
   jobs: IDS.map((id) => jobs.find((entry) => entry.id === id) ?? job(id)),
@@ -49,6 +56,7 @@ test('tells per game how many cards there are, how old the data is and what is o
   expect(within(card(bootstrap.games[0]!.name)).getByRole('button', { name: /Katalog/ }).textContent).toContain(
     '01.12.2026',
   );
+  expect(screen.getByText('554 Karten und 25 Produkte')).toBeTruthy();
   const second = within(card(bootstrap.games[1]!.name));
   expect(second.getByRole('button', { name: /Preise/ }).textContent).toContain('gestern');
   expect(second.getByText('Edition 7011 fehlt.')).toBeTruthy();

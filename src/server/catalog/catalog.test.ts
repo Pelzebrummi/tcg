@@ -3,13 +3,12 @@ import type { GameModule } from '#games/types.ts';
 import type { PriceHistory, SearchResult, SetAnswer, SetInfo } from '#shared/api.ts';
 import type { PrintDetail } from '#shared/card.ts';
 import { dayNumber } from '#shared/days.ts';
-import { importCatalog } from '../db/catalog-writer.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, pokemonSample, setPrice, type TestContext, TODAY, testContext, testServer } from '../testing.ts';
 import { printDetail } from './detail.ts';
 import { priceHistory } from './history.ts';
 import { registerCatalog } from './routes.ts';
-import { importMoreCards, own } from './sample.ts';
+import { importInstead, importMoreCards, own } from './sample.ts';
 import { listSets } from './sets.ts';
 
 const DE = 'pokemon/german/perfect-order';
@@ -37,6 +36,7 @@ describe('listSets', () => {
     own(ctx, OWNER.id, `${DE}/120`, { removed: true });
     own(ctx, GUEST.id, `${DE}/086`);
     own(ctx, OWNER.id, `${JA}/012`);
+    own(ctx, OWNER.id, 'pokemon/products/5001/de', { variantKey: 'product', quantity: 3 });
     const sets = listSets(ctx, OWNER.id, 'pokemon', 'de');
     expect(sets.map((set) => set.code)).toEqual(['POR', 'MEW', null, 'PR-SV', 'BS+', 'S-M']);
     expect(sets[0]).toEqual({
@@ -48,8 +48,16 @@ describe('listSets', () => {
       released: '2026-03-27',
       prints: 4,
       ownedPrints: 2,
+      products: 2,
+      ownedProducts: 1,
     });
-    expect(sets.slice(1).every((set) => set.ownedPrints === 0)).toBe(true);
+    expect(sets.slice(1).every((set) => set.ownedPrints + set.ownedProducts === 0)).toBe(true);
+  });
+  test('lists a set of which there are only products', () => {
+    own(ctx, OWNER.id, 'pokemon/products/5001/en', { variantKey: 'product', lang: 'en' });
+    expect(listSets(ctx, OWNER.id, 'pokemon', 'en')).toMatchObject([
+      { name: 'Perfect Order', prints: 0, ownedPrints: 0, products: 1, ownedProducts: 1 },
+    ]);
   });
   test('counts only the prints that exist and are owned in the language', () => {
     own(ctx, OWNER.id, 'cyberpunk/MS01-WNC/retail/011', { lang: 'en' });
@@ -113,19 +121,15 @@ describe('printDetail', () => {
     /** The sets in which the page of the first one's card shows the others. */
     const siblingsOf = async (...releases: Release[]) => {
       const keyOf = ([lang, name]: Release) => `pokemon/${lang}/${name}`;
-      const db = openCatalogDb(ctx.paths.catalogDb);
-      await importCatalog(db, 'pokemon', 1, async (out) => {
+      await importInstead(ctx, async (out) => {
         for (const release of releases) {
           const [lang, name, released, number, reprint] = release;
           const setKey = keyOf(release);
           out.set({ key: setKey, lang, name, released });
           const card = { setKey, langs: [lang], name: 'Glurak', variants: [{ key: 'holo', label: 'Holo' }] };
           out.print({ ...card, key: `${setKey}/4`, number, group: 'glurak', reprint });
-          // A catalogue much smaller than the one before is refused.
-          for (const other of ['5', '6', '7']) out.print({ ...card, key: `${setKey}/${other}`, number: other });
         }
       });
-      db.close();
       return printDetail(ctx, OWNER.id, `${keyOf(releases[0]!)}/4`)!.siblings.map(({ setName }) => setName);
     };
     test('names the one with the same number first, even when another one is closer in time', async () => {
@@ -160,8 +164,7 @@ describe('printDetail', () => {
     });
   });
   test('gives every language its closest release before any language gets a second one', async () => {
-    const db = openCatalogDb(ctx.paths.catalogDb);
-    await importCatalog(db, 'pokemon', 1, async (out) => {
+    await importInstead(ctx, async (out) => {
       for (const lang of ['de', 'en', 'ja']) {
         for (let year = 2000; year < 2030; year++) {
           const setKey = `pokemon/${lang}/${year}`;
@@ -179,7 +182,6 @@ describe('printDetail', () => {
         }
       }
     });
-    db.close();
     const { siblings } = printDetail(ctx, OWNER.id, 'pokemon/de/2010/1')!;
     expect(siblings).toHaveLength(60);
     expect(new Set(siblings.slice(0, 3).map((s) => s.lang))).toEqual(new Set(['de', 'en', 'ja']));
@@ -264,7 +266,17 @@ describe('routes', () => {
     const history = await get<PriceHistory>(`/api/prices/history?print=${DE}/012&variant=holo`);
     expect(history.body.points).toEqual([{ day: TODAY, value: 450 }]);
   });
-  test('bring a whole set at once, by number', async () => {
+  test('find only cards or only products when asked to', async () => {
+    const kinds = async (kind: string) =>
+      (await get<SearchResult>(`/api/catalog/search?q=optimale&kind=${kind}`)).body.prints.map(
+        ({ product }) => product,
+      );
+    expect(await kinds('product')).toEqual(['display', 'etb', 'etb']);
+    expect(await kinds('card')).toEqual([null, null, null, null]);
+    expect(await kinds('')).toHaveLength(7);
+    expect((await get('/api/catalog/search?q=optimale&kind=box')).status).toBe(400);
+  });
+  test('bring a whole set at once, by number and then the products', async () => {
     own(ctx, OWNER.id, `${DE}/012`, { quantity: 2 });
     const { body } = await get<SetAnswer>(`/api/catalog/set?key=${DE}`);
     expect(body.map(({ key, owned }) => [key, owned])).toEqual([
@@ -272,6 +284,8 @@ describe('routes', () => {
       [`${DE}/012`, 2],
       [`${DE}/086`, 0],
       [`${DE}/120`, 0],
+      ['pokemon/products/5002/de', 0],
+      ['pokemon/products/5001/de', 0],
     ]);
     expect(await get('/api/catalog/set?key=pokemon/german/nowhere')).toEqual({
       status: 404,
@@ -300,8 +314,6 @@ describe('routes', () => {
 });
 
 test('an import without the printed text still shows the card', async () => {
-  const db = openCatalogDb(ctx.paths.catalogDb);
-  await importCatalog(db, 'pokemon', 1, (out) => pokemonSample({ ...out, text: () => {} }));
-  db.close();
+  await importInstead(ctx, (out) => pokemonSample({ ...out, text: () => {} }));
   expect(printDetail(ctx, OWNER.id, `${DE}/012`)?.text).toBeNull();
 });

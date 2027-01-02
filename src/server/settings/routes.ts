@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { GameModule } from '#games/types.ts';
 import type { Bootstrap, Settings } from '#shared/api.ts';
-import { CONDITIONS } from '#shared/conditions.ts';
+import { ALL_CONDITIONS, CONDITIONS } from '#shared/conditions.ts';
 import { dayOf } from '#shared/days.ts';
 import { writeTransaction } from '../collection/entries.ts';
 import { snapshotUser } from '../collection/snapshot.ts';
@@ -22,7 +22,7 @@ const changeOf = (games: readonly GameModule[]) =>
       keepPhotos: z.boolean(),
       seriesMode: z.boolean(),
       factors: z
-        .strictObject({ on: z.boolean(), percent: z.partialRecord(z.enum(CONDITIONS), z.int().min(0).max(100)) })
+        .strictObject({ on: z.boolean(), percent: z.partialRecord(z.enum(ALL_CONDITIONS), z.int().min(0).max(100)) })
         .partial(),
       theme: z.enum(['system', 'light', 'dark']),
     })

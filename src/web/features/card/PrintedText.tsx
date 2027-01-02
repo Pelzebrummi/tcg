@@ -23,15 +23,15 @@ export interface PrintedTextProps {
   variant: VariantInfo;
 }
 
-/** What is printed on the card, in its language, and what is known about it. */
+/** What is printed on the card, in its language, and what is known about it. Of a product there is only the latter. */
 export const PrintedText = ({ print, variant }: PrintedTextProps) => {
   const game = useGame(print.game);
   const facts = cardFacts(print, game);
   // With several variants the choice names it already.
-  if (print.variants.length === 1) facts.push({ label: 'Variante', value: variant.label });
+  if (print.variants.length === 1 && !print.product) facts.push({ label: 'Variante', value: variant.label });
   const blocks = print.text?.blocks ?? [];
   return (
-    <Paper title="Auf der Karte">
+    <Paper title={print.product ? 'Über das Produkt' : 'Auf der Karte'}>
       {blocks.length > 0 && (
         <div className={css.blocks} lang={print.lang}>
           {blocks.map((block, i) => (

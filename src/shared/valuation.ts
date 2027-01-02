@@ -1,4 +1,5 @@
 import type { EntryFields, Settings } from './api.ts';
+import type { Condition } from './conditions.ts';
 import { type Day, daysBetween } from './days.ts';
 import type { Cents } from './money.ts';
 
@@ -8,7 +9,7 @@ import type { Cents } from './money.ts';
  * old: no current price, last known value
  * offer: only an asking price exists, so the card has no value yet
  * held: an implausible jump was held back
- * high: the card is on offer for less than a fiftieth of the value
+ * high: it is on offer for less than a fiftieth of the value
  * thin: the published figures disagree by more than a factor of two
  * shared: the marketplace has one price for several editions of the card
  */
@@ -25,7 +26,7 @@ export const PRICE_FLAGS: Record<PriceFlag, { label: string; text: string }> = {
   held: { label: 'Preissprung', text: 'Der neue Preis weicht extrem ab. Bis er sich bestätigt, gilt der alte.' },
   high: {
     label: 'Wohl zu hoch',
-    text: 'Zurzeit gibt es die Karte für weniger als ein Fünfzigstel dieses Werts zu kaufen. Ein eigener Preis hat Vorrang.',
+    text: 'Zurzeit gibt es Angebote für weniger als ein Fünfzigstel dieses Werts. Ein eigener Preis hat Vorrang.',
   },
   thin: { label: 'Schwankt stark', text: 'Die veröffentlichten Preise liegen weit auseinander.' },
   shared: {
@@ -63,7 +64,10 @@ const middle = (raw: RawPrice): Valued => {
   const flags: PriceFlag[] = seen.at(-1)! > 2 * a ? ['thin'] : [];
   if (c !== undefined) return { value: b!, flags };
   if (b !== undefined) return { value: b > 3 * a ? a : Math.round((a + b) / 2), flags };
-  return { value: a, flags };
+  if (!known(raw.avg)) return { value: a, flags };
+  // Sealed products come without averages of 7 and 30 days. Only the overall one shows when their trend has slipped.
+  const isFar = Math.max(a, raw.avg) > 2 * Math.min(a, raw.avg);
+  return { value: raw.avg > 5 * a ? raw.avg : a, flags: isFar ? ['thin'] : [] };
 };
 
 /**
@@ -89,6 +93,9 @@ export const holdBack = (previous: { value: Cents; day: Day } | null, next: Valu
   if (!absurd || daysBetween(previous.day, today) > HOLD_DAYS) return next;
   return { value: previous.value, flags: ['held'] };
 };
+
+/** Published prices are prices of sealed products. What an opened one is worth, only its owner can tell. */
+export const hasMarketPrice = (condition: Condition): boolean => condition !== 'OPENED';
 
 /** Share of the market price that a copy counts with, in percent. Own prices and graded cards have no deduction. */
 export const shareOf = (

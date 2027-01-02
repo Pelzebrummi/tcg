@@ -1,4 +1,5 @@
 import type { CollectionRow } from '#shared/card.ts';
+import { kindsText } from '#shared/counts.ts';
 import { cardName } from '#shared/names.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { isNumeric, type ReportField } from '#shared/report/field.ts';
@@ -24,7 +25,7 @@ const pathOf = ({ id }: CollectionRow) => `/sammlung/${id}`;
 const Content = ({ field, row }: { field: ReportField; row: CollectionRow }) =>
   field.id === 'name' ? (
     <span className={css.card}>
-      <CardPicture game={row.game} image={row.image} name={cardName(row)} width={24} />
+      <CardPicture game={row.game} product={row.product} image={row.image} name={cardName(row)} width={24} />
       <span className={css.text}>{field.show(row)}</span>
     </span>
   ) : (
@@ -45,7 +46,7 @@ const widthIn = (field: ReportField, rows: readonly CollectionRow[], total: numb
 /** The cards of a report on the desktop, with the chosen columns and their totals. */
 export const CardTable = ({ result: { rows, columns, totals }, sort, onSort }: CardTableProps) => (
   <DataTable
-    label="Karten"
+    label={kindsText(totals)}
     columns={columns.map((field, at): Column<CollectionRow> => {
       const total = isNumeric(field) && field.total ? field.total(totals) : null;
       return {

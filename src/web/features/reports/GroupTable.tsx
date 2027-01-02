@@ -1,4 +1,4 @@
-import { formatCount } from '#shared/counts.ts';
+import { formatCount, unitWord } from '#shared/counts.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { type ReportField, type TotalField, totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
@@ -54,7 +54,7 @@ export const GroupTable = ({ result: { groups, columns, levels, totals }, sort, 
   };
   const pieces: Column<Group> = {
     id: 'pieces',
-    label: 'Karten',
+    label: unitWord(totals),
     end: true,
     width: [74, 0.5],
     sort: fieldOf('quantity'),

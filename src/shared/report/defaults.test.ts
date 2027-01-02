@@ -4,7 +4,7 @@ import { DEFAULT_COLUMNS, defaultConfig, READY_REPORTS } from './defaults.ts';
 import { describeReport } from './describe.ts';
 import { reportFields } from './fields.ts';
 import { runReport } from './run.ts';
-import { SAMPLE_GAMES, sampleRows } from './sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRows } from './sample.ts';
 import { reportConfigSchema } from './schema.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
@@ -59,6 +59,15 @@ describe('ready-made reports', () => {
     expect(losers).toEqual(losers.toSorted((a, b) => a - b));
     expect(losers.at(-1)).toBeLessThan(0);
     expect(ready('kaeufe').groups[0]!.label).toBe('Dezember 2026');
+  });
+  test('the most valuable cards are cards, everything else speaks of the whole collection', () => {
+    const box = sampleProduct({ id: 9001, price: { ...sampleProduct().price, value: 900_000 } });
+    const opened = sampleProduct({ id: 9002, price: { value: null, origin: null, day: null, flags: [] } });
+    const has = READY_REPORTS.filter(({ config }) =>
+      runReport([...rows, box, opened], config, fields).rows.some(({ product }) => product),
+    );
+    expect(has.map(({ name }) => name)).toEqual(['Wert nach Set', 'Wert nach Sprache', 'Ohne Preis', 'Ab 50 €']);
+    expect(ready('wertvollste').rows.length).toBe(rows.filter(({ price }) => price.value !== null).length);
   });
 });
 

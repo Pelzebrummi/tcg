@@ -194,7 +194,7 @@ export const CardLine = memo(({ index, row, columns, isActive, isChosen, isLast,
         />
       </td>
       <th scope="row" className={css.name}>
-        <CardPicture game={row.game} image={row.image} name={name} width={24} />
+        <CardPicture game={row.game} product={row.product} image={row.image} name={name} width={24} />
         <Link
           to={`/sammlung/${row.id}`}
           tabIndex={-1}

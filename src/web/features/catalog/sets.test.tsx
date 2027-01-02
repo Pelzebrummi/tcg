@@ -2,9 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { SetInfo } from '#shared/api.ts';
-import { sampleRow } from '#shared/report/sample.ts';
+import { sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
-import { type Call, fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
+import { type Call, fakeServer, refusal, sampleBox, samplePrint, setCollection, show } from '../../testing.tsx';
 import SetScreen from './SetScreen.tsx';
 import SetsScreen from './SetsScreen.tsx';
 
@@ -13,7 +13,7 @@ const CARDS = 'GET /api/catalog/set';
 
 const aSet = (changes: Partial<SetInfo>): SetInfo => ({
   ...{ key: 'pokemon/german/testset', name: 'Testset', nameAlt: null, code: 'TST', series: 'Testserie' },
-  ...{ released: '2026-03-27', prints: 88, ownedPrints: 0 },
+  ...{ released: '2026-03-27', prints: 88, ownedPrints: 0, products: 0, ownedProducts: 0 },
   ...changes,
 });
 const asked = ({ url }: Call) => Object.fromEntries(new URL(url, 'http://x').searchParams);
@@ -61,6 +61,33 @@ test('sets stand under their series and tell how far the collection has got', as
   expect(names()).toEqual([expect.stringContaining('Nachtlicht')]);
   await user.type(field, 'winter');
   expect(screen.getByText('Kein Set gefunden')).toBeTruthy();
+});
+
+test('products count beside the cards of a set and never among them', async () => {
+  const user = userEvent.setup();
+  fakeServer({
+    [SETS]: [
+      aSet({ key: 'pokemon/german/c', name: 'Wintersonne', products: 6, ownedProducts: 2 }),
+      aSet({ key: 'pokemon/german/b', name: 'Sonderprodukte', series: null, prints: 0, products: 822 }),
+      aSet({ key: 'pokemon/german/a', name: 'Nachtlicht', products: 9 }),
+      aSet({ key: 'pokemon/german/d', name: 'Demnächst', code: null, prints: 0, products: 18, ownedProducts: 1 }),
+    ],
+  });
+  show(<SetsScreen />);
+  const winter = (await screen.findByText('Wintersonne')).closest('li')!;
+  expect(winter.textContent).toContain('88 Karten');
+  expect(winter.textContent).toContain('2 von 6 Produkten');
+  const special = screen.getByText('Sonderprodukte').closest('li')!;
+  expect(special.textContent).toContain('822 Produkte');
+  expect(special.textContent).not.toContain('Karten');
+  expect(screen.getByText('Nachtlicht').closest('li')!.textContent).not.toContain('Produkt');
+  // Without cards their place is free, so it is said there and not twice.
+  const announced = screen.getByText('Demnächst').closest('li')!;
+  expect(announced.textContent).toContain('1 von 18 Produkten');
+  expect(announced.textContent).not.toContain('18 Produkte1');
+  expect(announced.textContent!.match(/Produkt/g)).toHaveLength(1);
+  await user.click(screen.getByRole('button', { name: 'Nur angefangene' }));
+  expect(names()).toEqual([expect.stringContaining('Wintersonne'), expect.stringContaining('Demnächst')]);
 });
 
 test('a reload finds every set where it was, because it knows the heights of the series above', async () => {
@@ -136,6 +163,51 @@ test('the progress of a set counts different cards, not pieces', async () => {
   await user.click(screen.getByRole('button', { name: 'Vorhandene' }));
   expect(labels()).toHaveLength(2);
   expect(screen.getAllByRole('link')[0]!.getAttribute('href')).toBe('/karte/pokemon/german/testset/001');
+});
+
+test('the products of a set stand below its cards, with a count and price of their own', async () => {
+  const user = userEvent.setup();
+  const box = sampleBox();
+  const [variant] = box.variants;
+  const unpriced = { ...variant!, price: { ...variant!.price, value: null } };
+  const display = sampleBox({ product: 'display', variants: [unpriced] });
+  fakeServer({ [CARDS]: [card(1), card(2), card(3), card(4), display, box] });
+  setCollection([
+    sampleRow({ id: 1, printKey: 'pokemon/german/testset/001', price: { ...sampleRow().price, value: 450 } }),
+    sampleProduct({ id: 2, quantity: 2 }),
+  ]);
+  show(<SetScreen setKey="pokemon/german/testset" />);
+  expect(await screen.findByText('1 von 4')).toBeTruthy();
+  expect(screen.getByText('124,50 €')).toBeTruthy();
+  expect(screen.getByText('für 1 Karte und 2 Produkte')).toBeTruthy();
+  const paper = within(screen.getByRole('heading', { name: '2 Produkte' }).closest('section')!);
+  const rows = () => paper.getAllByRole('link');
+  expect(rows().map((link) => link.getAttribute('href'))).toEqual([
+    '/karte/pokemon/products/display/de',
+    '/karte/pokemon/products/etb/de',
+  ]);
+  expect(rows()[0]!.textContent).toContain('kein Preis');
+  expect(rows()[1]!.textContent).toContain('60,00\u00a0€');
+  expect(rows()[1]!.textContent).toContain('2 im Besitz');
+  // The tabs are about the cards.
+  await user.click(screen.getByRole('button', { name: 'Fehlende' }));
+  expect(screen.queryByRole('link', { name: 'Flammpfote, 001/100, 1 vorhanden' })).toBeNull();
+  expect(rows()).toHaveLength(2);
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+  onTestFinished(() => scroll.mockRestore());
+  await user.click(screen.getByRole('button', { name: 'Zu den Produkten' }));
+  expect((scroll.mock.contexts[0] as Element).contains(rows()[0]!)).toBe(true);
+});
+
+test('a set that has only products promises no cards', async () => {
+  fakeServer({ [CARDS]: [sampleBox()] });
+  setCollection([]);
+  show(<SetScreen setKey="pokemon/german/testset" />);
+  expect(await screen.findByRole('heading', { name: '1 Produkt' })).toBeTruthy();
+  expect(screen.queryByText(/Karte/)).toBeNull();
+  expect(screen.queryByText(/ von /)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Fehlende' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Zu den Produkten' })).toBeNull();
 });
 
 test('a set with cards in several languages shows the one chosen in the list, and counts like it', async () => {

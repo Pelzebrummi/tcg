@@ -3,6 +3,7 @@ import { type ReactNode, useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import type { FieldId, ReportConfig } from '#shared/report/config.ts';
 import { describeReport } from '#shared/report/describe.ts';
+import { isOnlyProducts } from '#shared/report/kind.ts';
 import { Chip, Chips } from '../../ui/Chip.tsx';
 import { useReportFields } from './filters.ts';
 
@@ -15,18 +16,26 @@ export interface FilterBarProps {
   onOpen: (field: FieldId | null) => void;
   /** Fields one tap away while they are not set. */
   quick?: readonly FieldId[];
+  /** Fields whose filter already shows somewhere else on the screen. They get no chip and do not count. */
+  hidden?: readonly FieldId[];
   /** Further chips in front, for example for the order. */
   children?: ReactNode;
 }
 
 /** A line of chips: all filters, the ones that are set with a cross to remove them, and the most common others. */
-export const FilterBar = ({ rows, config, onChange, onOpen, quick = [], children }: FilterBarProps) => {
+export const FilterBar = (props: FilterBarProps) => {
+  const { rows, config, onChange, onOpen, quick = [], hidden, children } = props;
   const fields = useReportFields();
   const active = useMemo(
-    () => describeReport(config, fields, rows).filter(({ part }) => part === 'filter'),
-    [config, fields, rows],
+    () =>
+      describeReport(config, fields, rows).filter(
+        ({ part, index }) => part === 'filter' && !hidden?.includes(config.filters[index]!.field),
+      ),
+    [config, fields, rows, hidden],
   );
   const isSet = (id: FieldId) => active.some(({ index }) => config.filters[index]!.field === id);
+  // No product has a rarity. What tells them apart at a glance is their type.
+  const near = isOnlyProducts(config) ? quick.map((id) => (id === 'rarity' ? 'product' : id)) : quick;
   return (
     <Chips label="Filter">
       {children}
@@ -44,7 +53,7 @@ export const FilterBar = ({ rows, config, onChange, onOpen, quick = [], children
           {text.length > 42 ? `${text.slice(0, 40)} …` : text}
         </Chip>
       ))}
-      {quick.map((id) => {
+      {near.map((id) => {
         const field = fields.find((entry) => entry.id === id);
         return (
           field &&

@@ -8,7 +8,7 @@ import { DEFAULT_COLUMNS, READY_REPORTS } from '#shared/report/defaults.ts';
 import { describeReport } from '#shared/report/describe.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { type Group, runReport } from '#shared/report/run.ts';
-import { SAMPLE_DAY, SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, SAMPLE_GAMES, sampleProduct, sampleRow, sampleRows } from '#shared/report/sample.ts';
 import { writePdf } from './document.ts';
 import { UNKNOWN } from './fonts.ts';
 import type { PdfTask } from './task.ts';
@@ -53,7 +53,7 @@ const allGroups = (groups: readonly Group[]): Group[] => groups.flatMap((g) => [
 test('the first page has the figures of the report', async () => {
   const rows = sampleRows(200);
   const { lines, report } = await print(rows, { groupBy: ['game', 'set'] });
-  const { value, pieces, cards, withoutPrice, estimated, paid, paidPieces } = report.totals;
+  const { value, pieces, distinct, withoutPrice, estimated, paid, paidPieces } = report.totals;
   const text = lines[0]!.join('\n');
   expect(lines[0]!.slice(0, 5)).toEqual([
     'Meine Auswertung',
@@ -63,7 +63,7 @@ test('the first page has the figures of the report', async () => {
     'Gesamtwert',
   ]);
   expect(lines[0]![5]).toBe(plain(formatMoney(value!)));
-  expect(text).toContain(`Karten\t${pieces}, davon ${cards} verschiedene`);
+  expect(text).toContain(`Karten\t${pieces}, davon ${distinct} verschiedene`);
   expect(text).toContain(`Ohne Preis\t${withoutPrice} Karten, nicht im Gesamtwert`);
   expect(text).toContain(`Geschätzt\t${plain(formatMoney(estimated))} vom Gesamtwert`);
   expect(text).toContain(`Kaufpreis\t${plain(formatMoney(paid!))} für ${paidPieces} Karten`);
@@ -169,7 +169,7 @@ describe('pages', () => {
     const all = await sizeOf(fields.filter(({ can }) => can.column).map(({ id }) => id));
     expect(all.isUpright).toBe(false);
     expect(all.text).toMatch(/^(.*; )?KP: \d+(;.*)?$/m);
-    expect(all.text).toMatch(/\tPreis\tWert\t/);
+    expect(all.text).toMatch(/\tPreis\tWert(\t|$)/m);
   });
 });
 
@@ -216,13 +216,13 @@ test('groups have the same sums as on the screen', async () => {
   const { lines, report } = await print(sampleRows(200), config);
   const text = lines.flat();
   expect(text).toContain('Karten\tKaufpreis gesamt\tGewinn\tWert\tAnteil am Gesamtwert\tSeite');
-  const month = report.groups.find(({ totals }) => totals.withoutPrice > 0 && totals.gain && totals.cards > 1)!;
-  const { pieces, cards, value, paid, gain, withoutPrice } = month.totals;
+  const month = report.groups.find(({ totals }) => totals.withoutPrice > 0 && totals.gain && totals.distinct > 1)!;
+  const { pieces, distinct, value, paid, gain, withoutPrice } = month.totals;
   const [spent, earned, worth] = [formatMoney(paid!), formatChange(gain!), formatMoney(value!)].map(plain);
   expect(text.some((line) => line.startsWith(`${month.label}\t${pieces}\t${spent}\t${earned}\t${worth}\t`))).toBe(true);
   expect(text).toContain(`${month.label}\t${pieces} Karten, davon ${withoutPrice} ohne Preis, ${worth}`);
   expect(text).toContain(`Summe ${month.label}\t${pieces}\t${spent}\t${worth}\t${earned}`);
-  expect(cards).toBeGreaterThan(1);
+  expect(distinct).toBeGreaterThan(1);
   // One card is its own sum.
   const single = report.groups.find(({ rows }) => rows.length === 1);
   if (single) expect(text.join('\n')).not.toContain(`Summe ${single.label}\t`);
@@ -281,6 +281,59 @@ describe('the last section', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).not.toContain('Zeichen hinter den Preisen');
     expect(lines[0]!.at(-1)).toBe('Stand 29.12.2026. Preise: Cardmarket.\tSeite 1 von 1');
+  });
+});
+
+describe('with sealed products', () => {
+  const none: PriceInfo = { value: null, origin: null, day: null, flags: [] };
+  const box = sampleProduct({ id: 3, paid: 5000 });
+  const opened = sampleProduct({ id: 4, product: 'display', condition: 'OPENED', price: none });
+  const cards = [sampleRow({ id: 1, quantity: 2, paid: 300 }), sampleRow({ id: 2, variantKey: 'holo' })];
+  const textOf = async (...args: Parameters<typeof print>) => (await print(...args)).lines.flat().map(plain);
+
+  test('cards and products have a line each, with number and value', async () => {
+    const text = await textOf([...cards, box, opened], { groupBy: ['lang'] });
+    for (const line of [
+      '75,00 €',
+      'Karten\t15,00 € für 3 Stück, davon 1 verschiedene',
+      'Produkte\t60,00 € für 2 Stück',
+      'Ohne Preis\t1 Stück, nicht im Gesamtwert',
+      'Kaufpreis\t56,00 € für 3 Stück',
+      'Gewinn\t+14,00 € (+25 %) mit 3 Stück',
+      '\tStück\tWert\tAnteil am Gesamtwert\tSeite'.trimStart(),
+      'Karten und Produkte',
+      'Deutsch\t3 Karten und 2 Produkte, davon 1 ohne Preis, 75,00 €',
+    ])
+      expect(text).toContain(line);
+    expect(text.join('\n')).toContain('Top-Trainer-Box\tVersiegelt\t1\t60,00 €\t60,00 €');
+    expect(text.join('\n')).toContain('Display\tGeöffnet\t1\tkein Preis\tkein Preis');
+  });
+
+  test('the last section says what the price of a product is one for', async () => {
+    const factors = { on: true, percent: DEFAULT_FACTORS };
+    const damaged = sampleProduct({ id: 5, condition: 'DAMAGED' });
+    const text = (await textOf([...cards, damaged, opened], {}, { factors })).join(' ');
+    expect(text).toContain('unterscheiden weder den Zustand einer Karte noch die westliche Sprache.');
+    expect(text).toContain(
+      'Bei Produkten gilt der Preis für versiegelte Ware in jeder Sprache. Ein geöffnetes Produkt zählt deshalb nur mit einem eigenen Preis.',
+    );
+    expect(text).toContain('Vom Marktwert zählen: Versiegelt mit Schäden 80 %.');
+    expect(text).toContain(
+      'Für 1 Stück ist kein Preis bekannt. Es zählt bei der Stückzahl mit, aber nicht im Gesamtwert.',
+    );
+  });
+
+  test('a report of products alone does not speak of cards', async () => {
+    const text = await textOf([box, sampleProduct({ id: 4, price: { ...box.price, origin: 'own' } })]);
+    expect(text).toContain('Produkte\t2, davon 1 verschiedene');
+    expect(text).toContain('Produkte');
+    expect(text.join('\n')).toContain('E\t1 Stück\tEigener Preis. Er wurde von Hand eingetragen');
+    expect(text.join('\n')).not.toContain('Karte');
+  });
+
+  test('a report of products alone that has none says that', async () => {
+    const filters: ReportConfig['filters'] = [{ field: 'kind', op: 'in', values: ['product'] }];
+    expect(await textOf([], { filters })).toContain('Zu dieser Auswertung gehört kein Produkt.');
   });
 });
 

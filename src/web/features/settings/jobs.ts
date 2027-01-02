@@ -52,7 +52,7 @@ export const jobsOf = ({ jobs, games, recognition, backupDay }: Status, metas: r
           describe(`catalog:${game.id}`, {
             title: 'Katalog',
             fullTitle: `Katalog für ${name}`,
-            about: 'Bringt neue Sets und Karten. Kartei sieht jede Woche von selbst nach, ob es welche gibt.',
+            about: 'Bringt neue Sets, Karten und Produkte. Kartei sieht jede Woche von selbst nach, ob es welche gibt.',
             result: game.catalogDay ? dayWord(game.catalogDay) : 'noch keiner',
           }),
           describe(`prices:${game.id}`, {

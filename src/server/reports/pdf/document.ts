@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { reportFields } from '#shared/report/fields.ts';
+import { kindOf } from '#shared/report/kind.ts';
 import { type ReportResult, runReport } from '#shared/report/run.ts';
 import { writeCards } from './cards.ts';
 import { writeChart } from './chart.ts';
@@ -57,8 +58,10 @@ export const writePdf = async (task: PdfTask): Promise<Buffer> => {
 
   paper.turn();
   writeTitle(paper, task);
-  if (report.rows.length === 0) paper.flow('Zu dieser Auswertung gehört keine Karte.', STYLES.text);
-  else {
+  if (report.rows.length === 0) {
+    const nothing = kindOf(task.config) === 'product' ? 'kein Produkt' : 'keine Karte';
+    paper.flow(`Zu dieser Auswertung gehört ${nothing}.`, STYLES.text);
+  } else {
     writeSummary(paper, report, task, plan.landscape);
     const addPages = report.groups.length > 0 ? writeOverview(paper, report) : null;
     const places = writeCards(paper, report, plan);

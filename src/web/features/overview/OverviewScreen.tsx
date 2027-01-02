@@ -18,11 +18,7 @@ export default function OverviewScreen() {
     <Screen
       title="Übersicht"
       actions={
-        <IconButton
-          label="Karte suchen"
-          icon={<MagnifyingGlassIcon size={24} />}
-          onClick={() => router.push('/suchen')}
-        />
+        <IconButton label="Suchen" icon={<MagnifyingGlassIcon size={24} />} onClick={() => router.push('/suchen')} />
       }
     >
       <Danger />

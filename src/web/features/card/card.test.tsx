@@ -2,11 +2,11 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import type { PriceInfo, PrintDetail } from '#shared/card.ts';
-import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { queryClient } from '../../app/queries.ts';
 import { cardPath, matchPath, router } from '../../app/router.ts';
 import { ROUTES, RouteScreen } from '../../app/routes.tsx';
-import { type Call, fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
+import { type Call, fakeServer, refusal, sampleBox, samplePrint, setCollection, show } from '../../testing.tsx';
 import CardScreen from './CardScreen.tsx';
 
 const PRINT = 'GET /api/catalog/print';
@@ -163,6 +163,50 @@ test('own copies are listed with the value of all pieces and lead to their pages
   expect(screen.queryAllByRole('link', { name: /Near Mint/ })).toHaveLength(1);
 });
 
+describe('a product', () => {
+  const box = sampleBox({ image: 'bild-box' });
+  const published = { trend: 6100, avg7: 6000, avg30: 5900, avg: 6050, low: 4500 };
+
+  test('has a page without anything that only a card has', async () => {
+    fakeServer({
+      [HISTORY]: { points: [] },
+      [PRINT]: { ...box, published: [{ variantKey: 'product', source: 'cardmarket', ...published }] },
+    });
+    setCollection([sampleProduct({ id: 7, location: 'Keller' })]);
+    open(box.key);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Testset Top-Trainer-Box' })).toBeTruthy();
+    const about = (await screen.findByRole('heading', { name: 'Über das Produkt' })).closest('section')!;
+    expect(within(about).getByText('Produktart').nextSibling?.textContent).toBe('Top-Trainer-Box');
+    for (const label of ['Nummer', 'Kartenart', 'Variante', 'Auf der Karte', 'Illustration'])
+      expect(screen.queryByText(label)).toBe(null);
+    expect(screen.getByText('Du hast eins davon')).toBeTruthy();
+    expect(screen.getByText(/^Die Preise gelten für versiegelte Ware\./)).toBeTruthy();
+    expect(screen.queryByText(/weder den Zustand/)).toBe(null);
+    const own = screen.getByRole('link', { name: /Keller/ });
+    expect(own.textContent).toContain('Versiegelt, Keller');
+    expect(screen.getByRole('link', { name: /Englisch/ })).toBeTruthy();
+  });
+
+  test('without a price says so in its own words', async () => {
+    const [variant] = box.variants;
+    server({ ...box, variants: [{ ...variant!, price: NO_PRICE }], siblings: [] });
+    open(box.key);
+    expect(await screen.findByText(/^Für dieses Produkt gibt es zurzeit keinen Preis\./)).toBeTruthy();
+  });
+
+  test('is shown whole, also when its picture is enlarged', async () => {
+    const user = userEvent.setup();
+    server(box);
+    open(box.key);
+    await screen.findByRole('heading', { name: 'Über das Produkt' });
+    await user.click(screen.getByRole('button', { name: /vergrößern/ }));
+    await screen.findByRole('dialog', { name: 'Testset Top-Trainer-Box' });
+    const places = [...document.querySelectorAll('img[src*="bild-box"]')].map((image) => image.parentElement!);
+    expect(places.length).toBeGreaterThan(1);
+    expect(places.every((place) => place.matches('[data-product]'))).toBe(true);
+  });
+});
+
 test('other languages and other print runs are told apart and show their price', async () => {
   const siblings = [
     { key: 'pokemon/japanese/testset/005', lang: 'ja', setName: 'テスト', number: '005/080' },
@@ -248,10 +292,11 @@ describe('when the card cannot be shown', () => {
   test('an unknown one leads to the search', async () => {
     const user = userEvent.setup();
     setCollection([]);
-    fakeServer({ [PRINT]: refusal(404, 'not-found', 'Diese Karte steht nicht im Katalog.') });
+    fakeServer({ [PRINT]: refusal(404, 'not-found', 'Das steht nicht im Katalog.') });
     open('pokemon/german/testset/999');
-    expect(await screen.findByText('Diese Karte steht nicht im Katalog')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Karte suchen' }));
+    // Nothing tells whether it was a card or a product.
+    expect(await screen.findByText('Das steht nicht im Katalog')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Suchen' }));
     expect(router.place().path).toBe('/suchen');
   });
 

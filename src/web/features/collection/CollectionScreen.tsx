@@ -2,6 +2,7 @@ import { BooksIcon } from '@phosphor-icons/react/Books';
 import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { kindOf, withKind } from '#shared/report/kind.ts';
 import { useCollection } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
 import { useKept, useWide } from '../../app/screen.ts';
@@ -21,6 +22,7 @@ import { Cards } from './Cards.tsx';
 import css from './CollectionScreen.module.css';
 import { Controls } from './Controls.tsx';
 import { Details } from './Details.tsx';
+import { KindSwitch } from './KindSwitch.tsx';
 import { useCardKeys } from './keys.ts';
 import { cardInstead } from './lines.ts';
 import { EmptyCollection, NoHits } from './NoCards.tsx';
@@ -119,6 +121,7 @@ export default function CollectionScreen() {
   };
 
   const hasCards = rows.length > 0;
+  const hasProducts = useMemo(() => rows.some(({ product }) => product), [rows]);
   useCardKeys({
     isOn: wide && hasCards,
     lines,
@@ -142,7 +145,18 @@ export default function CollectionScreen() {
   if (!isLoaded) content = error ? <ErrorState error={error} onRetry={reload} /> : <Waiting />;
   else if (!hasCards) content = <EmptyCollection />;
   else if (lines.length === 0) {
-    content = <NoHits search={shown.search} hasFilters={shown.filters.length > 0} onClear={cards.clear} />;
+    // What the switch shows is not called a filter, and it stays as it is.
+    const kind = hasProducts ? kindOf(shown) : null;
+    const hasFilters = shown.filters.length > (kind ? 1 : 0);
+    const isNarrowed = hasFilters || shown.search.trim() !== '';
+    content = (
+      <NoHits
+        search={shown.search}
+        hasFilters={hasFilters}
+        kind={hasProducts ? kind : 'card'}
+        onClear={() => cards.clear(isNarrowed ? kind : null)}
+      />
+    );
   } else {
     content = (
       <div className={cx(css.content, beside && css.split)} data-room onMouseDownCapture={pressTwice}>
@@ -211,7 +225,7 @@ export default function CollectionScreen() {
         ) : (
           <>
             <IconButton label="Sets" icon={<BooksIcon size={24} />} onClick={() => router.push('/sets')} />
-            <IconButton label="Karte hinzufügen" icon={<PlusIcon size={24} />} onClick={() => router.push('/suchen')} />
+            <IconButton label="Hinzufügen" icon={<PlusIcon size={24} />} onClick={() => router.push('/suchen')} />
           </>
         )
       }
@@ -220,6 +234,7 @@ export default function CollectionScreen() {
           <Controls
             rows={rows}
             config={cards.config}
+            hasProducts={hasProducts}
             arrangement={arrangement}
             search={search}
             onSearch={cards.setSearch}
@@ -230,6 +245,12 @@ export default function CollectionScreen() {
         )
       }
     >
+      {hasProducts && (
+        <KindSwitch
+          kind={kindOf(cards.config)}
+          onChange={(kind) => cards.setFilters(withKind(cards.config, kind).filters)}
+        />
+      )}
       {content}
       <FilterSheet
         sheet={filterSheet}
@@ -240,6 +261,7 @@ export default function CollectionScreen() {
       <ArrangeSheet
         sheet={arrangeSheet}
         rows={rows}
+        hasProducts={hasProducts}
         arrangement={arrangement}
         onArrange={arrange}
         onChoose={() => {

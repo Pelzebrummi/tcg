@@ -1,12 +1,13 @@
 import type { CardFacts, PriceInfo, PrintSummary, VariantInfo } from '#shared/card.ts';
 import { type Day, daysBetween } from '#shared/days.ts';
 import type { AttrValue } from '#shared/game.ts';
+import type { ProductType } from '#shared/products.ts';
 import type { PriceFlag } from '#shared/valuation.ts';
 import type { Db } from '../db/open.ts';
 
 /** Select list for a print `p` joined with its set `s`. Pass the row to factsOf. */
 export const FACT_COLUMNS = `
-  p.id AS print_id, p.key AS print_key, p.game, p.langs, p.name, p.name_alt, p.number, p.number_sort, p.rarity,
+  p.id AS print_id, p.key AS print_key, p.game, p.product, p.langs, p.name, p.name_alt, p.number, p.number_sort, p.rarity,
   p.rarity_rank, p.category, p.artist, p.image, p.attrs, s.key AS set_key, s.name AS set_name,
   s.name_alt AS set_name_alt, s.code AS set_code, s.series AS set_series, s.released AS set_released`;
 
@@ -14,6 +15,7 @@ export interface FactRow {
   print_id: number;
   print_key: string;
   game: string;
+  product: ProductType | null;
   langs: string;
   name: string;
   name_alt: string | null;
@@ -36,6 +38,7 @@ export interface FactRow {
 export const factsOf = (row: FactRow): CardFacts => ({
   game: row.game,
   lang: row.langs.split(',')[0]!,
+  product: row.product,
   name: row.name,
   nameAlt: row.name_alt,
   number: row.number,

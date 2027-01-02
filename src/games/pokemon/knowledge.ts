@@ -1,10 +1,11 @@
 import type { z } from 'zod';
+import { cardmarketSingles } from '../lib/cardmarket.ts';
 import type { SourceIo } from '../types.ts';
 import type { Archive } from './archive.ts';
 import { cardList, erasFile, setList, speciesFile, tcgdexFile, vocabularyFile } from './dataset.ts';
 import { type CardLinks, readLinks } from './links.ts';
 import { type GermanNames, germanNames } from './names.ts';
-import { type ColumnChoice, columnChoice } from './prices.ts';
+import { CARDMARKET, type ColumnChoice, columnChoice } from './prices.ts';
 import type { GermanSets } from './sets.ts';
 import { type VariantLabels, variantLabels } from './variants.ts';
 
@@ -18,6 +19,8 @@ export interface Knowledge {
   /** Id at TCGdex by set and card. */
   tcgdex: Map<string, Map<string, string>>;
   column: ColumnChoice;
+  /** Cardmarket's number of the set by the number of a card. */
+  expansions: Map<number, number>;
   tierOf(rarity: string): string | undefined;
   rankOf(rarity: string | null | undefined): number;
 }
@@ -40,6 +43,7 @@ const tcgdexIds = ({ cards }: z.infer<typeof tcgdexFile>): Knowledge['tcgdex'] =
 };
 
 export const gather = async (archive: Archive, io: SourceIo): Promise<Knowledge> => {
+  const singles = await cardmarketSingles(io, CARDMARKET);
   const vocabulary = await readFile(archive, 'vocabulary.json', vocabularyFile);
   const species = await readFile(archive, 'pokemon.json', speciesFile);
   const { eras } = await readFile(archive, 'eras.json', erasFile);
@@ -54,7 +58,8 @@ export const gather = async (archive: Archive, io: SourceIo): Promise<Knowledge>
       eras: new Map(eras.filter((e) => e.id.startsWith('german/')).map((e) => [e.id.slice('german/'.length), e.name])),
     },
     tcgdex: tcgdexIds(await readFile(archive, 'ids/tcgdex.json', tcgdexFile)),
-    column: await columnChoice(io),
+    column: columnChoice(singles),
+    expansions: new Map(singles.map(({ id, expansion }) => [id, expansion])),
     tierOf,
     rankOf: (rarity) => vocabulary.rarityTier[tierOf(rarity ?? '') ?? '']?.rank ?? 0,
     links: await readLinks(archive, (part) => {

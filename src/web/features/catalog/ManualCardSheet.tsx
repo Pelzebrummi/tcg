@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ManualCard } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
+import { kindWord } from '#shared/products.ts';
 import { isRefused } from '../../app/api.ts';
 import { type About, sendOnce } from '../../app/attempts.ts';
 import { changeEntry, isDeleted, rowOf, toastWithUndo } from '../../app/changes.ts';
@@ -11,11 +12,13 @@ import { Button } from '../../ui/Button.tsx';
 import { Field, Select } from '../../ui/fields.tsx';
 import { Sheet, type SheetControl, SheetFooter, useCloseSheet } from '../../ui/Sheet.tsx';
 import { draftOf } from '../entry/draft.ts';
+import { StateNote } from '../entry/StateNote.tsx';
 import { ManualCardForm } from './ManualCardForm.tsx';
 import css from './ManualCardSheet.module.css';
+import { savedFacts } from './manual.ts';
 
-const typedFacts = ({ game, name, set, number, rarity }: CollectionRow): ManualCard => ({
-  ...{ game, name, number, rarity },
+const typedFacts = ({ game, product, name, set, number, rarity }: CollectionRow): ManualCard => ({
+  ...{ game, product, name, number, rarity },
   // Without the name of a set the key ends here, and the server calls it "Ohne Set".
   setName: set.key.endsWith('/') ? '' : set.name,
 });
@@ -46,10 +49,12 @@ const CorrectionForm = ({ entry }: { entry: CollectionRow }) => {
   const { rows } = useCollection();
   const { languages } = useGame(card.game);
   const langs = languages.map(({ code }) => code);
-  const { lang } = draftOf({ game: card.game, langs, variants: [] }, useSettings(), { lang: chosen });
+  const print = { game: card.game, product: card.product ?? null, langs, variants: [] };
+  const { lang } = draftOf(print, useSettings(), { lang: chosen });
+  const ofThis = entry.product ? 'dieses Produkts' : 'dieser Karte';
   const save = async () => {
     try {
-      const change = { manual: card, lang, seen };
+      const change = { manual: savedFacts(card), lang, seen };
       const result = await sendOnce(about, change, (content, requestId) => changeEntry(entry.id, content, requestId));
       close();
       toastWithUndo('Geändert', result);
@@ -71,8 +76,9 @@ const CorrectionForm = ({ entry }: { entry: CollectionRow }) => {
         </Field>
       </ManualCardForm>
       {rows.some(({ id, printKey }) => id !== entry.id && printKey === entry.printKey) && (
-        <p className={css.note}>Gilt auch für deine anderen Einträge dieser Karte.</p>
+        <p className={css.note}>{`Gilt auch für deine anderen Einträge ${ofThis}.`}</p>
       )}
+      <StateNote from={entry} to={print} />
       <SheetFooter>
         <Button kind="primary" wide busy={isSaving} disabled={!isNamed} onClick={() => run(save)}>
           Speichern
@@ -84,13 +90,13 @@ const CorrectionForm = ({ entry }: { entry: CollectionRow }) => {
 
 export interface ManualCardSheetProps {
   sheet: SheetControl<undefined>;
-  /** An entry with the card. */
+  /** An entry with it. */
   entry: CollectionRow;
 }
 
-/** Corrects what was typed about a card the catalogue does not know. */
+/** Corrects what was typed about a card or a product the catalogue does not know. */
 export const ManualCardSheet = ({ sheet, entry }: ManualCardSheetProps) => (
-  <Sheet sheet={sheet} title="Angaben zur Karte" tall>
+  <Sheet sheet={sheet} title={`Angaben ${entry.product ? 'zum' : 'zur'} ${kindWord(entry)}`} tall>
     <CorrectionForm entry={entry} />
   </Sheet>
 );

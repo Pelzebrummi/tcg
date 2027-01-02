@@ -23,6 +23,22 @@
   color: var(--ink-2);
   font-size: var(--size-note);
 }
+.shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 8px;
+  font-size: var(--size-note);
+}
+/* The line is too low for a thumb. */
+.shares a {
+  position: relative;
+}
+.shares a::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 22px) -8px;
+}
 .parts {
   display: flex;
   flex-basis: 100%;

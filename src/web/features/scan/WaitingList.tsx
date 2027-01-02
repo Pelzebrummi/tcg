@@ -42,6 +42,7 @@ const PhotoRow = ({ photo, onOpen, onAccept }: PhotoRowProps) => {
         <div ref={picture}>
           <CardPicture
             game={best?.print.game ?? ''}
+            product={best?.print.product}
             image={variant?.image ?? best?.print.image ?? null}
             name={titleOf(photo)}
             width={56}
@@ -62,7 +63,7 @@ const PhotoRow = ({ photo, onOpen, onAccept }: PhotoRowProps) => {
         ) : (
           <p>{textOf(photo)}</p>
         )}
-        {best && best.print.owned > 0 && <p className={css.owned}>{ownedNote(best.print.owned)}</p>}
+        {best && best.print.owned > 0 && <p className={css.owned}>{ownedNote(best.print.owned, best.print)}</p>}
       </div>
       {best && (
         <div className={css.quick}>

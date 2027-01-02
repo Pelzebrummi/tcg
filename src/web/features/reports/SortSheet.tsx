@@ -64,7 +64,7 @@ const SortPage = ({ sheet, rows, config, onChange }: SortSheetProps) => {
                 onChange={(dir) => set([{ ...first, dir }, ...keys.slice(1)])}
               />
             </Field>
-            <Field label="Danach" note="Entscheidet, wenn zwei Karten gleich sind.">
+            <Field label="Danach" note="Entscheidet, wenn zwei Einträge gleich sind.">
               <Select
                 value={second?.field ?? ''}
                 options={[none, ...options.filter(({ value }) => value !== first.field)]}

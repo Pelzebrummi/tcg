@@ -26,7 +26,10 @@ export default function SettingsScreen() {
       </Paper>
       <Paper title="Neue Karten">
         <Fields bare>
-          <Field label="Zustand" note="Ist beim Hinzufügen schon ausgewählt.">
+          <Field
+            label="Zustand"
+            note="Ist beim Hinzufügen schon ausgewählt. Produkte gelten erst einmal als versiegelt."
+          >
             <Select
               value={defaultCondition}
               onChange={(next) => change({ defaultCondition: next })}

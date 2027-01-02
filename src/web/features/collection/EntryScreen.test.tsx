@@ -2,10 +2,10 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { CollectionRow } from '#shared/card.ts';
-import { sampleRow } from '#shared/report/sample.ts';
+import { sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { queryClient } from '../../app/queries.ts';
 import { router, usePlace } from '../../app/router.ts';
-import { type Call, fakeServer, refusal, samplePrint, setCollection, show } from '../../testing.tsx';
+import { type Call, fakeServer, refusal, sampleBox, samplePrint, setCollection, show } from '../../testing.tsx';
 import EntryScreen from './EntryScreen.tsx';
 
 const PATCH = 'PATCH /api/entries/1';
@@ -29,6 +29,34 @@ const quantity = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'St
 beforeEach(() => {
   router.tab('/sammlung');
   router.push('/sammlung/1');
+});
+
+describe('an opened product', () => {
+  const box = sampleBox();
+  const opened = sampleProduct({
+    id: 1,
+    condition: 'OPENED',
+    price: { value: null, origin: null, day: null, flags: [] },
+  });
+
+  test('has no price, says why and what a sealed one costs', async () => {
+    server([opened]).on('GET /api/catalog/print', box);
+    show(<Page />);
+    expect(await screen.findByText(/^Der Marktpreis gilt nur für versiegelte Ware\./)).toBeTruthy();
+    expect((await screen.findByText('Marktpreis versiegelt')).nextSibling?.textContent).toBe('60,00\u00a0€');
+    expect(screen.getByRole('link', { name: /Anderes Produkt zuordnen/ }).textContent).toContain('dieses Produkt');
+    expect(screen.getByRole('link', { name: /Seite des Produkts/ }).getAttribute('href')).toBe(
+      '/karte/pokemon/products/etb/de',
+    );
+  });
+
+  test('counts with a price of ones own', async () => {
+    const price = { value: 3500, origin: 'own' as const, day: null, flags: [] };
+    server([{ ...opened, ownPrice: 3500, price }]).on('GET /api/catalog/print', box);
+    show(<Page />);
+    expect((await screen.findByText('Marktpreis versiegelt')).nextSibling?.textContent).toBe('60,00\u00a0€');
+    expect(screen.queryByText(/gilt nur für versiegelte Ware/)).toBe(null);
+  });
 });
 
 describe('the number of pieces', () => {

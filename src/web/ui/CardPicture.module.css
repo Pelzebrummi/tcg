@@ -28,6 +28,12 @@
   height: 100%;
   object-fit: cover;
 }
+/* Photos of products have a white background and any format. Nothing of them is cut off. */
+.card[data-product] img {
+  padding: 4%;
+  background: #fff;
+  object-fit: contain;
+}
 /* The picture before gives way without a gap to one that comes at once, but it does not stay for one that takes long. */
 .card .before {
   animation: give-way 0s 250ms forwards;

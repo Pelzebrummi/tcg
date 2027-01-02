@@ -56,9 +56,9 @@ export const openGroup = (view: View, group: Pick<Group, 'field' | 'label' | 'fi
 export const openWithoutPrice = (view: View, name: string): View =>
   enter(view, { label: 'Ohne Preis', filter: { field: 'price', op: 'known', known: false }, levels: [] }, name);
 
-/** Shows all cards of the groups at once. */
-export const openCards = (view: View, name: string): View =>
-  enter(view, { label: 'Einzelne Karten', filter: null, levels: view.config.groupBy }, name);
+/** Shows everything in the groups at once. */
+export const openCards = (view: View, name: string, label = 'Einzelne Karten'): View =>
+  enter(view, { label, filter: null, levels: view.config.groupBy }, name);
 
 /** Goes out again until only `depth` parts are open. Everything else that was changed inside stays. */
 export const closeParts = (view: View, depth: number): View => {

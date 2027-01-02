@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { NewEntry } from '#shared/api.ts';
-import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { removeEntries } from '../../app/changes.ts';
 import { forgetScreens } from '../../app/memory.ts';
 import { collectionQuery, queryClient } from '../../app/queries.ts';
@@ -12,6 +12,7 @@ import {
   fakeServer,
   lookAround,
   refusal,
+  sampleBox,
   samplePrint,
   setCollection,
   settings,
@@ -86,9 +87,19 @@ describe('values a form starts with', () => {
       variantKey: 'normal',
       lang: 'de',
     });
-    const bilingual = { game: 'cyberpunk', langs: ['en', 'fr'], variants: german.variants };
+    const bilingual = { game: 'cyberpunk', product: null, langs: ['en', 'fr'], variants: german.variants };
     expect(draftOf(bilingual, settings, { lang: 'fr' }).lang).toBe('fr');
     expect(draftOf(bilingual, { ...settings, preferredLang: { cyberpunk: 'fr' } }, {}).lang).toBe('fr');
+  });
+
+  test('of a product are its own, whatever was said before about a card, and the other way round', () => {
+    const box = sampleBox();
+    expect(draftOf(box, { ...settings, defaultCondition: 'EX' }, {})).toMatchObject({ condition: 'SEALED' });
+    expect(draftOf(box, settings, { condition: 'OPENED' })).toMatchObject({ condition: 'OPENED' });
+    expect(draftOf(box, settings, { condition: 'GD', grader: 'PSA', grade: '9' })).toMatchObject({
+      ...{ condition: 'SEALED', grader: null, grade: null },
+    });
+    expect(draftOf(german, settings, { condition: 'OPENED' })).toMatchObject({ condition: 'NM' });
   });
 });
 
@@ -461,6 +472,141 @@ describe('adding a card', () => {
   });
 });
 
+describe('adding a product', () => {
+  const box = sampleBox();
+  const open = async (change = {}) => {
+    const server = fakeServer({ [PRINT]: box, 'POST /api/entries': result([sampleProduct()]) });
+    setCollection([]);
+    show(<Add request={{ printKey: box.key }} />, { settings: { ...settings, defaultCondition: 'EX' }, ...change });
+    return { server, save: await openForm('In die Sammlung') };
+  };
+  /** What the copy will count, beside the button. */
+  const worth = (save: HTMLElement) => save.parentElement!.textContent;
+
+  test('starts with a sealed one and asks for no grading', async () => {
+    const user = userEvent.setup();
+    const { save } = await open();
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Versiegelt(?! mit)/ }).checked).toBe(true);
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(worth(save)).toContain('60,00\u00a0€');
+    await user.click(screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' }));
+    expect(screen.getByLabelText('Eigener Preis')).toBeTruthy();
+    expect(screen.queryByLabelText('Gegradet von')).toBe(null);
+  });
+
+  test('that is opened asks for a price of ones own at once, because the market has none for it', async () => {
+    const user = userEvent.setup();
+    const { server, save } = await open();
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    expect(worth(save)).toContain('kein Preis');
+    await user.type(screen.getByLabelText('Eigener Preis'), '35');
+    expect(worth(save)).toContain('35,00\u00a0€');
+    await user.click(screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' }));
+    expect(screen.getAllByLabelText('Eigener Preis')).toHaveLength(1);
+    await user.click(save);
+    await waitFor(() => expect(server.sent('POST /api/entries')).toHaveLength(1));
+    expect(server.sent('POST /api/entries')[0]!.body).toMatchObject({ condition: 'OPENED', ownPrice: 3500 });
+  });
+
+  test('that is sealed after all keeps a price of ones own in sight, and says that it counts', async () => {
+    const user = userEvent.setup();
+    const { save } = await open({ settings: deducting.settings });
+    const details = screen.getByRole('button', { name: 'Kaufpreis, Lagerort und mehr' });
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    await user.type(screen.getByLabelText('Eigener Preis'), '35');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt(?! mit).*eigenen Preis/ }));
+    expect(worth(save)).toContain('35,00\u00a0€');
+    const field = screen.getByLabelText<HTMLInputElement>('Eigener Preis');
+    expect(field.value).toBe('35,00');
+    expect(screen.queryByRole('radio', { name: /Marktpreis|Abschlag/ })).toBe(null);
+    await user.click(details);
+    // The other way round it is in sight by itself.
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    await user.clear(screen.getByLabelText('Eigener Preis'));
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt(?! mit).*Marktpreis/ }));
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(worth(save)).toContain('60,00\u00a0€');
+  });
+
+  test('can be saved again after an amount that was none went away with its field', async () => {
+    const user = userEvent.setup();
+    const { save } = await open();
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    await user.type(screen.getByLabelText('Eigener Preis'), 'viel');
+    expect(save).toHaveProperty('disabled', true);
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt(?! mit)/ }));
+    expect(screen.queryByLabelText('Eigener Preis')).toBe(null);
+    expect(save).toHaveProperty('disabled', false);
+  });
+
+  test('says of every condition what it means for the value', async () => {
+    const user = userEvent.setup();
+    const { save } = await open({ settings: deducting.settings });
+    expect(screen.getByRole('radio', { name: /^Versiegelt(?! mit).*Marktpreis/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Geöffnet.*nur mit einem eigenen Preis/ })).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt mit Schäden.*20 % Abschlag/ }));
+    expect(worth(save)).toContain('48,00\u00a0€');
+    expect(worth(save)).toContain('mit 20 % Abschlag für den Zustand');
+  });
+
+  test('with damage counts in full as long as deductions are off, and that is what it says', async () => {
+    const user = userEvent.setup();
+    const { save } = await open();
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt mit Schäden.*Marktpreis/ }));
+    expect(worth(save)).toContain('60,00\u00a0€');
+    expect(screen.queryByText(/Abschlag/)).toBe(null);
+  });
+
+  test('says „Produkt“ and „eins“ where it says „Karte“ and „eine“ for a card', async () => {
+    const user = userEvent.setup();
+    fakeServer({ [PRINT]: sampleBox({ owned: 1 }) });
+    setCollection([]);
+    show(<Add request={{ printKey: box.key }} />);
+    await openForm('In die Sammlung');
+    expect(screen.getByText('Du hast schon eins davon')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Eins mehr' }));
+    act(() => router.closeSheet());
+    expect(await screen.findByText(/Produkt nicht hinzugefügt/)).toBeTruthy();
+  });
+});
+
+describe('editing a product', () => {
+  const box = sampleBox();
+  const boxes = sampleProduct({ id: 7, quantity: 3 });
+
+  test('one of three can be opened, and the others stay as they are', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ [PRINT]: box, [PATCH]: result([boxes]) });
+    setCollection([boxes]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    const part = within(screen.getByText('Gilt für').parentElement!);
+    await user.click(part.getByRole('button', { name: 'Eins weniger' }));
+    expect(screen.getByText('Das andere bleibt, wie es ist.')).toBeTruthy();
+    await user.click(part.getByRole('button', { name: 'Eins weniger' }));
+    expect(screen.getByText('Die anderen 2 bleiben, wie sie sind.')).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
+    expect(save.parentElement!.textContent).toContain('kein Preis');
+    await user.click(save);
+    await waitFor(() => expect(server.sent(PATCH)).toHaveLength(1));
+    expect(server.sent(PATCH)[0]!.body).toEqual({ condition: 'OPENED', count: 1, seen: boxes.updatedAt });
+  });
+
+  test('that was called opened by mistake counts the market price again', async () => {
+    const user = userEvent.setup();
+    fakeServer({ [PRINT]: box });
+    const price = { value: null, origin: null, day: null, flags: [] };
+    setCollection([{ ...boxes, quantity: 1, condition: 'OPENED', price }]);
+    show(<Edit id={7} />);
+    const save = await openForm('Speichern');
+    expect(save.parentElement!.textContent).toContain('kein Preis');
+    await user.click(screen.getByRole('radio', { name: /^Versiegelt(?! mit)/ }));
+    expect(save.parentElement!.textContent).toContain('60,00\u00a0€');
+  });
+});
+
 describe('editing an entry', () => {
   const row = sampleRow({ id: 7, quantity: 4, variantKey: 'normal', location: 'Ordner 1', paid: 300 });
 
@@ -724,7 +870,7 @@ describe('editing an entry', () => {
     const save = await openForm('Speichern');
     const part = screen.getByText('Gilt für').parentElement!;
     await user.click(within(part).getByRole('button', { name: 'Eins weniger' }));
-    expect(screen.getByText('Die anderen 1 bleiben, wie sie sind.')).toBeTruthy();
+    expect(screen.getByText('Die andere bleibt, wie sie ist.')).toBeTruthy();
     expect(screen.queryByLabelText('Stückzahl')).toBe(null);
     await user.click(screen.getByRole('radio', { name: 'PO' }));
     await user.click(save);
@@ -770,7 +916,7 @@ describe('editing an entry', () => {
     await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
     await user.click(screen.getAllByRole('button', { name: 'Eins weniger' }).at(-1)!);
     const save = await closeAndReturn('Speichern');
-    expect(screen.getByText('Die anderen 1 bleiben, wie sie sind.')).toBeTruthy();
+    expect(screen.getByText('Die andere bleibt, wie sie ist.')).toBeTruthy();
     await user.click(save);
     expect(await screen.findByText('3 von 4 geändert')).toBeTruthy();
     expect(server.sent(PATCH)[0]!.body).toEqual({ note: 'Vom Flohmarkt', count: 3, seen: row.updatedAt });

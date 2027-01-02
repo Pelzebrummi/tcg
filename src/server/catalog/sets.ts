@@ -15,7 +15,7 @@ interface SetRow {
   released: string | null;
 }
 
-/** Sets with cards in a language, newest first. Prints that exist in several languages count in each of them. */
+/** Sets with cards or products in a language, newest first. What exists in several languages counts in each of them. */
 export const listSets = (ctx: Pick<AppContext, 'db'>, userId: number, game: string, lang: string): SetInfo[] =>
   ctx.db.transaction(() => {
     const index = cardIndex(ctx.db);
@@ -37,8 +37,10 @@ export const listSets = (ctx: Pick<AppContext, 'db'>, userId: number, game: stri
     return index.sets.flatMap((set) => {
       const row = set.game === game ? details.get(set.id) : undefined;
       if (!row || (set.langs && !set.langs.includes(lang))) return [];
-      const prints = set.prints.filter((id) => langsOf(index, set, id).includes(lang));
-      if (prints.length === 0) return [];
+      const inLang = (ids: number[]) => ids.filter((id) => langsOf(index, set, id).includes(lang));
+      const prints = inLang(set.prints);
+      const products = inLang(set.products);
+      if (prints.length + products.length === 0) return [];
       return {
         key: row.key,
         name: row.name,
@@ -48,13 +50,15 @@ export const listSets = (ctx: Pick<AppContext, 'db'>, userId: number, game: stri
         released: row.released,
         prints: prints.length,
         ownedPrints: prints.filter((id) => owned.has(id)).length,
+        products: products.length,
+        ownedProducts: products.filter((id) => owned.has(id)).length,
       };
     });
   })();
 
-/** All cards of a set by number, null when the catalogue does not know the set. */
+/** All cards of a set by number, then its products. Null when the catalogue does not know the set. */
 export const listSetCards = (ctx: Pick<AppContext, 'db' | 'now'>, userId: number, key: string): PrintSummary[] | null =>
   ctx.db.transaction(() => {
     const set = cardIndex(ctx.db).sets.find((entry) => entry.key === key);
-    return set ? readSummaries(ctx.db, set.prints, userId, dayOf(ctx.now())) : null;
+    return set ? readSummaries(ctx.db, [...set.prints, ...set.products], userId, dayOf(ctx.now())) : null;
   })();

@@ -15,6 +15,7 @@ const SPINARAK = `${DE}/001`;
 const DECIDUEYE = `${DE}/012`;
 const ZYGARDE = `${DE}/120`;
 const ENERGY = `${DE}/086`;
+const BOX = 'pokemon/products/5001/de';
 
 let ctx: TestContext;
 let today: Day;
@@ -110,6 +111,71 @@ describe('price', () => {
     // Joins the energy card.
     expect(patch(wrong.id, { printKey: ENERGY, note: 'war falsch' }).rows[0]!.price.value).toBeNull();
   });
+});
+
+describe('sealed products', () => {
+  test('count their price, less with damage, and once opened only what the owner says', () => {
+    const entries = [
+      add({ printKey: BOX }),
+      add({ printKey: BOX, condition: 'DAMAGED' }),
+      add({ printKey: BOX, condition: 'OPENED' }),
+      add({ printKey: BOX, condition: 'OPENED', ownPrice: 3000 }),
+    ];
+    const values = () => entries.map(({ id }) => row(id).price.value);
+    expect(values()).toEqual([6000, 6000, null, 3000]);
+    factors(true);
+    expect(values()).toEqual([6000, 4800, null, 3000]);
+    published(5001, addDays(TODAY, -40), 5000);
+    expect(row(entries[0]!.id)).toMatchObject({ change7: 1000, change30: 1000 });
+    expect(row(entries[2]!.id)).toMatchObject({
+      price: { value: null, origin: null, day: null, flags: [] },
+      change7: null,
+      change30: null,
+    });
+  });
+
+  test('opening one of three leaves the other two as they were', async () => {
+    published(5001, addDays(TODAY, -8), 5000);
+    const { id } = add({ printKey: BOX, quantity: 3 });
+    night(addDays(TODAY, 1), { 5001: 6100 });
+    const before = row(id);
+    expect(before).toMatchObject({ price: { value: 6100 }, change7: 1100 });
+    const { rows } = patch(id, { count: 1, condition: 'OPENED' });
+    expect(rows).toMatchObject([
+      { id, quantity: 2, condition: 'SEALED', price: before.price, change7: 1100 },
+      { quantity: 1, condition: 'OPENED', price: { value: null, flags: [] }, change7: null },
+    ]);
+    expect(days(id)).toEqual([
+      [dayNumber(TODAY), 3, 6000],
+      [dayNumber(TODAY) + 1, 2, 6100],
+    ]);
+    // The market has done nothing to the opened one. Its owner has.
+    expect(await valueChange(ctx, OWNER.id, TODAY)).toEqual({ byPrices: 200, byPieces: 0, byEdits: -6000 });
+    expect((await valueHistory(ctx, OWNER.id, { entryIds: null, from: null })).at(-1)).toMatchObject({
+      value: 12200,
+      quantity: 3,
+      withoutPrice: 1,
+    });
+  });
+
+  test('one that was marked as opened by mistake is worth the same again, also when the price has gone since', () => {
+    const { id } = add({ printKey: BOX });
+    patch(id, { condition: 'OPENED' });
+    night(addDays(TODAY, 1), { 5001: 6100 });
+    forget('DELETE FROM price');
+    expect(row(id).price.value).toBeNull();
+    patch(id, { condition: 'SEALED' });
+    expect(row(id).price).toMatchObject({ value: 6100, flags: ['old'] });
+  });
+});
+
+test('what was stored before there were products is a card and worth the same', () => {
+  const { id } = add({ quantity: 2 });
+  const before = row(id);
+  ctx.db.prepare("UPDATE main.entry SET facts = json_remove(facts, '$.product')").run();
+  expect(row(id)).toEqual(before);
+  forget('DELETE FROM card_set; DELETE FROM print; DELETE FROM variant');
+  expect(row(id)).toMatchObject({ product: null, quantity: 2, price: { value: 450 } });
 });
 
 test('shows a print from its stored copy when the catalogue is gone', () => {

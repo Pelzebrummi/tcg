@@ -2,6 +2,7 @@ import type { CollectionRow } from '../card.ts';
 import { CONDITIONS } from '../conditions.ts';
 import { addDays } from '../days.ts';
 import type { GameMeta } from '../game.ts';
+import { PRODUCT_NAMES, type ProductType, productSort } from '../products.ts';
 import { numberSort } from '../text.ts';
 
 /** Made-up cards for tests and demos. Nothing here is real data. */
@@ -57,6 +58,7 @@ export const sampleRow = (changes: Partial<CollectionRow> = {}): CollectionRow =
   printKey: 'pokemon/german/testset/001',
   game: 'pokemon',
   lang: 'de',
+  product: null,
   name: 'Flammpfote',
   nameAlt: null,
   number: '001/100',
@@ -96,6 +98,28 @@ export const sampleRow = (changes: Partial<CollectionRow> = {}): CollectionRow =
   updatedAt: '2026-12-01T12:00:00.000Z',
   ...changes,
 });
+
+/** One sealed German trainer box of the same set worth 60 €. */
+export const sampleProduct = (changes: Partial<CollectionRow> & { product?: ProductType } = {}): CollectionRow => {
+  const { product = 'etb' } = changes;
+  return sampleRow({
+    printKey: `pokemon/products/${product}/de`,
+    product,
+    name: `Testset ${PRODUCT_NAMES[product]}`,
+    number: null,
+    numberSort: productSort(product),
+    rarity: null,
+    rarityRank: 0,
+    category: null,
+    artist: null,
+    attrs: {},
+    variantKey: 'product',
+    variant: PRODUCT_NAMES[product],
+    condition: 'SEALED',
+    price: { value: 6000, origin: 'cardmarket', day: SAMPLE_DAY, flags: [] },
+    ...changes,
+  });
+};
 
 /** Small generator with a seed, so every run sees the same collection. */
 export const sampleRandom = (seed: number): (() => number) => {

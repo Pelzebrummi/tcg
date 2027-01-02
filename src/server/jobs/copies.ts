@@ -14,10 +14,15 @@ const DAY_MS = 86_400_000;
 const PATIENCE_MS = 4 * 60_000;
 /** The source has something new every day. A copy that seems to be so much newer has a wrong time. */
 const TOO_NEW_MS = 2 * DAY_MS;
+/** The source takes over changes once a day, and nobody knows in which time zone it tells their time. */
+const TAKEN_OVER_MS = 2 * DAY_MS;
 
 export interface Copies {
-  /** The file, from disk if it was fetched less than 24 hours ago or the source has nothing newer. */
-  read(url: string): Promise<{ text: string; day: Day }>;
+  /**
+   * The file, from disk if it was fetched less than 24 hours ago or the source has nothing newer. `changed` is when this
+   * file last changed, if the source says so.
+   */
+  read(url: string, changed?: Date | null): Promise<{ text: string; day: Day }>;
   /** What is on disk, however old it is. When nobody can say how old, it is as old as can be. */
   stored(url: string): { text: string; at: Date } | null;
 }
@@ -42,9 +47,10 @@ export const createCopies = ({ dir, net, now, signal }: Pick<Work, 'dir' | 'net'
     return updated;
   };
 
-  const usable = async (file: string): Promise<boolean> => {
+  const usable = async (file: string, changed: Date | null): Promise<boolean> => {
     if (!existsSync(file)) return false;
     const at = statSync(file).mtimeMs;
+    if (changed && at >= changed.getTime() + TAKEN_OVER_MS && at <= now().getTime()) return true;
     const missing = at + DAY_MS - now().getTime();
     if (missing > PATIENCE_MS && missing <= DAY_MS) return true;
     const updated = await lastUpdated();
@@ -56,9 +62,9 @@ export const createCopies = ({ dir, net, now, signal }: Pick<Work, 'dir' | 'net'
   };
 
   return {
-    read: async (url) => {
+    read: async (url, changed = null) => {
       const file = fileOf(url);
-      if (!(await usable(file))) {
+      if (!(await usable(file, changed))) {
         const { text } = await readText(net, url, signal);
         try {
           JSON.parse(text ?? '');

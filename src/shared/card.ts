@@ -2,6 +2,7 @@ import type { Condition } from './conditions.ts';
 import type { Day } from './days.ts';
 import type { AttrValue } from './game.ts';
 import type { Cents } from './money.ts';
+import type { ProductType } from './products.ts';
 import type { PriceFlag } from './valuation.ts';
 
 export interface SetRef {
@@ -16,15 +17,17 @@ export interface SetRef {
   released: Day | null;
 }
 
-/** Facts about a printed card. A print is one card of one set in one language. */
+/** Facts about a print: a card of one set in one language, or a sealed product that belongs to the set. */
 export interface CardFacts {
   game: string;
   lang: string;
+  /** Kind of a sealed product. Null for a card. */
+  product: ProductType | null;
   /** As printed. */
   name: string;
   /** Name to list a foreign card by: the German one, else the English one. Null when the printed name says it. */
   nameAlt: string | null;
-  /** As printed, for example 012/088. */
+  /** As printed, for example 012/088. Products have none. */
   number: string | null;
   numberSort: number;
   set: SetRef;

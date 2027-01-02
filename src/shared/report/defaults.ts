@@ -1,4 +1,5 @@
 import type { FieldId, ReportConfig } from './config.ts';
+import { withKind } from './kind.ts';
 
 export type Device = 'phone' | 'desktop' | 'pdf';
 
@@ -59,10 +60,13 @@ export const READY_REPORTS: readonly ReadyReport[] = [
     id: 'wertvollste',
     name: 'Wertvollste Karten',
     hint: 'Welche einzelnen Karten sind am teuersten?',
-    config: report({
-      filters: [{ field: 'price', op: 'known', known: true }],
-      sort: [{ field: 'price', dir: 'desc' }],
-    }),
+    config: withKind(
+      report({
+        filters: [{ field: 'price', op: 'known', known: true }],
+        sort: [{ field: 'price', dir: 'desc' }],
+      }),
+      'card',
+    ),
   },
   {
     id: 'gewinner',
@@ -86,7 +90,7 @@ export const READY_REPORTS: readonly ReadyReport[] = [
   },
   {
     id: 'ohne-preis',
-    name: 'Karten ohne Preis',
+    name: 'Ohne Preis',
     hint: 'Was fehlt im Gesamtwert?',
     config: report({
       filters: [{ field: 'price', op: 'known', known: false }],
@@ -100,7 +104,7 @@ export const READY_REPORTS: readonly ReadyReport[] = [
   },
   {
     id: 'ab-50',
-    name: 'Karten ab 50 €',
+    name: 'Ab 50 €',
     hint: 'Was lohnt sich zu graden oder zu versichern?',
     config: report({
       filters: [{ field: 'price', op: 'range', min: 5000, max: null }],

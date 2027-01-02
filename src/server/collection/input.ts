@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { CONDITIONS } from '#shared/conditions.ts';
+import { ALL_CONDITIONS } from '#shared/conditions.ts';
 import { isDay } from '#shared/days.ts';
+import { PRODUCTS } from '#shared/products.ts';
 import { badRequest } from '../http.ts';
 
 export const MAX_QUANTITY = 9999;
@@ -14,7 +15,7 @@ const RULES: Record<string, string> = {
   condition: 'Zustand',
   lang: 'Sprache',
   variantKey: 'Variante',
-  printKey: 'Karte',
+  printKey: 'Karte oder Produkt',
   grader: 'Grading-Firma (höchstens 20 Zeichen)',
   grade: 'Note (höchstens 20 Zeichen)',
   location: 'Lagerort (höchstens 100 Zeichen)',
@@ -28,6 +29,7 @@ const RULES: Record<string, string> = {
   setName: 'Set (höchstens 200 Zeichen)',
   number: 'Nummer (höchstens 50 Zeichen)',
   rarity: 'Seltenheit (höchstens 100 Zeichen)',
+  product: 'Art des Produkts',
   from: 'Zeitraum',
 };
 
@@ -54,7 +56,7 @@ const key = z.string().min(1).max(300);
 const day = z.string().refine(isDay);
 
 const shared = {
-  condition: z.enum(CONDITIONS),
+  condition: z.enum(ALL_CONDITIONS),
   grader: optionalLine(20),
   grade: optionalLine(20),
   quantity: z.int().min(1).max(MAX_QUANTITY),
@@ -72,6 +74,7 @@ const manual = z.object({
   setName: line(200),
   number: optionalLine(50),
   rarity: optionalLine(100),
+  product: z.enum(PRODUCTS).nullable().default(null),
 });
 
 export const newEntryInput = z

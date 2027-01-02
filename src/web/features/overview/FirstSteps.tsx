@@ -83,7 +83,7 @@ export const FirstSteps = () => {
       <EmptyState
         icon={<CardsIcon size={44} />}
         title="Noch keine Karten"
-        text="Fotografiere deine erste Karte. Nach deiner Bestätigung steht sie mit ihrem Preis in der Sammlung."
+        text="Fotografiere deine erste Karte. Nach deiner Bestätigung steht sie mit ihrem Preis in der Sammlung. Displays, Trainer-Boxen und andere versiegelte Produkte findest du über die Suche."
         action={
           <>
             <ScanButton />

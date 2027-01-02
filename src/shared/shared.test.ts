@@ -129,6 +129,12 @@ describe('marketValue', () => {
   test('falls back to the overall average', () => {
     expect(marketValue(raw({ trend: 0, avg: 120 }))).toEqual({ value: 120, flags: [] });
   });
+  test('measures the trend of a sealed product, which has no averages of 7 and 30 days, by the overall one', () => {
+    expect(marketValue(raw({ trend: 425, avg: 3236, low: 2200 }))).toEqual({ value: 3236, flags: ['thin'] });
+    expect(marketValue(raw({ trend: 2500, avg: 6000 }))).toEqual({ value: 2500, flags: ['thin'] });
+    expect(marketValue(raw({ trend: 24261, avg: 150 }))).toEqual({ value: 24261, flags: ['thin'] });
+    expect(marketValue(raw({ trend: 6000, avg: 5500 }))).toEqual({ value: 6000, flags: [] });
+  });
   test('says so when the card is on offer for next to nothing', () => {
     const raw = { trend: 12375, avg7: 16803, avg30: 4107, avg: 9692, low: 10 };
     expect(marketValue(raw)).toEqual({ value: 12375, flags: ['high', 'thin'] });

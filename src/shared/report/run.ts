@@ -3,6 +3,7 @@ import type { Day } from '../days.ts';
 import type { FieldId, Filter, ReportConfig } from './config.ts';
 import { isNumeric, NONE, type ReportField, type Totals } from './field.ts';
 import { filterRows } from './filter.ts';
+import { columnsFor } from './kind.ts';
 import { totalsOf } from './totals.ts';
 import { distinctLabels, indexValues } from './values.ts';
 
@@ -33,7 +34,7 @@ export interface ReportResult {
    * which counts it once.
    */
   groups: Group[];
-  /** The fields behind config.groupBy and config.columns, without unknown ones. */
+  /** The fields behind config.groupBy and config.columns, without unknown ones and those that would stay empty. */
   levels: ReportField[];
   columns: ReportField[];
 }
@@ -167,6 +168,6 @@ export const runReport = (
     totals,
     groups: groupsOf([...found.keys()], 0, totals),
     levels,
-    columns: knownFields(config.columns, fields, 'column'),
+    columns: knownFields(columnsFor(config, config.columns), fields, 'column'),
   };
 };

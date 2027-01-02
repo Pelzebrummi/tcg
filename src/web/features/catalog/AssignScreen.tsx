@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { conditionText } from '#shared/conditions.ts';
 import { cardName, setName } from '#shared/names.ts';
 import { useCollection } from '../../app/queries.ts';
 import { router, useSheet } from '../../app/router.ts';
@@ -12,32 +13,41 @@ import { EmptyState, ErrorState, Waiting } from '../../ui/states.tsx';
 import type { AddRequest } from '../entry/draft.ts';
 import { AssignSheet } from './AssignSheet.tsx';
 import { SearchFrame } from './SearchFrame.tsx';
-import { useKeptCardSearch } from './search.ts';
+import { type SearchWish, useKeptCardSearch } from './search.ts';
 
-const TITLE = 'Andere Karte zuordnen';
+const titleOf = (entry: Pick<CollectionRow, 'product'> | undefined): string =>
+  entry?.product ? 'Anderes Produkt zuordnen' : 'Andere Karte zuordnen';
+
+/** What was typed in as a card may be a product, because at first there was no other way to enter one. */
+const kindFor = ({ product, printKey }: CollectionRow): SearchWish['kind'] =>
+  product ? 'product' : printKey.startsWith('manual/') ? '' : 'card';
 
 const Assign = ({ entry }: { entry: CollectionRow }) => {
-  const search = useKeptCardSearch({ q: cardName(entry), game: entry.game, lang: entry.lang });
+  const { set, product, variant, variantKey, condition, quantity } = entry;
+  const search = useKeptCardSearch({ q: cardName(entry), kind: kindFor(entry), game: entry.game, lang: entry.lang });
   const assign = useSheet<AddRequest>('assign');
   const field = useRef<HTMLInputElement>(null);
-  const { set, variant, variantKey, condition, quantity } = entry;
+  const copy = [setName(set), !product && variant, conditionText(condition), quantity > 1 && `${quantity} Stück`];
   return (
     <SearchFrame
-      title={TITLE}
+      title={titleOf(entry)}
       back={{ to: `/sammlung/${entry.id}`, label: 'Eintrag' }}
       search={search}
       field={field}
       before={
         <Paper title="Dieser Eintrag">
           <List>
-            <CardRow
-              card={entry}
-              detail={[setName(set), variant, condition, ...(quantity > 1 ? [`${quantity} Stück`] : [])].join(', ')}
-            />
+            <CardRow card={entry} detail={copy.filter(Boolean).join(', ')} />
           </List>
         </Paper>
       }
-      start={<EmptyState title="Welche Karte ist es?" text="Suche nach dem Namen, dem Set oder der Nummer." />}
+      start={
+        product ? (
+          <EmptyState title="Welches Produkt ist es?" text="Suche nach dem Namen oder dem Set." />
+        ) : (
+          <EmptyState title="Welche Karte ist es?" text="Suche nach dem Namen, dem Set oder der Nummer." />
+        )
+      }
       onPick={({ key }) => assign.open({ printKey: key, variantKey, lang: search.wish.lang || entry.lang })}
     >
       <AssignSheet
@@ -49,7 +59,7 @@ const Assign = ({ entry }: { entry: CollectionRow }) => {
   );
 };
 
-/** Corrects the card of an entry: after a wrong scan, or when the catalogue has learned about a card typed by hand. */
+/** Corrects what an entry is about: after a wrong scan, or when the catalogue has learned about what was typed by hand. */
 export default function AssignScreen({ entryId }: { entryId: string }) {
   const { rows, isLoaded, error, reload } = useCollection();
   const found = rows.find(({ id }) => id === Number(entryId));
@@ -58,7 +68,7 @@ export default function AssignScreen({ entryId }: { entryId: string }) {
   if (found && found !== entry) setEntry(found);
   if (entry) return <Assign entry={entry} />;
   return (
-    <Screen title={TITLE} back={{ to: '/sammlung', label: 'Sammlung' }}>
+    <Screen title={titleOf(entry)} back={{ to: '/sammlung', label: 'Sammlung' }}>
       {isLoaded ? (
         <EmptyState
           title="Diesen Eintrag gibt es nicht mehr"

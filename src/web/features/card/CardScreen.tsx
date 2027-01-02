@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { PrintDetail, PrintSummary } from '#shared/card.ts';
 import { dayOf } from '#shared/days.ts';
 import { cardName, fullCardName } from '#shared/names.ts';
+import { numberWord } from '#shared/products.ts';
 import { HISTORY_FROM } from '#shared/valuation.ts';
 import { ApiFailure } from '../../app/api.ts';
 import { priceHistoryQuery, useCollection } from '../../app/queries.ts';
@@ -56,6 +57,7 @@ const Card = ({ print, detail, error, reload, isMoved, lang }: CardProps) => {
         picture={
           <HeroPicture
             game={print.game}
+            product={print.product}
             name={cardName(print)}
             image={variant.image ?? print.image}
             foil={variant.foil}
@@ -74,15 +76,16 @@ const Card = ({ print, detail, error, reload, isMoved, lang }: CardProps) => {
         }
       >
         <Caption card={print} langs={print.langs}>
-          {owned > 0 && <p className={css.owned}>{`Du hast ${owned === 1 ? 'eine' : owned} davon`}</p>}
+          {owned > 0 && <p className={css.owned}>{`Du hast ${numberWord(owned, print)} davon`}</p>}
           {isMoved && (
             <p className={css.moved}>
-              Diese Karte steht im Katalog inzwischen unter einer neuen Adresse. Dein Link führt weiter hierher.
+              {print.product ? 'Dieses Produkt' : 'Diese Karte'} steht im Katalog inzwischen unter einer neuen Adresse.
+              Dein Link führt weiter hierher.
             </p>
           )}
         </Caption>
         <Variants variants={print.variants} value={variant.key} onChange={setChosen} />
-        <PricePaper variant={variant} detail={detail} />
+        <PricePaper product={print.product} variant={variant} detail={detail} />
         {isComplete ? (
           <>
             {!isTooCheap && (
@@ -114,7 +117,7 @@ export interface CardScreenProps {
   lang?: string;
 }
 
-/** A card of the catalogue: what it looks like, what it is worth, and where it is in the collection. */
+/** A card or a product of the catalogue: what it looks like, what it is worth, and where it is in the collection. */
 export default function CardScreen({ printKey, lang = '' }: CardScreenProps) {
   const { print, detail, error, reload } = useCard(printKey);
   const back = useBack();
@@ -123,12 +126,12 @@ export default function CardScreen({ printKey, lang = '' }: CardScreenProps) {
     return <Card print={print} detail={detail} error={error} reload={reload} isMoved={isMoved} lang={lang || null} />;
   }
   return (
-    <Screen title="Karte" back={back}>
+    <Screen title="Katalog" back={back}>
       {error instanceof ApiFailure && error.status === 404 ? (
         <EmptyState
-          title="Diese Karte steht nicht im Katalog"
-          text="Der Link ist unvollständig, oder die Karte wurde aus dem Katalog genommen."
-          action={<Button onClick={() => router.push('/suchen')}>Karte suchen</Button>}
+          title="Das steht nicht im Katalog"
+          text="Der Link ist unvollständig, oder die Karte oder das Produkt wurde aus dem Katalog genommen."
+          action={<Button onClick={() => router.push('/suchen')}>Suchen</Button>}
         />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />

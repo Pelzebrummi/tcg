@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { importCatalog } from '../db/catalog-writer.ts';
+import { importInstead } from '../catalog/sample.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { OWNER, type TestContext, testContext } from '../testing.ts';
 import { undoChange } from './changes.ts';
@@ -13,8 +13,7 @@ const SET = 'pokemon/english/big';
 let ctx: TestContext;
 beforeEach(async () => {
   ctx = await testContext();
-  const cat = openCatalogDb(ctx.paths.catalogDb);
-  await importCatalog(cat, 'pokemon', 1, async (out) => {
+  await importInstead(ctx, async (out) => {
     out.set({ key: SET, lang: 'en', name: 'Big Set', released: '2026-01-01' });
     for (let i = 0; i < COUNT; i++)
       out.print({
@@ -28,6 +27,7 @@ beforeEach(async () => {
         variants: [{ key: 'holo', label: 'Holo', price: { cardmarket: { product: 100_000 + i, alt: false } } }],
       });
   });
+  const cat = openCatalogDb(ctx.paths.catalogDb);
   const price = cat.prepare(
     `INSERT INTO price (source, product, sub, day, value, value_day) VALUES ('cardmarket', ?, '', '2026-12-29', ?, '2026-12-29')`,
   );

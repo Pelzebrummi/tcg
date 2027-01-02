@@ -10,7 +10,7 @@ export interface Picture {
 /** So many at once, because the catalogue has 300,000 pictures and the server has to answer meanwhile. */
 const PAGE = 20_000;
 
-/** Pictures a table uses and `known` does not have, those of the newest sets first. */
+/** Pictures of cards a table uses and `known` does not have, those of the newest sets first. */
 const findIn = async (db: Db, table: 'print' | 'variant', known: ReadonlySet<string>): Promise<Picture[]> => {
   const page = db.prepare(`SELECT DISTINCT image FROM cat.${table} WHERE image > ? ORDER BY image LIMIT ${PAGE}`);
   const users =
@@ -19,7 +19,8 @@ const findIn = async (db: Db, table: 'print' | 'variant', known: ReadonlySet<str
       : 'cat.variant v ON v.image = wanted.value JOIN cat.print p ON p.id = v.print_id';
   const details = db.prepare(
     `SELECT wanted.value AS image, p.game, max(s.released) AS released
-     FROM json_each(?) wanted CROSS JOIN ${users} JOIN cat.card_set s ON s.id = p.set_id GROUP BY wanted.value`,
+     FROM json_each(?) wanted CROSS JOIN ${users} JOIN cat.card_set s ON s.id = p.set_id
+     WHERE p.product IS NULL GROUP BY wanted.value`,
   );
   const found: (Picture & { released: string | null })[] = [];
   for (let last = ''; ; await nextTurn()) {
@@ -33,7 +34,7 @@ const findIn = async (db: Db, table: 'print' | 'variant', known: ReadonlySet<str
 };
 
 /**
- * Pictures of the catalogue that have no fingerprint. Those of prints come first: such a card cannot be recognised,
+ * Pictures of cards that have no fingerprint. Sealed products never get one. Those of prints come first: such a card cannot be recognised,
  * while the picture of a variant only helps to tell it from the usual one.
  */
 export const findNewPictures = async (db: Db, known: ReadonlySet<string>): Promise<Picture[]> => {

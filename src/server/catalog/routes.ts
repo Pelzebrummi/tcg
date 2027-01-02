@@ -22,6 +22,7 @@ export const registerCatalog = (app: FastifyInstance, ctx: AppContext): void => 
     game: optional(game),
     lang: optional(lang),
     set: optional(key),
+    kind: optional(z.enum(['card', 'product'])),
     offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
   });
   const sets = z.object({ game, lang });
@@ -46,7 +47,7 @@ export const registerCatalog = (app: FastifyInstance, ctx: AppContext): void => 
   });
   app.get('/api/catalog/print', async (request): Promise<PrintAnswer> => {
     const detail = printDetail(ctx, request.user.id, parse(byKey, request.query).key);
-    if (!detail) throw notFound('Diese Karte steht nicht im Katalog.');
+    if (!detail) throw notFound('Das steht nicht im Katalog.');
     return detail;
   });
   app.get('/api/prices/history', async (request): Promise<PriceHistory> => {

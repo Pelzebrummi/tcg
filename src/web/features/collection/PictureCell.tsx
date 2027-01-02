@@ -33,7 +33,7 @@ export const PictureCell = memo((props: PictureCellProps) => {
   const content = (
     <>
       <span className={css.picture}>
-        <CardPicture game={row.game} image={row.image} name={cardName(row)} width={width} />
+        <CardPicture game={row.game} product={row.product} image={row.image} name={cardName(row)} width={width} />
         {quantity > 1 && <span className={css.count}>{`${quantity}×`}</span>}
         {isChoosing && (
           <span className={css.tick}>

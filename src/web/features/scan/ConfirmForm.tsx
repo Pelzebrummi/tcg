@@ -60,7 +60,7 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
       <div className={css.form} inert={isSaving}>
         <Compare
           photo={photo}
-          card={{ game: print.game, image: variant?.image ?? print.image }}
+          card={{ game: print.game, product: print.product, image: variant?.image ?? print.image }}
           name={cardName(print)}
           cardRef={picture}
           belowPhoto={discard}
@@ -75,7 +75,13 @@ export const ConfirmForm = ({ photo, request, known, isNext, discard, onWrong }:
         <div className={css.details}>
           <CardLines card={print} lang={draft.lang} owned={print.owned} />
           <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
-          <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
+          <EntryForm
+            product={print.product}
+            variants={print.variants}
+            value={draft}
+            onChange={change}
+            onValid={setValid}
+          />
         </div>
       </div>
       <SheetFooter>

@@ -37,13 +37,13 @@ export const SearchStart = ({ recent, onSearch }: SearchStartProps) => {
           <Row
             leading={<StackIcon size={22} aria-hidden />}
             title="Alle Sets"
-            detail="Karten eines Sets der Reihe nach ansehen"
+            detail="Karten und Produkte eines Sets ansehen"
             to="/sets"
           />
           <Row
             leading={<PencilSimpleIcon size={22} aria-hidden />}
             title="Selbst eintragen"
-            detail="Eine Karte, die der Katalog nicht kennt"
+            detail="Was der Katalog nicht kennt"
             onClick={() => enterByHand({})}
             caret
           />
@@ -51,7 +51,7 @@ export const SearchStart = ({ recent, onSearch }: SearchStartProps) => {
       </Paper>
       {wide && (
         <p className={css.keys}>
-          Mit den Pfeiltasten gehst du durch die Treffer. Enter öffnet eine Karte, + fügt sie hinzu.
+          Mit den Pfeiltasten gehst du durch die Treffer. Enter öffnet einen, + fügt ihn hinzu.
         </p>
       )}
     </>

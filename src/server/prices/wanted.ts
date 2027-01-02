@@ -1,5 +1,6 @@
 import type { CollectionRow } from '#shared/card.ts';
 import { addDays, type Day } from '#shared/days.ts';
+import { hasMarketPrice } from '#shared/valuation.ts';
 import { FRESH_DAYS } from '../catalog/read.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
@@ -36,7 +37,10 @@ export const loadMissing = ({ db, jobs }: Pick<AppContext, 'db' | 'jobs'>, rows:
      WHERE p.key = ? AND v.key = ? AND v.tcg_product IS NOT NULL AND NOT EXISTS (
        SELECT 1 FROM cat.price WHERE source = 'tcgplayer' AND product = v.tcg_product AND sub = v.tcg_sub)`,
   );
-  const missing = rows.filter((row) => row.price.value === null && unknown.get(row.printKey, row.variantKey));
+  const missing = rows.filter(
+    ({ price, condition, printKey, variantKey }) =>
+      price.value === null && hasMarketPrice(condition) && unknown.get(printKey, variantKey),
+  );
   for (const game of new Set(missing.map((row) => row.game))) {
     const id: JobId = `prices:${game}`;
     const isRunning = jobs.states().some((job) => job.id === id && job.state === 'running');

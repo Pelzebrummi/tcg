@@ -176,6 +176,70 @@ export const pokemonSample = async (out: CatalogWriter): Promise<void> => {
   out.moved('pokemon/german/perfect-order-old/012', `${de}/012`);
 };
 
+/** Three products of a set that is in both languages, where the English one has no cards: two with a price, one without. */
+export const pokemonProducts = async (out: CatalogWriter): Promise<void> => {
+  const de = 'pokemon/german/perfect-order';
+  const en = 'pokemon/english/perfect-order';
+  out.set({
+    key: en,
+    lang: 'en',
+    name: 'Perfect Order',
+    nameAlt: 'Optimale Ordnung',
+    code: 'POR',
+    series: 'Mega-Entwicklung',
+    released: '2026-03-27',
+  });
+  const box = {
+    product: 'etb',
+    image: '655001',
+    group: 'product-5001',
+    variants: [variant('product', 'Top-Trainer-Box', 5001)],
+  } as const;
+  out.print({
+    ...box,
+    variants: [...box.variants],
+    key: 'pokemon/products/5001/de',
+    setKey: de,
+    langs: ['de'],
+    name: 'Optimale Ordnung Top-Trainer-Box',
+    aka: ['Perfect Order Elite Trainer Box', 'ETB'],
+  });
+  out.print({
+    ...box,
+    variants: [...box.variants],
+    key: 'pokemon/products/5001/en',
+    setKey: en,
+    langs: ['en'],
+    name: 'Perfect Order Elite Trainer Box',
+    nameAlt: 'Optimale Ordnung Top-Trainer-Box',
+    aka: ['ETB'],
+  });
+  out.print({
+    product: 'display',
+    key: 'pokemon/products/5002/de',
+    setKey: de,
+    langs: ['de'],
+    name: 'Optimale Ordnung Display',
+    aka: ['Perfect Order Booster Box'],
+    group: 'product-5002',
+    variants: [variant('product', 'Display', 5002)],
+  });
+};
+
+/** One product for both languages of the retail set. */
+export const cyberpunkProducts = async (out: CatalogWriter): Promise<void> => {
+  out.print({
+    product: 'display',
+    key: 'cyberpunk/products/9500',
+    setKey: 'cyberpunk/MS01-WNC/retail',
+    langs: ['en', 'fr'],
+    name: 'Welcome to Night City Booster Box',
+    nameAlt: 'Welcome to Night City Display',
+    image: '714495',
+    variants: [variant('product', 'Display', 9500)],
+  });
+};
+
 /** Three Cyberpunk prints; the retail ones exist in two languages. */
 export const cyberpunkSample = async (out: CatalogWriter): Promise<void> => {
   const retail = 'cyberpunk/MS01-WNC/retail';
@@ -265,8 +329,14 @@ export const buildSamples = async (
   const p = paths(dir);
   createFolders(p);
   const cat: Db = openCatalogDb(p.catalogDb);
-  await importCatalog(cat, 'pokemon', 1, pokemonSample);
-  await importCatalog(cat, 'cyberpunk', 1, cyberpunkSample);
+  await importCatalog(cat, 'pokemon', 1, async (out) => {
+    await pokemonSample(out);
+    await pokemonProducts(out);
+  });
+  await importCatalog(cat, 'cyberpunk', 1, async (out) => {
+    await cyberpunkSample(out);
+    await cyberpunkProducts(out);
+  });
   cat.close();
   setPrice(p, 'cardmarket', 1001, '', 5);
   setPrice(p, 'cardmarket', 1001, 'alt', 20);
@@ -275,6 +345,8 @@ export const buildSamples = async (
   setPrice(p, 'cardmarket', 2012, '', 300);
   setPrice(p, 'cardmarket', 9011, '', 2500);
   setPrice(p, 'cardmarket', 9111, '', 1200);
+  setPrice(p, 'cardmarket', 5001, '', 6000);
+  setPrice(p, 'cardmarket', 9500, '', 9500);
   setPrice(p, 'tcgplayer', 715168, 'Foil', 160000);
 
   const db = openDatabases(p);

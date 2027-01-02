@@ -1,0 +1,238 @@
+{
+  "1645": {
+    "name": "Sonderprodukte",
+    "langs": ["de", "en", "fr", "it", "es", "pt"]
+  },
+  "2070": {
+    "sets": [
+      "english/sm-trainer-kit-alolan-ninetales",
+      "english/sm-trainer-kit-alolan-sandslash",
+      "german/sm-trainer-kit-alolan-ninetales",
+      "german/sm-trainer-kit-alolan-sandslash",
+      "french/sm-trainer-kit-alolan-ninetales",
+      "french/sm-trainer-kit-alolan-sandslash",
+      "italian/sm-trainer-kit-alolan-ninetales",
+      "italian/sm-trainer-kit-alolan-sandslash",
+      "spanish/sm-trainer-kit-alolan-ninetales",
+      "spanish/sm-trainer-kit-alolan-sandslash"
+    ]
+  },
+  "2754": {
+    "sets": [
+      "english/2014-world-championships-deck-crazy-punch",
+      "english/2014-world-championships-deck-emerald-king",
+      "english/2014-world-championships-deck-plasma-power",
+      "english/2014-world-championships-deck-trevgor"
+    ]
+  },
+  "3354": {
+    "sets": ["french/mcdonald-s-collection-2019"]
+  },
+  "3600": {
+    "sets": ["japanese/v-starter-decks"]
+  },
+  "3781": {
+    "name": "Sonderprodukte",
+    "series": "Original Series",
+    "langs": ["ja"]
+  },
+  "4211": {
+    "sets": ["japanese/battle-theme-deck-victini"]
+  },
+  "4276": {
+    "name": "Sonderprodukte",
+    "langs": ["ja"]
+  },
+  "4311": {
+    "sets": ["japanese/dialga-palkia-lv-x-constructed-standard-decks"]
+  },
+  "4315": {
+    "sets": ["japanese/bastiodon-the-defender-rampardos-the-attacker-constructed-half-decks"]
+  },
+  "4345": {
+    "sets": ["japanese/25th-anniversary-collection"]
+  },
+  "4357": {
+    "sets": ["japanese/southern-islands"]
+  },
+  "4361": {
+    "name": "Sonderprodukte",
+    "series": "EX Ruby & Sapphire",
+    "langs": ["ja"]
+  },
+  "5335": {
+    "name": "Sonderprodukte",
+    "series": "Karmesin & Purpur",
+    "langs": ["de", "en", "fr", "it", "es", "pt"]
+  },
+  "5415": {
+    "name": "Sonderprodukte",
+    "series": "Sonne & Mond",
+    "langs": ["de", "en", "fr", "it", "es", "pt"]
+  },
+  "5718": {
+    "sets": ["japanese/master-kit-bulbasaur"]
+  },
+  "5723": {
+    "name": "Sonderprodukte",
+    "series": "EX Ruby & Sapphire",
+    "langs": ["ja"]
+  },
+  "5798": {
+    "name": "Sonderprodukte",
+    "series": "Schwert & Schild",
+    "langs": ["de", "en", "fr", "it", "es", "pt"]
+  },
+  "5838": {
+    "name": "Sonderprodukte",
+    "langs": ["zh-Hans"]
+  },
+  "5890": {
+    "name": "Sonderprodukte",
+    "series": "Karmesin & Purpur",
+    "langs": ["de", "en", "fr", "it", "es", "pt"]
+  },
+  "5960": {
+    "name": "Sonderprodukte",
+    "langs": ["zh-Hant"]
+  },
+  "6200": {
+    "name": "Sonderprodukte",
+    "series": "Schwert & Schild",
+    "langs": ["de", "en", "fr", "it", "es", "pt"]
+  },
+  "6203": {
+    "sets": [
+      "english/2022-world-championships-deck-adp",
+      "english/2022-world-championships-deck-cheryl-again",
+      "english/2022-world-championships-deck-ice-rider-palkia",
+      "english/2022-world-championships-deck-the-shape-of-mew"
+    ]
+  },
+  "6231": {
+    "name": "Sonderprodukte",
+    "series": "Mega-Entwicklung",
+    "langs": ["de", "en", "fr", "it", "es", "pt", "es-419"]
+  },
+  "6287": {
+    "sets": ["indonesian/black-white", "thai/black-white"]
+  },
+  "6394": {
+    "sets": ["indonesian/mega-evolution", "thai/mega-evolution"]
+  },
+  "6413": {
+    "sets": ["indonesian/presence-of-champions", "thai/presence-of-champions"]
+  },
+  "6415": {
+    "sets": ["indonesian/bonds-of-destiny", "thai/bonds-of-destiny"]
+  },
+  "6417": {
+    "sets": ["indonesian/blue-blaze", "thai/blue-blaze"]
+  },
+  "6419": {
+    "sets": ["indonesian/stellar-lightning", "thai/stellar-lightning"]
+  },
+  "6509": {
+    "sets": ["japanese/beginning-set-black-white-2"]
+  },
+  "6519": {
+    "sets": ["indonesian/void-blast", "thai/void-blast"]
+  },
+  "6549": {
+    "name": "Sonderprodukte",
+    "langs": ["zh-Hans"]
+  },
+  "6596": {
+    "sets": ["indonesian/shadowy-threats", "thai/shadowy-threats"]
+  },
+  "6597": {
+    "sets": ["indonesian/transfiguration-mask", "thai/transfiguration-mask"]
+  },
+  "6598": {
+    "sets": ["indonesian/ace-paradox", "thai/ace-paradox"]
+  },
+  "6599": {
+    "sets": ["indonesian/paradox-encounters", "thai/paradox-encounters"]
+  },
+  "6600": {
+    "sets": ["indonesian/black-shine", "thai/black-shine"]
+  },
+  "6604": {
+    "sets": ["indonesian/30th-celebration", "thai/30th-celebration"]
+  },
+  "6605": {
+    "sets": ["indonesian/stellar-guidance", "thai/stellar-guidance"]
+  },
+  "6699": {
+    "sets": [
+      "indonesian/tag-team-collection-set-a",
+      "thai/tag-team-collection-set-a",
+      "indonesian/tag-team-collection-set-b",
+      "thai/tag-team-collection-set-b"
+    ]
+  },
+  "6700": {
+    "sets": ["indonesian/sky-ruler-set-a", "thai/sky-ruler-set-a", "indonesian/sky-ruler-set-b", "thai/sky-ruler-set-b"]
+  },
+  "6701": {
+    "sets": [
+      "indonesian/hidden-shadow-set-a",
+      "thai/hidden-shadow-set-a",
+      "indonesian/hidden-shadow-set-b",
+      "thai/hidden-shadow-set-b"
+    ]
+  },
+  "6702": {
+    "sets": [
+      "indonesian/first-impact-set-a",
+      "thai/first-impact-set-a",
+      "indonesian/first-impact-set-b",
+      "thai/first-impact-set-b"
+    ]
+  },
+  "6703": {
+    "sets": [
+      "indonesian/legends-awakened-set-a",
+      "thai/legends-awakened-set-a",
+      "indonesian/legends-awakened-set-b",
+      "thai/legends-awakened-set-b"
+    ]
+  },
+  "6932": {
+    "sets": ["japanese/aura-seeker"]
+  },
+  "6963": {
+    "sets": ["japanese/special-deck-set-mega"]
+  },
+  "6968": {
+    "name": "Sonderprodukte",
+    "series": "Mega-Entwicklung",
+    "langs": ["de", "en", "fr", "it", "es", "pt", "es-419"]
+  },
+  "6974": {
+    "name": "Flowing Fists",
+    "german": "Flinke Fäuste",
+    "series": "Mega-Entwicklung",
+    "released": "2027-02-06",
+    "langs": ["de", "en", "fr", "it", "es", "pt", "es-419"]
+  },
+  "6978": {
+    "sets": ["indonesian/storm-aura", "thai/storm-aura"]
+  },
+  "6998": {
+    "sets": [
+      "indonesian/sword-shield-set-a",
+      "thai/sword-shield-set-a",
+      "indonesian/sword-shield-set-b",
+      "thai/sword-shield-set-b"
+    ]
+  },
+  "6999": {
+    "sets": [
+      "indonesian/shiny-vmax-collection-set-a",
+      "thai/shiny-vmax-collection-set-a",
+      "indonesian/shiny-vmax-collection-set-b",
+      "thai/shiny-vmax-collection-set-b"
+    ]
+  }
+}

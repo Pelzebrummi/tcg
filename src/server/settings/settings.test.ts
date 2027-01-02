@@ -81,12 +81,21 @@ test('the value of today follows the deductions at once, also when they are swit
   expect((await valueHistory(ctx, OWNER.id, { entryIds: null, from: null })).at(-1)!.value).toBe(full);
 });
 
+test('damaged products have a deduction of their own, which older settings do not know yet', async () => {
+  const before = { factors: { on: true, percent: { MT: 100, NM: 100, EX: 90, GD: 60, LP: 50, PL: 35, PO: 20 } } };
+  ctx.db.prepare('UPDATE main.user SET settings = ? WHERE id = ?').run(JSON.stringify(before), OWNER.id);
+  expect(getSettings(ctx.db, OWNER.id).factors.percent).toMatchObject({ EX: 90, GD: 60, SEALED: 100, DAMAGED: 80 });
+  const answer = await patch({ factors: { percent: { DAMAGED: 70 } } });
+  expect(answer.json()).toMatchObject({ factors: { on: true, percent: { EX: 90, DAMAGED: 70 } } });
+});
+
 test.each([
   [{ colour: 'red' }],
   [{ theme: 'pink' }],
   [{ theme: null }],
   [{ keepPhotos: 'yes' }],
   [{ defaultCondition: 'XX' }],
+  [{ defaultCondition: 'SEALED' }],
   [{ preferredLang: { pokemon: 'tlh' } }],
   [{ preferredLang: { chess: 'de' } }],
   [{ factors: { percent: { GD: 101 } } }],

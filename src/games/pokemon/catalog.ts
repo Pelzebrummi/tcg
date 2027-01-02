@@ -1,4 +1,5 @@
 import { cardsText } from '#shared/counts.ts';
+import { cardmarketSealed, sealedVersion } from '../lib/cardmarket.ts';
 import type { CatalogSource, CatalogWriter, SourceIo } from '../types.ts';
 import { type Archive, openArchive } from './archive.ts';
 import { createPrints } from './card.ts';
@@ -14,6 +15,8 @@ import {
 } from './dataset.ts';
 import { gather, readFile } from './knowledge.ts';
 import { OVERRIDES } from './overrides.ts';
+import { CARDMARKET } from './prices.ts';
+import { createProducts, EXPANSIONS } from './products.ts';
 import { setInput, setKey } from './sets.ts';
 import { cardText } from './text.ts';
 
@@ -64,13 +67,14 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
   io.progress(0.1, 'Namen und Begriffe werden gelesen');
   const known = await gather(archive, io);
   const printOf = createPrints(known);
+  const products = await createProducts(io, known);
   const files = setFiles(archive);
   let total = 0;
   let odd = 0;
 
   for (const [i, file] of files.entries()) {
     io.signal.throwIfAborted();
-    if (i % 20 === 0) io.progress(0.3 + (0.7 * i) / files.length, `${cardsText(total)} gelesen`);
+    if (i % 20 === 0) io.progress(0.3 + (0.4 * i) / files.length, `${cardsText(total)} gelesen`);
     const set = await readFile(archive, `sets/${file}`, setFile);
     // Prices and texts are extras: without them the cards are still worth having.
     const market = marketplaceFile.safeParse(await archive.json(`marketplaces/${file}`)).data?.cards;
@@ -80,12 +84,15 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
     total += set.cards.length;
     odd += set.cards.length - cards.length;
 
-    out.set(setInput(set, known.german));
+    const input = setInput(set, known.german);
+    const english = set.englishName ?? set.name;
+    out.set(input);
     const printed: Parameters<CatalogWriter['text']>[1] = {};
     for (const one of cards) {
       const text = textOf.get(one.id);
       const print = printOf({ set, card: one, market: market?.[one.id], text });
       out.print(print);
+      products.see(input, english, print);
       if (text) printed[print.key] = cardText(text);
     }
     out.text(setKey(set.id), printed);
@@ -98,6 +105,8 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
   }
   if (odd > 0) io.note(`${odd} unlesbare Karten im Datensatz von CardCorpus wurden ausgelassen.`);
 
+  await products.write(out);
+
   for (const { from, moved, merged } of (await readFile(archive, 'moved.json', movedFile)).moved) {
     const to = moved ?? merged;
     if (from.$kind !== 'card' || !from.set || to?.$kind !== 'card' || !to.set) continue;
@@ -106,9 +115,9 @@ const load = async (archive: Archive, io: SourceIo, out: CatalogWriter): Promise
 };
 
 export const catalog: CatalogSource = {
-  revision: `2 ${OVERRIDES}`,
+  revision: `3 ${OVERRIDES} ${EXPANSIONS}`,
   minPrints: 200_000,
-  version: checksum,
+  version: async (io) => `${await checksum(io)} ${sealedVersion(await cardmarketSealed(io, CARDMARKET.game))}`,
   load: async (io, out) => {
     const file = await io.download(`${RELEASE}/${FILE}`, FILE, { sha256: await checksum(io) });
     const archive = await openArchive(file, NEEDED);

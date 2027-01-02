@@ -6,7 +6,7 @@ import { onTestFinished, vi } from 'vitest';
 import type { Bootstrap, Settings } from '#shared/api.ts';
 import type { CollectionRow, PrintDetail } from '#shared/card.ts';
 import { DEFAULT_FACTORS } from '#shared/conditions.ts';
-import { SAMPLE_DAY, SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, SAMPLE_GAMES, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { BootstrapContext, collectionQuery, queryClient } from './app/queries.ts';
 import { router } from './app/router.ts';
 import { dismissToast, Toaster } from './ui/Toaster.tsx';
@@ -103,12 +103,13 @@ export const refusal = (status: number, code: string, message: string): Response
 
 /** A German card with two variants that also exists in Japanese. */
 export const samplePrint = (changes: Partial<PrintDetail> = {}): PrintDetail => {
-  const { game, lang, name, nameAlt, number, numberSort, set, rarity, rarityRank, category, artist, image, attrs } =
-    sampleRow();
+  const { game, lang, product, name, nameAlt, number, numberSort, set } = sampleRow();
+  const { rarity, rarityRank, category, artist, image, attrs } = sampleRow();
   const variant = { finish: null, edition: null, stamp: null, tell: null, image: null, foil: null };
   const price = { origin: 'cardmarket' as const, day: SAMPLE_DAY, flags: [] };
   return {
-    ...{ game, lang, name, nameAlt, number, numberSort, set, rarity, rarityRank, category, artist, image, attrs },
+    ...{ game, lang, product, name, nameAlt, number, numberSort, set },
+    ...{ rarity, rarityRank, category, artist, image, attrs },
     key: 'pokemon/german/testset/001',
     langs: ['de'],
     variants: [
@@ -122,4 +123,18 @@ export const samplePrint = (changes: Partial<PrintDetail> = {}): PrintDetail => 
     links: [],
     ...changes,
   };
+};
+
+/** The sealed German trainer box of `sampleProduct`, or another product, which also exists in English. */
+export const sampleBox = (changes: Partial<PrintDetail> = {}): PrintDetail => {
+  const row = sampleProduct({ product: changes.product ?? 'etb' });
+  const { printKey, product, name, number, numberSort, rarity, rarityRank, category, artist, attrs, price } = row;
+  const [variant] = samplePrint().variants;
+  return samplePrint({
+    ...{ product, name, number, numberSort, rarity, rarityRank, category, artist, attrs },
+    key: printKey,
+    variants: [{ ...variant!, key: row.variantKey, label: row.variant, price }],
+    siblings: [{ key: printKey.replace(/de$/, 'en'), lang: 'en', setName: 'Test Set', number: null }],
+    ...changes,
+  });
 };

@@ -4,13 +4,19 @@ import { SearchField, Select } from '../../ui/fields.tsx';
 import css from './SearchBox.module.css';
 import type { CardSearch } from './search.ts';
 
+const KINDS = [
+  { value: '', label: 'Alle Arten' },
+  { value: 'card', label: 'Karten' },
+  { value: 'product', label: 'Produkte' },
+] as const;
+
 export interface SearchBoxProps {
   search: CardSearch;
   autoFocus?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
-/** Search text, game and language of a card search. */
+/** Search text, kind, game and language of a card search. */
 export const SearchBox = ({ search: { wish, change }, autoFocus, ref }: SearchBoxProps) => {
   const games = useGames();
   const chosen = games.filter(({ id }) => wish.game === '' || id === wish.game);
@@ -29,6 +35,7 @@ export const SearchBox = ({ search: { wish, change }, autoFocus, ref }: SearchBo
         autoFocus={autoFocus}
       />
       <div className={css.choices}>
+        <Select label="Art" value={wish.kind} onChange={(kind) => change({ kind })} options={KINDS} />
         {games.length > 1 && (
           <Select
             label="Spiel"

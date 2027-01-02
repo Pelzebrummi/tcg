@@ -1,5 +1,5 @@
-import { cardmarketSingles, inSecondColumn } from '../lib/cardmarket.ts';
-import type { PriceConfig, PriceRef, SourceIo } from '../types.ts';
+import { type CmProduct, inSecondColumn } from '../lib/cardmarket.ts';
+import type { PriceConfig, PriceRef } from '../types.ts';
 import type { MarketplaceCard, RawCard, RawVariant } from './dataset.ts';
 import { isAround } from './labels.ts';
 
@@ -20,19 +20,13 @@ const SUBTYPES: Record<string, string> = {
 export type ColumnChoice = (product: number, aroundThePicture: boolean) => boolean;
 
 /** Looks at today's prices, because some products have all their sales in the column nobody would expect. */
-export const columnChoice = async (io: SourceIo): Promise<ColumnChoice> => {
-  try {
-    const decided = new Map<number, boolean>();
-    for (const product of await cardmarketSingles(io, CARDMARKET)) {
-      const column = inSecondColumn(product, false);
-      if (column === inSecondColumn(product, true)) decided.set(product.id, column);
-    }
-    return (product, around) => decided.get(product) ?? around;
-  } catch (error) {
-    if (io.signal.aborted) throw error;
-    io.note('Die Preisdatei von Cardmarket war nicht erreichbar. Bei einzelnen Holo-Karten kann ein Preis fehlen.');
-    return (_, around) => around;
+export const columnChoice = (products: readonly CmProduct[]): ColumnChoice => {
+  const decided = new Map<number, boolean>();
+  for (const product of products) {
+    const column = inSecondColumn(product, false);
+    if (column === inSecondColumn(product, true)) decided.set(product.id, column);
   }
+  return (product, around) => decided.get(product) ?? around;
 };
 
 /** What two variants must have in common to have the same price. */

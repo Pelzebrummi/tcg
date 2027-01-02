@@ -53,8 +53,15 @@ export const DIVISIONS: readonly { id: FieldId; label: string }[] = [
   { id: 'location', label: 'Lagerort' },
 ];
 
+interface Order {
+  id: FieldId;
+  label: string;
+  desc: string;
+  asc: string;
+}
+
 /** Orders on offer, each with the names of both directions. */
-export const ORDERS: readonly { id: FieldId; label: string; desc: string; asc: string }[] = [
+const ORDERS: readonly Order[] = [
   { id: 'value', label: 'Wert', desc: 'Höchster zuerst', asc: 'Niedrigster zuerst' },
   { id: 'price', label: 'Preis je Karte', desc: 'Höchster zuerst', asc: 'Niedrigster zuerst' },
   { id: 'name', label: 'Name', desc: 'Z bis A', asc: 'A bis Z' },
@@ -62,6 +69,11 @@ export const ORDERS: readonly { id: FieldId; label: string; desc: string; asc: s
   { id: 'addedAt', label: 'Datum', desc: 'Zuletzt hinzugefügt', asc: 'Zuerst hinzugefügt' },
   { id: 'change30', label: 'Änderung in 30 Tagen', desc: 'Gewinner zuerst', asc: 'Verlierer zuerst' },
 ];
+
+/** In a collection with products not every piece is a card. */
+const WITH_PRODUCTS = ORDERS.map((order) => (order.id === 'price' ? { ...order, label: 'Preis je Stück' } : order));
+
+export const ordersFor = (hasProducts: boolean): readonly Order[] => (hasProducts ? WITH_PRODUCTS : ORDERS);
 
 /** Texts start with A, amounts with the highest and days with the latest. */
 export const usualSort = ({ id, kind }: Pick<ReportField, 'id' | 'kind'>): Sort => ({

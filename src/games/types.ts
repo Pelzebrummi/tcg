@@ -1,6 +1,7 @@
 import type { CardText } from '#shared/card.ts';
 import type { Day } from '#shared/days.ts';
 import type { AttrValue, GameMeta } from '#shared/game.ts';
+import type { ProductType } from '#shared/products.ts';
 
 /**
  * One trading card game. A new game is a new folder in src/games with a module like this one,
@@ -34,7 +35,7 @@ export interface CatalogSource {
    * the update. Files with own corrections belong to it, for example as a checksum.
    */
   revision: number | string;
-  /** An import with fewer prints is broken and gets refused. */
+  /** An import with fewer cards is broken and gets refused. Products do not count. */
   minPrints: number;
   /** Cheap request that changes whenever the source has something new. */
   version(io: SourceIo): Promise<string>;
@@ -46,7 +47,8 @@ export interface CatalogSource {
 export interface SourceIo {
   signal: AbortSignal;
   text(url: string): Promise<string>;
-  json<T>(url: string): Promise<T>;
+  /** `changed`: when the source last changed this file, if it says so. An older copy is then enough. */
+  json<T>(url: string, changed?: Date | null): Promise<T>;
   /**
    * Downloads to a folder of this game, resumes interrupted downloads, checks the checksum and returns the full path.
    * The files survive restarts and may be deleted at any time.
@@ -56,8 +58,13 @@ export interface SourceIo {
   progress(part: number, message: string): void;
   /** Collected and shown on the status page, German. For problems the owner should know. */
   note(message: string): void;
-  /** Price references of the current catalogue, keyed by print key and variant key. */
-  previousPrices(): Map<string, PriceRef>;
+  /** The same for something that could not be fetched. The catalogue is good enough, but is made again the next day. */
+  incomplete(message: string): void;
+  /**
+   * Price references of the current catalogue, keyed by print key and variant key. With `under` only those whose key
+   * begins with it.
+   */
+  previousPrices(under?: string): Map<string, PriceRef>;
 }
 
 export interface CatalogWriter {
@@ -80,10 +87,13 @@ export interface SetInput {
   released?: Day | null;
 }
 
+/** A card of a set, or a sealed product that belongs to it. */
 export interface PrintInput {
   /** `<game>/<path of the set>/<card>`. Must never change for a printed card, because the collection refers to it. */
   key: string;
   setKey: string;
+  /** Kind of a sealed product such as a booster box. Left out for a card. A product has neither number nor rarity. */
+  product?: ProductType | null;
   /** All languages this print exists in. The first one is its main language. */
   langs: string[];
   name: string;

@@ -2,9 +2,18 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { BulkPatch } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
-import { CONDITION_NAMES, CONDITIONS, GRADERS } from '#shared/conditions.ts';
-import { cardsText } from '#shared/counts.ts';
+import {
+  type CardCondition,
+  CONDITION_NAMES,
+  CONDITIONS,
+  GRADERS,
+  PRODUCT_CONDITIONS,
+  type ProductCondition,
+  usualCondition,
+} from '#shared/conditions.ts';
+import { countKinds, piecesText } from '#shared/counts.ts';
 import { dayOf } from '#shared/days.ts';
+import { hasMarketPrice } from '#shared/valuation.ts';
 import { type About, sendOnce } from '../../app/attempts.ts';
 import { changeMany, isDeleted, toastWithUndo } from '../../app/changes.ts';
 import { useSettings } from '../../app/queries.ts';
@@ -101,7 +110,7 @@ const goOn = ({ target, currentTarget: form }: FormEvent<HTMLElement>) => {
 };
 
 const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: () => void }) => {
-  const { defaultCondition } = useSettings();
+  const settings = useSettings();
   const places = usePlaces();
   const close = useCloseSheet();
   const again = useReturned<Entered>('bulk');
@@ -121,7 +130,7 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
   const [values, setValues] = useState<Values>(
     () =>
       again?.values ?? {
-        condition: common(rows, 'condition') ?? defaultCondition,
+        condition: common(rows, 'condition') ?? usualCondition(rows[0]!.product, settings),
         location: common(rows, 'location'),
         note: common(rows, 'note'),
         grader: common(rows, 'grader'),
@@ -132,12 +141,15 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
         quantity: common(rows, 'quantity') ?? 1,
       },
   );
-  const cards = cardsText(rows.reduce((sum, { quantity }) => sum + quantity, 0));
+  const counts = countKinds(rows);
+  const pieces = piecesText(counts);
+  // Each kind has conditions of its own.
+  const isMixed = counts.cards > 0 && counts.products > 0;
   const about: About = { card: `bulk/${ids}`, stand };
   const [isSaving, run] = useUnsaved('bulk', {
     entered: { ids, stand, on, values } satisfies Entered,
     isChanged: on.size > 0,
-    name: cards,
+    name: pieces,
     message: 'Änderungen nicht gespeichert',
     about,
     isOver: () => ids.every(isDeleted),
@@ -161,23 +173,42 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
       (part) => sendOnce(about, { ids: part, patch }, changeMany),
     );
     close(onSaved);
-    toastWithUndo(`${cards} geändert`, ...results);
+    toastWithUndo(`${pieces} geändert`, ...results);
   };
 
   return (
     <div className={css.form} inert={isSaving} onChange={goOn}>
-      <p className={css.hint}>Geändert wird nur, was du einschaltest. Ein leeres Feld löscht die Angabe.</p>
+      <p className={css.hint}>
+        Geändert wird nur, was du einschaltest. Ein leeres Feld löscht die Angabe.
+        {isMixed && ' Den Zustand kannst du nur ändern, wenn du nur Karten oder nur Produkte auswählst.'}
+      </p>
       <Fields>
-        <Switched label="Zustand" {...part('condition')}>
-          <Field label="Neuer Zustand" stacked note={CONDITION_NAMES[values.condition]}>
-            <Segmented
+        {counts.products === 0 && (
+          <Switched label="Zustand" {...part('condition')}>
+            <Field label="Neuer Zustand" stacked note={CONDITION_NAMES[values.condition]}>
+              <Segmented
+                label="Neuer Zustand"
+                value={values.condition as CardCondition}
+                onChange={(condition) => change({ condition })}
+                options={CONDITIONS.map((code) => ({ value: code, label: code }))}
+              />
+            </Field>
+          </Switched>
+        )}
+        {counts.cards === 0 && (
+          <Switched label="Zustand" {...part('condition')}>
+            <Field
               label="Neuer Zustand"
-              value={values.condition}
-              onChange={(condition) => change({ condition })}
-              options={CONDITIONS.map((code) => ({ value: code, label: code }))}
-            />
-          </Field>
-        </Switched>
+              note={!hasMarketPrice(values.condition) && 'Zählt nur mit einem eigenen Preis.'}
+            >
+              <Select
+                value={values.condition as ProductCondition}
+                onChange={(condition) => change({ condition })}
+                options={PRODUCT_CONDITIONS.map((code) => ({ value: code, label: CONDITION_NAMES[code] }))}
+              />
+            </Field>
+          </Switched>
+        )}
         <Switched label="Lagerort" {...part('location')}>
           <Field label="Neuer Lagerort">
             <TextField
@@ -194,32 +225,34 @@ const BulkForm = ({ rows, onSaved }: { rows: readonly CollectionRow[]; onSaved: 
             <TextArea value={values.note ?? ''} onChange={(note) => change({ note: note || null })} maxLength={2000} />
           </Field>
         </Switched>
-        <Switched label="Grading" {...part('grading')}>
-          <Field label="Gegradet von" note={values.grader && GRADED_NOTE}>
-            <Select
-              value={values.grader ?? ''}
-              onChange={(grader) => change(grader ? { grader } : { grader: null, grade: null })}
-              options={[
-                { value: '', label: 'nicht gegradet' },
-                ...[...new Set([...GRADERS, ...(values.grader ? [values.grader] : [])])].map((name) => ({
-                  value: name,
-                  label: name,
-                })),
-              ]}
-            />
-          </Field>
-          {values.grader && (
-            <Field label="Note">
-              <TextField
-                value={values.grade ?? ''}
-                onChange={(grade) => change({ grade: grade || null })}
-                inputMode="decimal"
-                placeholder="Zum Beispiel 9,5"
-                maxLength={20}
+        {counts.products === 0 && (
+          <Switched label="Grading" {...part('grading')}>
+            <Field label="Gegradet von" note={values.grader && GRADED_NOTE}>
+              <Select
+                value={values.grader ?? ''}
+                onChange={(grader) => change(grader ? { grader } : { grader: null, grade: null })}
+                options={[
+                  { value: '', label: 'nicht gegradet' },
+                  ...[...new Set([...GRADERS, ...(values.grader ? [values.grader] : [])])].map((name) => ({
+                    value: name,
+                    label: name,
+                  })),
+                ]}
               />
             </Field>
-          )}
-        </Switched>
+            {values.grader && (
+              <Field label="Note">
+                <TextField
+                  value={values.grade ?? ''}
+                  onChange={(grade) => change({ grade: grade || null })}
+                  inputMode="decimal"
+                  placeholder="Zum Beispiel 9,5"
+                  maxLength={20}
+                />
+              </Field>
+            )}
+          </Switched>
+        )}
         <Switched label="Kaufpreis" {...part('paid')}>
           <Field label="Bezahlt für ein Stück">
             <MoneyField value={values.paid} onChange={(paid) => change({ paid })} onValid={report('paid')} />
@@ -271,11 +304,8 @@ export interface BulkSheetProps {
 }
 
 /** Changes the same things on many entries at once. */
-export const BulkSheet = ({ sheet, rows, onSaved }: BulkSheetProps) => {
-  const pieces = rows.reduce((sum, { quantity }) => sum + quantity, 0);
-  return (
-    <Sheet sheet={sheet} title={`${cardsText(pieces)} bearbeiten`} tall>
-      {() => rows.length > 0 && <BulkForm rows={rows} onSaved={onSaved} />}
-    </Sheet>
-  );
-};
+export const BulkSheet = ({ sheet, rows, onSaved }: BulkSheetProps) => (
+  <Sheet sheet={sheet} title={`${piecesText(countKinds(rows))} bearbeiten`} tall>
+    {() => rows.length > 0 && <BulkForm rows={rows} onSaved={onSaved} />}
+  </Sheet>
+);

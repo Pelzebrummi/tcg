@@ -11,7 +11,7 @@ Server kann. Nur wenn es offen ist, holt es Preise und lässt das Handy herein.
 3. Wähle, wohin das Programm und wohin die Sammlung soll, oder lass die Vorschläge stehen. Klicke auf **Einrichten**.
 4. Kartei lädt rund 80 MB und öffnet sich auf einen Klick. Lege dein Konto an.
 
-Katalog, Preise und Kartenerkennung lädt Kartei danach im Hintergrund, das sind noch einmal rund 450 MB. Plane mit der
+Katalog, Preise und Kartenerkennung lädt Kartei danach im Hintergrund, das sind noch einmal rund 520 MB. Plane mit der
 Zeit etwa 6 GB ein, dazu deine Fotos.
 
 **Startet die Datei gar nicht?** Dann ist wahrscheinlich die **intelligente App-Steuerung** von Windows 11 an. Sie blockt

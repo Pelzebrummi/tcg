@@ -3,7 +3,7 @@ import type { Status } from '#shared/api.ts';
 import { type Day, dayOf, daysBetween, formatDay } from '#shared/days.ts';
 import { requireAdmin } from '../auth/guard.ts';
 import type { AppContext } from '../context.ts';
-import { countPrints } from '../db/catalog-writer.ts';
+import { countPrints, countProducts } from '../db/catalog-writer.ts';
 import { notFound } from '../http.ts';
 import { lastBackup } from '../jobs/backup.ts';
 import { readCatalogInfo, readPricesInfo } from '../jobs/info.ts';
@@ -38,6 +38,7 @@ const readStatus = async (ctx: AppContext): Promise<Status> => {
     return {
       id,
       prints: countPrints(db, id),
+      products: countProducts(db, id),
       catalogDay: catalog?.day ?? null,
       priceDay: prices?.day ?? null,
       notes: [...(catalog?.notes ?? []), ...(prices?.notes ?? [])],

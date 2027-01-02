@@ -1,9 +1,10 @@
 import type { CollectionRow } from '../card.ts';
-import { CONDITION_NAMES, CONDITIONS, isCondition } from '../conditions.ts';
+import { ALL_CONDITIONS, CONDITION_NAMES, isCondition } from '../conditions.ts';
 import { type Day, dayOf, formatDay } from '../days.ts';
 import type { FacetMeta, GameMeta } from '../game.ts';
 import { formatChange, formatMoney, formatPlain } from '../money.ts';
 import { cardName, fullCardName, fullSetName } from '../names.ts';
+import { type Kind, kindWord, PRODUCT_NAMES, PRODUCTS } from '../products.ts';
 import { PRICE_FLAGS, type PriceFlag } from '../valuation.ts';
 import { exactly, month, priceBand, year } from './buckets.ts';
 import type { DayField, FlagField, NumberField, OptionsField, ReportField, TextField } from './field.ts';
@@ -170,6 +171,7 @@ const day = (id: string, label: string, read: DayField['read'], extras: Extras<D
 // ---- Values --------------------------------------------------------------------------------------------------------
 
 const ORIGINS = { own: 'Eigener Preis', cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer' };
+const KINDS: Record<Kind, string> = { card: 'Karten', product: 'Produkte' };
 
 /** Asking Intl for 10,000 rows is slow. Berlin is one or two hours ahead of UTC, so only late hours need it. */
 const lateHours = new Map<string, Day>();
@@ -258,6 +260,19 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
       nameOf: listed(gameNames),
       order: (id) => (gameOrder.includes(id) ? gameOrder.indexOf(id) : gameOrder.length),
     }),
+    list('option', 'kind', 'Karte oder Produkt', (row) => (row.product ? 'product' : 'card'), {
+      nameOf: listed(KINDS),
+      order: (value) => Object.keys(KINDS).indexOf(value),
+      show: kindWord,
+      raw: kindWord,
+      speaks: true,
+    }),
+    list('option', 'product', 'Produktart', (row) => row.product ?? null, {
+      nameOf: listed(PRODUCT_NAMES),
+      order: (value) => (PRODUCTS as readonly string[]).indexOf(value),
+      missing: KINDS.card,
+      present: KINDS.product,
+    }),
     list('option', 'lang', 'Sprache', (row) => filled(row.lang), { nameOf: listed(languages) }),
     list('option', 'set', 'Set', (row) => filled(row.set.key) ?? filled(row.set.name), {
       nameOf: (_, row) => (row ? fullSetName(row.set) : 'nicht mehr vorhanden'),
@@ -283,7 +298,7 @@ export const reportFields = (games: readonly GameMeta[]): ReportField[] => {
     list('option', 'edition', 'Edition', (row) => filled(row.edition)),
     list('option', 'condition', 'Zustand', (row) => row.condition, {
       nameOf: (value) => (isCondition(value) ? CONDITION_NAMES[value] : value),
-      order: (value) => (CONDITIONS as readonly string[]).indexOf(value),
+      order: (value) => (ALL_CONDITIONS as readonly string[]).indexOf(value),
     }),
     list('option', 'grading', 'Grading', (row) => filled([row.grader, row.grade].filter(Boolean).join(' ')), {
       missing: 'Ungegradet',

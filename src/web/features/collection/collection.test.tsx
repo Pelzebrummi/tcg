@@ -8,7 +8,7 @@ import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { reportFields } from '#shared/report/fields.ts';
 import { runReport } from '#shared/report/run.ts';
-import { SAMPLE_GAMES, sampleRow, sampleRows } from '#shared/report/sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRow, sampleRows } from '#shared/report/sample.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { usePreference } from '../../app/screen.ts';
 import { type Call, fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
@@ -206,6 +206,141 @@ describe('the cards on screen', () => {
     open(cards, { width: PHONE, arrangement: { sort: { field: 'change30', dir: 'desc' } } });
     const [first] = within(document.querySelector('section')!).getAllByRole('listitem');
     for (const text of ['10,00', '2 × 5,00', '+100,00']) expect(first!.textContent).toContain(text);
+  });
+});
+
+describe('cards and products in one collection', () => {
+  const cards = [sampleRow({ id: 1 }), sampleRow({ id: 2, name: 'Glutschweif', quantity: 2 })];
+  const boxes = sampleProduct({ id: 3, quantity: 2 });
+  const display = sampleProduct({ id: 4, product: 'display', condition: 'DAMAGED' });
+  const all = [...cards, boxes, display];
+  const choice = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+  const lookFor = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+  const button = (name: string) => screen.getAllByText(name).at(-1)!.closest('button')!;
+
+  test('are told apart by a switch, which the line of filters does not repeat', async () => {
+    open(all);
+    expect(summary()).toBe('3 Karten und 3 Produkte195,00\u00a0€');
+    expect(screen.getByRole('grid', { name: 'Karten und Produkte' })).toBeTruthy();
+    expect(document.querySelectorAll('[data-product]')).toHaveLength(2);
+    fireEvent.click(choice('Produkte'));
+    await waitFor(() => expect(tableIds()).toEqual([3, 4]));
+    expect(summary()).toBe('3 Produkte180,00\u00a0€');
+    expect(screen.queryByText('Nur Produkte')).toBe(null);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
+    fireEvent.click(choice('Karten'));
+    await waitFor(() => expect(tableIds()).toEqual([2, 1]));
+    expect(summary()).toBe('3 Karten15,00\u00a0€');
+    fireEvent.click(choice('Alle'));
+    await waitFor(() => expect(tableIds()).toHaveLength(4));
+  });
+
+  test('have on their own only columns and filters that say something about products', async () => {
+    open(all);
+    // One is a filter, the other one the head of a column.
+    const named = (name: string) => screen.queryAllByRole('button', { name }).length;
+    expect([named('Seltenheit'), named('Nummer'), named('Variante'), named('Produktart')]).toEqual([2, 1, 1, 0]);
+    fireEvent.click(choice('Produkte'));
+    await waitFor(() => expect(tableIds()).toEqual([3, 4]));
+    expect([named('Seltenheit'), named('Nummer'), named('Variante'), named('Produktart')]).toEqual([0, 0, 0, 2]);
+    fireEvent.click(choice('Karten'));
+    await waitFor(() => expect(tableIds()).toEqual([2, 1]));
+    expect([named('Seltenheit'), named('Nummer'), named('Variante'), named('Produktart')]).toEqual([2, 1, 1, 0]);
+  });
+
+  test('begin with the first product, before that nothing speaks of any', async () => {
+    open(cards);
+    expect(screen.queryByRole('radio', { name: 'Produkte' })).toBe(null);
+    expect(summary()).toBe('3 Karten15,00\u00a0€');
+    expect(screen.getByRole('grid', { name: 'Karten' })).toBeTruthy();
+    act(() => setCollection(all));
+    expect(await screen.findByRole('radio', { name: 'Produkte' })).toBeTruthy();
+  });
+
+  test('that are not found are called what was looked for, and the switch stays as it is', async () => {
+    open(all);
+    lookFor('gibt es nicht');
+    expect(await screen.findByText('Nichts gefunden')).toBeTruthy();
+    fireEvent.click(choice('Produkte'));
+    lookFor('Glutschweif');
+    expect(await screen.findByText('Kein Produkt gefunden')).toBeTruthy();
+    expect(screen.getByText('Zu „Glutschweif“ gibt es in deiner Sammlung kein Produkt.')).toBeTruthy();
+    fireEvent.click(button('Suche leeren'));
+    await waitFor(() => expect(tableIds()).toEqual([3, 4]));
+    expect(choice('Produkte').checked).toBe(true);
+  });
+
+  test('can be only products, and then the way back from the empty half is one tap', async () => {
+    open([boxes]);
+    expect(summary()).toBe('2 Produkte120,00\u00a0€');
+    fireEvent.click(choice('Karten'));
+    expect(await screen.findByText('In deiner Sammlung ist noch keine Karte.')).toBeTruthy();
+    fireEvent.click(button('Alles zeigen'));
+    await waitFor(() => expect(tableIds()).toEqual([3]));
+    expect(choice('Alle').checked).toBe(true);
+  });
+
+  test('leave no filter behind that nobody sees, when the last product goes', async () => {
+    open(all);
+    fireEvent.click(choice('Produkte'));
+    await waitFor(() => expect(tableIds()).toEqual([3, 4]));
+    act(() => setCollection(cards));
+    expect(await screen.findByText('Nur Produkte')).toBeTruthy();
+    fireEvent.click(button('Filter entfernen'));
+    await waitFor(() => expect(tableIds()).toEqual([2, 1]));
+  });
+
+  test('stand in the list of the phone with the state they are in', () => {
+    open(all, { width: PHONE });
+    const list = document.querySelector('section')!;
+    const [first, second] = within(list).getAllByRole('listitem');
+    expect(first!.textContent).toMatch(/Testset Top-Trainer-Box.*Versiegelt/);
+    expect(first!.textContent!.match(/Top-Trainer-Box/g)).toHaveLength(1);
+    expect(second!.textContent).toContain('Versiegelt mit Schäden');
+    expect(within(first!).getByText('Noch eins')).toBeTruthy();
+    expect(within(list).getAllByText('Noch eine')).toHaveLength(2);
+    expect(screen.getByRole('button', { expanded: true }).textContent).toContain('6 Stück');
+  });
+
+  test('are counted apart when they are chosen and deleted', async () => {
+    deleting();
+    open(all);
+    press('a', { ctrlKey: true });
+    expect(bar().textContent).toContain('3 Karten und 3 Produkte');
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Löschen' }));
+    expect(await screen.findByText('3 Karten und 3 Produkte gelöscht')).toBeTruthy();
+  });
+
+  test('are edited together without what only one kind has, and the form says so', async () => {
+    fakeServer();
+    open(all);
+    press('a', { ctrlKey: true });
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+    await screen.findByRole('dialog', { name: '3 Karten und 3 Produkte bearbeiten' });
+    expect(screen.getByRole('switch', { name: 'Lagerort' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Zustand' })).toBe(null);
+    expect(screen.queryByRole('switch', { name: 'Grading' })).toBe(null);
+    expect(screen.getByText(/nur Karten oder nur Produkte/)).toBeTruthy();
+  });
+
+  test('of which only products are chosen get one of their own conditions', async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ 'PATCH /api/entries': { changeId: 5, rows: [boxes, display], removed: [] } });
+    open([boxes, display]);
+    press('a', { ctrlKey: true });
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Bearbeiten' }));
+    await screen.findByRole('dialog', { name: '3 Produkte bearbeiten' });
+    expect(screen.queryByRole('switch', { name: 'Grading' })).toBe(null);
+    expect(screen.queryByText(/nur Karten oder nur Produkte/)).toBe(null);
+    await user.click(screen.getByRole('switch', { name: 'Zustand' }));
+    // They differ, so the form begins with the usual one.
+    expect(screen.getByLabelText<HTMLSelectElement>('Neuer Zustand').value).toBe('SEALED');
+    expect(screen.queryByText(/eigenen Preis/)).toBe(null);
+    await user.selectOptions(screen.getByLabelText('Neuer Zustand'), 'Geöffnet');
+    expect(screen.getByText(/nur mit einem eigenen Preis/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('3 Produkte geändert')).toBeTruthy();
+    expect(server.sent('PATCH /api/entries')[0]!.body.patch).toEqual({ condition: 'OPENED' });
   });
 });
 

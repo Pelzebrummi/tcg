@@ -1,0 +1,5 @@
+.note {
+  padding-inline: 4px;
+  color: var(--ink-2);
+  font-size: var(--size-note);
+}

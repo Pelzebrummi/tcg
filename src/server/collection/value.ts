@@ -1,7 +1,7 @@
 import type { Settings } from '#shared/api.ts';
 import type { CardFacts, PriceInfo } from '#shared/card.ts';
 import type { Day } from '#shared/days.ts';
-import { reduce, shareOf } from '#shared/valuation.ts';
+import { hasMarketPrice, reduce, shareOf } from '#shared/valuation.ts';
 import {
   FACT_COLUMNS,
   type FactRow,
@@ -134,12 +134,15 @@ export const valueEntries = (
     const known = live !== undefined && live.variant_label !== null;
     const current = live && known ? priceOf(live, today) : NO_PRICE;
     const market = current.value !== null ? current : (stored ?? null);
+    const sells = hasMarketPrice(entry.condition);
 
     const percent = shareOf({ ...entry, ownPrice: entry.own_price }, factors);
     const printKey = live?.print_key ?? entry.print_key;
     let price: PriceInfo;
     if (entry.own_price !== null) {
       price = { value: entry.own_price, origin: 'own', day: entry.own_price_day, flags: [] };
+    } else if (!sells) {
+      price = NO_PRICE;
     } else if (market?.value != null) {
       const flags = market === current ? market.flags : [...new Set([...market.flags, 'old' as const])];
       price = { ...market, value: reduce(market.value, percent), flags };
@@ -147,14 +150,15 @@ export const valueEntries = (
     } else {
       price = current;
     }
-    const product = live && market === current && entry.own_price === null ? productOf(live, current) : null;
-    const piece = `${printKey}|${entry.variant_key}|${percent}`;
+    const product = live && sells && market === current && entry.own_price === null ? productOf(live, current) : null;
+    const piece = `${printKey}|${entry.variant_key}|${sells ? percent : 'opened'}`;
     return {
       entry,
       printKey,
       card: live
         ? { ...factsOf(live), lang: entry.lang, image: live.variant_image ?? live.image }
-        : { ...storedCard, lang: entry.lang },
+        : // Facts stored before there were products are those of a card.
+          { ...storedCard, product: storedCard.product ?? null, lang: entry.lang },
       variant: known ? live.variant_label! : variant,
       finish: known ? live.variant_finish : finish,
       edition: known ? live.variant_edition : edition,

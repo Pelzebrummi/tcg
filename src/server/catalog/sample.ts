@@ -1,7 +1,8 @@
 import type { CatalogWriter, PrintInput } from '#games/types.ts';
+import { PRODUCT_NAMES } from '#shared/products.ts';
 import { importCatalog } from '../db/catalog-writer.ts';
 import { openCatalogDb } from '../db/open.ts';
-import { cyberpunkSample, pokemonSample, type TestContext } from '../testing.ts';
+import { cyberpunkProducts, cyberpunkSample, pokemonProducts, pokemonSample, type TestContext } from '../testing.ts';
 
 // Shared by the tests of this folder. Not imported by the app.
 
@@ -15,9 +16,10 @@ const card = (setKey: string, lang: string, id: string, name: string, more: Part
   ...more,
 });
 
-/** Made-up cards on top of the common sample: short names, promos, reprints and a set of more than one page. */
+/** Made-up cards on top of the common sample: short names, promos, reprints, tins and a set of more than one page. */
 const moreCards = async (out: CatalogWriter): Promise<void> => {
   await pokemonSample(out);
+  await pokemonProducts(out);
   const set = (key: string, lang: string, name: string, code: string | null, released: string | null) => {
     out.set({ key: `pokemon/${key}`, lang, name, code, released });
     return `pokemon/${key}`;
@@ -38,6 +40,21 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   out.print(card(mew, 'de', '006', 'Glurak ex', { ...zard, number: '006/165', rarityRank: 5 }));
   out.print(card(mew, 'de', '151', 'Mew ex', { number: '151/165' }));
   out.print(card(mewEn, 'en', '199', 'Charizard ex', { ...zard, nameAlt: 'Glurak ex', number: '199/165' }));
+  for (const [product, id, setKey, name] of [
+    ['etb', 6001, mew, '151 Pokémon-Center-Top-Trainer-Box'],
+    ['etb', 6002, mew, '151 Top-Trainer-Box'],
+    // One in the set it is called after, one elsewhere. In Spanish there is a tin in the name of that set.
+    ['tin', 6003, later, 'Nachdrucke: Ditto Mini-Tin'],
+    ['tin', 6004, classic, 'Nachdrucke & Grundset: Ditto Tin'],
+  ] as const) {
+    const variants = [{ key: 'product', label: PRODUCT_NAMES[product] }];
+    out.print({ product, key: `pokemon/products/${id}/de`, setKey, langs: ['de'], name, variants });
+  }
+  const spanish = { key: 'pokemon/spanish/reprints', lang: 'es', name: 'Destinos Repetidos', nameAlt: 'Nachdrucke' };
+  out.set({ ...spanish, released: '2023-06-20' });
+  out.print(card(spanish.key, 'es', '8', 'Ditto'));
+  out.print(card(spanish.key, 'es', '151', 'Zauberbox'));
+  out.print(card(later, 'de', '8', 'Ditto'));
   out.print(card(ja, 'ja', '201', 'リザードンex', { ...zard, nameAlt: 'Glurak ex', number: '201/165' }));
   out.print(card(ja, 'ja', '150', 'R団のミュウツー', { nameAlt: 'Team Rockets Mewtu', number: '150/165' }));
   out.print(card(later, 'de', '7', 'Glurak ex', { ...zard, reprint: true }));
@@ -52,11 +69,28 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   for (let i = 1; i <= 130; i++) out.print(card(big, 'de', String(i).padStart(3, '0'), `Testmon ${i % 7}`));
 };
 
+/** Replaces everything there is of Pokémon. Without forgetting the numbers a much smaller catalogue would be refused. */
+export const importInstead = async (
+  { paths }: Pick<TestContext, 'paths'>,
+  load: (out: CatalogWriter) => Promise<void>,
+): Promise<void> => {
+  const db = openCatalogDb(paths.catalogDb);
+  try {
+    db.exec(`UPDATE card_set SET prints = 0, products = 0 WHERE game = 'pokemon'`);
+    await importCatalog(db, 'pokemon', 1, load);
+  } finally {
+    db.close();
+  }
+};
+
 export const importMoreCards = async (ctx: TestContext): Promise<void> => {
   const db = openCatalogDb(ctx.paths.catalogDb);
   try {
     await importCatalog(db, 'pokemon', 1, moreCards);
-    await importCatalog(db, 'cyberpunk', 1, cyberpunkSample);
+    await importCatalog(db, 'cyberpunk', 1, async (out) => {
+      await cyberpunkSample(out);
+      await cyberpunkProducts(out);
+    });
   } finally {
     db.close();
   }

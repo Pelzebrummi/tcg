@@ -209,7 +209,7 @@ export const Shell = ({ bootstrap }: { bootstrap: Bootstrap }) => {
               ) : (
                 <EmptyState
                   title="Diese Seite gibt es nicht"
-                  text="Vielleicht wurde die Karte entfernt oder die Adresse ist unvollständig."
+                  text="Vielleicht wurde der Eintrag entfernt oder die Adresse ist unvollständig."
                   action={<Button onClick={() => router.tab('/')}>Zur Übersicht</Button>}
                 />
               )}
