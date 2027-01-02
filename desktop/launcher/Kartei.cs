@@ -258,10 +258,18 @@ class Kartei : ApplicationContext
     async Task StartInstalled()
     {
         launcher.Present(Steps("Kartei startet", "", "", Step("Nach Updates sehen", "fertig", 1), Step("Kartei starten", "läuft", 0.3)));
-        await Launch(installed);
-        var started = server;
-        if (await Task.Run(() => started.WaitUntilReady(installed.Version, false))) return;
-        await StopServer();
+        for (var attempt = 1; ; attempt++)
+        {
+            await Launch(installed);
+            var started = server;
+            if (await Task.Run(() => started.WaitUntilReady(installed.Version, false))) return;
+            var code = started.Ended;
+            Log.Note("Kartei ist nicht gestartet, " + (code == null ? "es antwortet nicht." : "es hat sich mit " + code + " beendet."));
+            await StopServer();
+            // On a computer that is short of memory it can end for no reason of its own, and then works a moment later.
+            if (isEnding || code == null || attempt == 2) break;
+        }
+        if (isEnding) return;
         throw new Trouble("Kartei ist nicht gestartet. Deine Sammlung ist unverändert.");
     }
 
@@ -711,8 +719,11 @@ class Kartei : ApplicationContext
     {
         ui.Post(_ =>
         {
+            // Without an answer the other one waits for the end of this one.
+            if (isEnding) return;
             if (app != null && app.Visible) app.ComeForward();
             else launcher.ComeForward();
+            Program.Shown.Set();
         }, null);
     }
 
@@ -752,7 +763,6 @@ class Kartei : ApplicationContext
     {
         if (isEnding) return;
         isEnding = true;
-        Program.Ending.Set();
         stop.Cancel();
         try
         {

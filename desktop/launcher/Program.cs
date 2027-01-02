@@ -35,15 +35,10 @@ static class Program
         bool isFirst;
         using (var running = new Mutex(true, "Local\\" + Places.Id, out isFirst))
         using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + Places.Id + "-zeigen"))
-        using (Ending = new EventWaitHandle(false, EventResetMode.ManualReset, "Local\\" + Places.Id + "-endet"))
+        using (Shown = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + Places.Id + "-gezeigt"))
         {
             if (args.Contains("--uninstall")) return Uninstall(isFirst, args.Contains("--quiet"));
-            if (!isFirst && !TakeOver(running))
-            {
-                show.Set();
-                return 0;
-            }
-            Ending.Reset();
+            if (!isFirst && !TakeOver(running, show)) return 0;
             try
             {
                 // Somebody who opens the file from the downloads again wants Kartei, not another one.
@@ -73,23 +68,30 @@ static class Program
         }
     }
 
-    /// <summary>Set as soon as this program is on its way out. Its windows are gone by then, but not its server.</summary>
-    public static EventWaitHandle Ending { get; private set; }
+    /// <summary>The answer of a Kartei that runs: it has come forward.</summary>
+    public static EventWaitHandle Shown { get; private set; }
 
-    /// <summary>Waits for a Kartei that is about to end. False when one runs that stays.</summary>
-    static bool TakeOver(Mutex running)
+    /// <summary>
+    /// Asks the Kartei that runs to come forward. True when it does not answer but ends: somebody has closed it and opens
+    /// it again at once, and then this one takes its place.
+    /// </summary>
+    static bool TakeOver(Mutex running, EventWaitHandle show)
     {
-        while (Ending.WaitOne(0))
+        Shown.Reset();
+        for (var end = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < end;)
         {
+            show.Set();
+            if (Shown.WaitOne(200)) return false;
             try
             {
-                if (running.WaitOne(200)) return true;
+                if (!running.WaitOne(0)) continue;
             }
             catch (AbandonedMutexException)
             {
                 // It has ended without giving the name back, and that counts as well.
-                return true;
             }
+            show.Reset();
+            return true;
         }
         return false;
     }

@@ -122,6 +122,12 @@ class Server
         return false;
     }
 
+    /// <summary>The code it has ended with, or null while it runs.</summary>
+    public int? Ended
+    {
+        get { return process.HasExited ? process.ExitCode : (int?)null; }
+    }
+
     /// <summary>Whether somebody has an account. Until then everyone who gets in could create the first one.</summary>
     public bool HasAccount()
     {

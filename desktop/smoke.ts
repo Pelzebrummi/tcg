@@ -283,7 +283,8 @@ const add = (page: Page, name: string) =>
   });
 const has = async (page: Page, name: string) => (await api(page, '/api/collection')).includes(name);
 const port = () => json<{ Port: number }>(settingsFile).Port;
-const installed = () => json<{ Version: string; Bad: string | null }>(path.join(program, 'installiert.json'));
+const installed = () =>
+  json<{ Version: string; Runtime: string; Bad: string | null }>(path.join(program, 'installiert.json'));
 
 const run = async () => {
   rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -517,6 +518,23 @@ const run = async () => {
   check(port() !== before && new URL(app.url()).port === String(port()), 'The port is not another one.');
   check(await has(app, 'Testkarte'), 'On another port the card is gone, or nobody is signed in.');
   squatter.close();
+  await closeApp();
+  await gone(now, port());
+
+  step('A server that dies while it starts gets a second chance');
+  const { Runtime, Version } = installed();
+  const main = path.join(program, 'versionen', `runtime-${Runtime}`, Version.replace('+', '-'), 'src/server/main.ts');
+  const healthy = readFileSync(main, 'utf8');
+  const flag = path.join(home, 'stirbt-einmal.txt');
+  const dying = `import { existsSync as isSet, rmSync as unset } from 'node:fs';
+    if (isSet(${JSON.stringify(flag)})) { unset(${JSON.stringify(flag)}); process.exit(7); }\n`;
+  writeFileSync(main, dying + healthy);
+  writeFileSync(flag, '');
+  now = await start(exe, 'http://127.0.0.1:9/desktop.json');
+  app = await appOf(now);
+  check(!existsSync(flag) && (await has(app, 'Testkarte')), 'It has not been tried again.');
+  check(/mit 7 beendet/.test(readFileSync(path.join(own, 'protokoll.txt'), 'utf8')), 'The reason is not in the log.');
+  writeFileSync(main, healthy);
   await closeApp();
   await gone(now, port());
 
