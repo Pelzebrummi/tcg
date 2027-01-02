@@ -1,0 +1,121 @@
+# The Windows program. It has a way of its own, so nothing in here can hold up or change the image for the servers.
+name: Desktop
+
+on:
+  # After the checks of main have passed and the image is out. It always runs in the version of this file on main.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request:
+
+# Every job asks for what it needs.
+permissions: {}
+
+# One release after another, and of those that wait only the newest is kept.
+concurrency:
+  group: desktop-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build it and try it
+    # Runs of pull requests from forks end here as well, and those must never reach the release.
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main')
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.name.outputs.release }}
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          # For the newest commit that is not a merge.
+          fetch-depth: 50
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Day, time and commit, like the tags of the image.
+      - id: name
+        run: echo "release=desktop-$(TZ=Europe/Berlin date +%Y.%m.%d-%H%M)-${COMMIT::7}" >> "$GITHUB_OUTPUT"
+      - run: KARTEI_BUILD="$COMMIT" KARTEI_NOTES="$(git log -1 --no-merges --format=%s)" npm run desktop:build
+        env:
+          KARTEI_RELEASE: ${{ steps.name.outputs.release }}
+      - name: Make sure the part of Windows is there that draws the windows
+        shell: pwsh
+        run: |
+          $client = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          if (Test-Path "HKLM:\$client") { exit 0 }
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\webview2.exe"
+          $signature = Get-AuthenticodeSignature "$env:RUNNER_TEMP\webview2.exe"
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'Not from Microsoft' }
+          Start-Process "$env:RUNNER_TEMP\webview2.exe" '/silent /install' -Wait
+      - run: npm run desktop:smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: .look/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: dist-desktop/
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Release for the launchers
+    if: github.event_name == 'workflow_run'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      RELEASE: ${{ needs.build.outputs.release }}
+      RUN: ${{ github.run_id }}
+    steps:
+      - run: gh run download "$RUN" --name desktop --dir files
+      - name: Publish it
+        run: |
+          # GitHub does not promise the order of runs, and an old run can be started again by hand.
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$COMMIT" ]; then
+            echo '::notice::main is ahead of this run, the release is left to the newer one.'
+            exit 0
+          fi
+          notes=$(jq -r .notes files/desktop.json)
+          cat > notes.md <<END
+          $notes
+
+          **[Kartei.exe](https://github.com/$GH_REPO/releases/latest/download/Kartei.exe)** herunterladen und öffnen, alles Weitere macht das Programm. Wer Kartei schon hat, bekommt diese Version beim nächsten Start von selbst. Die übrigen Dateien holt sich das Programm.
+
+          [Anleitung](https://github.com/$GH_REPO/blob/main/docs/desktop.md)
+          END
+          # The launchers ask for the latest release. It only appears once all files are in it.
+          gh release create "$RELEASE" files/* --target "$COMMIT" --latest \
+            --title "Kartei für Windows, $(TZ=Europe/Berlin date '+%-d.%-m.%Y, %H:%M')" --notes-file notes.md
+      - name: Remove old ones
+        run: |
+          # Ten are kept for those who are loading right now. Releases with other names are never touched.
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq 'map(select(.tagName | startswith("desktop-"))) | sort_by(.createdAt) | reverse | .[10:][].tagName' |
+            while read -r old; do gh release delete "$old" --cleanup-tag --yes; done

@@ -8,7 +8,16 @@
  */
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer as createHttp, type Server } from 'node:http';
 import { type AddressInfo, connect, createServer } from 'node:net';
 import os from 'node:os';
@@ -24,10 +33,15 @@ const LOOK = path.join(ROOT, '.look');
 // Always the same, because the firewall of Windows asks once for every place a program runs from.
 const home = path.join(os.tmpdir(), 'kartei-smoke');
 const served = path.join(home, 'release');
-const program = path.join(home, 'Programs', 'Kartei');
+/** Chosen in the first step. A space and an umlaut, because real folders have them too. */
+const program = path.join(home, 'Meine Programme', 'Kartei');
 const exe = path.join(program, 'Kartei.exe');
+/** What never moves. */
 const own = path.join(home, 'Kartei');
+let data = path.join(home, 'Großes Laufwerk', 'Kartei');
 const settingsFile = path.join(own, 'einstellungen.json');
+/** The launcher takes this instead of the window of Windows for picking a folder. */
+const picked = path.join(home, 'ordnerwahl.txt');
 
 const step = (text: string) => console.log(`--- ${text}`);
 const check = (isRight: boolean, text: string) => {
@@ -119,6 +133,8 @@ const offer = async (
 // ---- the program
 
 interface Run {
+  /** Port of the browser inside the windows. */
+  debug: number;
   process: ChildProcess;
   /** Of the installed program. The file from the downloads hands over to it. */
   pid: number;
@@ -159,7 +175,12 @@ const start = async (file = exe, updates = `http://127.0.0.1:${releasesPort}/des
       NO_PROXY: 'localhost,127.0.0.1',
     },
   });
-  const ended = once(child, 'exit');
+  return join(child, debug);
+};
+
+/** Looks into the windows of the program that runs. */
+const join = async (child: ChildProcess, debug: number): Promise<Run> => {
+  const ended = child.exitCode === null ? once(child, 'exit') : Promise.resolve();
   const address = `http://127.0.0.1:${debug}`;
   await until('the launcher shows something', () =>
     fetch(`${address}/json/version`).then(
@@ -170,7 +191,7 @@ const start = async (file = exe, updates = `http://127.0.0.1:${releasesPort}/des
   const browser = await chromium.connectOverCDP(address);
   const launcher = await pageOf(browser, async (page) => (await page.title()) === 'Kartei Launcher');
   const pid = Number(inProgram('$_.Id'));
-  current = { process: child, pid, ended, browser, launcher };
+  current = { debug, process: child, pid, ended, browser, launcher };
   return current;
 };
 
@@ -270,6 +291,32 @@ const run = async () => {
   mkdirSync(loaded);
   cpSync(path.join(BUILT, 'Kartei.exe'), path.join(loaded, 'Kartei.exe'));
   let now = await start(path.join(loaded, 'Kartei.exe'));
+  await title(now, 'Kartei einrichten');
+  check((await now.launcher.getByText(path.join(own, 'daten')).count()) === 1, 'The usual folder is not proposed.');
+  await look(now.launcher, 'ordner');
+  const pick = async (row: RegExp, folder: string) => {
+    writeFileSync(picked, folder);
+    await now.launcher.getByRole('button', { name: row }).click();
+  };
+  // Folders with something in them get one of their own, and what cannot work is refused.
+  for (const folder of [program, data]) {
+    mkdirSync(path.dirname(folder), { recursive: true });
+    writeFileSync(path.join(path.dirname(folder), 'fremd.txt'), 'nicht anfassen');
+  }
+  await pick(/^Programm/, path.dirname(program));
+  await now.launcher.getByTitle(program, { exact: true }).waitFor();
+  await pick(/^Sammlung/, '\\\\nas\\karten');
+  await now.launcher.getByText('Auf einem Netzlaufwerk').waitFor();
+  await pick(/^Sammlung/, path.join(program, 'karten'));
+  await now.launcher.getByText('zwei getrennte Ordner').waitFor();
+  await look(now.launcher, 'ordner-fehler');
+  await pick(/^Sammlung/, path.dirname(data));
+  await now.launcher.getByTitle(data, { exact: true }).waitFor();
+  const debug = now.debug;
+  await now.launcher.getByRole('button', { name: 'Einrichten' }).click();
+  await now.ended;
+  await now.browser.close();
+  now = await join(now.process, debug);
   await title(now, 'Kartei wird eingerichtet');
   await sleep(300);
   await look(now.launcher, 'einrichten');
@@ -383,7 +430,7 @@ const run = async () => {
   check(installed().Version === next.version, 'The update is not installed.');
   check((await has(app, 'Testkarte')) && (await has(app, 'Zweite')), 'The update has lost cards.');
   check(!asked.includes(original.runtime.file), 'The packages were fetched again.');
-  check(!existsSync(path.join(own, 'vor-update')), 'The copy from before is still there.');
+  check(!existsSync(path.join(data, 'vor-update')), 'The copy from before is still there.');
   await until('the new launcher is in place', () => existsSync(path.join(program, 'Kartei-alt.exe')), 20);
   await closeApp();
   await gone(now, port());
@@ -417,9 +464,7 @@ const run = async () => {
   const hanging = await offer('ddddddd', { edit: destroy("process.stdin.on('end', () => process.exit()).resume();") });
   now = await start();
   await until('the new version has damaged the data', () =>
-    readFileSync(path.join(own, 'daten', 'app.db'))
-      .subarray(0, 7)
-      .equals(Buffer.from('garbage')),
+    readFileSync(path.join(data, 'app.db')).subarray(0, 7).equals(Buffer.from('garbage')),
   );
   now.process.kill('SIGKILL');
   await now.ended;
@@ -452,6 +497,41 @@ const run = async () => {
   await closeApp();
   await gone(now, port());
 
+  step('The collection moves into another folder');
+  const offline = 'http://127.0.0.1:9/desktop.json';
+  now = await start(exe, offline);
+  app = await appOf(now);
+  await app.goto(new URL('/mehr', app.url()).href);
+  await app.getByRole('button', { name: /Ordner der Sammlung/ }).click();
+  const old = data;
+  const moved = path.join(home, 'Neue Platte');
+  await pick(/^Sammlung/, moved);
+  await now.launcher.getByText('ziehen um').waitFor();
+  await look(now.launcher, 'umzug');
+  await now.launcher.getByRole('button', { name: 'Umziehen' }).click();
+  await title(now, 'Kartei ist bereit');
+  data = moved;
+  check(existsSync(path.join(data, 'app.db')) && !existsSync(old), 'The collection has not moved as a whole.');
+  check(existsSync(path.join(path.dirname(old), 'fremd.txt')), 'A foreign file next to it is gone.');
+  await now.launcher.getByRole('button', { name: 'Kartei öffnen' }).click();
+  app = await appOf(now);
+  check((await has(app, 'Testkarte')) && (await has(app, 'Dritte')), 'The move has lost cards.');
+  await closeApp();
+  await gone(now, port());
+
+  step('A drive that is not plugged in never leads to an empty collection');
+  renameSync(data, `${data} weg`);
+  now = await start(exe, offline);
+  await title(now, 'Die Sammlung ist nicht da');
+  await look(now.launcher, 'fehlt');
+  check(!existsSync(data), 'A new collection was begun.');
+  renameSync(`${data} weg`, data);
+  await now.launcher.getByRole('button', { name: 'Noch einmal versuchen' }).click();
+  app = await appOf(now);
+  check(await has(app, 'Dritte'), 'The collection is not found again.');
+  await closeApp();
+  await gone(now, port());
+
   step('Removing it keeps the collection');
   const removal = spawn(exe, ['--uninstall', '--quiet'], {
     env: { ...process.env, KARTEI_HOME: home },
@@ -460,7 +540,8 @@ const run = async () => {
   check((await once(removal, 'exit'))[0] === 0, 'It cannot be removed.');
   await until('the program is gone', () => !existsSync(program), 20);
   check(!existsSync(path.join(home, 'Startmenü', 'Kartei.lnk')), 'The entry in the start menu stays.');
-  check(existsSync(path.join(own, 'daten', 'app.db')), 'The collection is gone.');
+  check(existsSync(path.join(data, 'app.db')), 'The collection is gone.');
+  check(existsSync(path.join(home, 'Meine Programme', 'fremd.txt')), 'A foreign file is gone.');
   check(
     !/tcgcsv\.com antwortet/.test(readFileSync(path.join(own, 'protokoll.txt'), 'utf8')),
     'The sources were asked.',

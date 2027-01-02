@@ -83,6 +83,7 @@ class Server
         foreach (var name in new[] { "NODE_OPTIONS", "NODE_PATH", "KARTEI_WEB" }) info.EnvironmentVariables.Remove(name);
         info.EnvironmentVariables["KARTEI_DESKTOP"] = "1";
         info.EnvironmentVariables["KARTEI_DATA"] = Places.Data;
+        info.EnvironmentVariables["KARTEI_LOG"] = Places.Log;
         info.EnvironmentVariables["KARTEI_PORT"] = port.ToString();
         info.EnvironmentVariables["KARTEI_BUILD"] = version.Build;
 

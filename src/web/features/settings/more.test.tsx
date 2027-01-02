@@ -61,7 +61,7 @@ test('says what every area is about right now', async () => {
   expect(await screen.findByText('1 Hinweis')).toBeTruthy();
 });
 
-test('leads to the code for the phone, but only in the Windows program', async () => {
+test('leads to the phone and the folders, but only in the Windows program', async () => {
   fakeServer({ 'GET /api/status': status });
   const first = show(<MoreScreen />);
   expect(screen.queryByText('Handy verbinden')).toBeNull();
@@ -72,7 +72,8 @@ test('leads to the code for the phone, but only in the Windows program', async (
   onTestFinished(() => void vi.unstubAllGlobals());
   show(<MoreScreen />);
   await userEvent.setup().click(screen.getByRole('button', { name: /Handy verbinden/ }));
-  expect(postMessage).toHaveBeenCalledExactlyOnceWith('phone');
+  await userEvent.setup().click(screen.getByRole('button', { name: /Ordner der Sammlung/ }));
+  expect(postMessage.mock.calls).toEqual([['phone'], ['folders']]);
 });
 
 const signOut = async () => {

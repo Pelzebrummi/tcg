@@ -15,6 +15,7 @@ abstract class WebWindow : Form
 {
     const int DensityChanged = 0x02E0, DarkTitle = 20, Corners = 33;
     static Task<CoreWebView2Environment> environment;
+    static int browser;
 
     protected readonly WebView2 Web = new WebView2 { Dock = DockStyle.Fill };
     protected static readonly bool IsDark = Registry.GetValue(
@@ -75,6 +76,7 @@ abstract class WebWindow : Form
     {
         if (environment == null) environment = CoreWebView2Environment.CreateAsync(null, Places.Browser);
         await Web.EnsureCoreWebView2Async(await environment);
+        browser = (int)Web.CoreWebView2.BrowserProcessId;
         var settings = Web.CoreWebView2.Settings;
         settings.AreDevToolsEnabled = false;
         settings.IsStatusBarEnabled = false;
@@ -83,6 +85,22 @@ abstract class WebWindow : Form
             wanted.Handled = true;
             Browse(wanted.Uri);
         };
+    }
+
+    /// <summary>
+    /// Call it when all windows are gone. The next Kartei uses the same profile, and would otherwise join a browser that
+    /// is about to end.
+    /// </summary>
+    public static void WaitForEnd()
+    {
+        try
+        {
+            if (browser != 0) Process.GetProcessById(browser).WaitForExit(5000);
+        }
+        catch (ArgumentException)
+        {
+            // It has already ended.
+        }
     }
 
     /// <summary>Foreign pages belong into the browser of the owner. Nothing but web addresses gets that far.</summary>
@@ -181,8 +199,8 @@ class AppWindow : WebWindow
     readonly string address;
     readonly Settings settings;
 
-    /// <summary>The app asks for the code for the phone.</summary>
-    public event Action PhoneWanted;
+    /// <summary>What the menu of the app asks the launcher for, see src/web/app/launcher.ts.</summary>
+    public event Action PhoneWanted, FoldersWanted;
 
     public AppWindow(string address, Settings settings)
     {
@@ -217,8 +235,10 @@ class AppWindow : WebWindow
         };
         web.WebMessageReceived += (_, message) =>
         {
-            if (message.Source.StartsWith(address, StringComparison.Ordinal) && message.TryGetWebMessageAsString() == "phone" && PhoneWanted != null)
-                PhoneWanted();
+            if (!message.Source.StartsWith(address, StringComparison.Ordinal)) return;
+            var text = message.TryGetWebMessageAsString();
+            if (text == "phone" && PhoneWanted != null) PhoneWanted();
+            if (text == "folders" && FoldersWanted != null) FoldersWanted();
         };
         web.ProcessFailed += (_, failure) =>
         {

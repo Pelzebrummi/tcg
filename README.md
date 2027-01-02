@@ -46,6 +46,9 @@ Kartenerkennung, das dauert einige Minuten.
 Für Unraid gibt es eine Vorlage. Die **[Installationsanleitung](docs/installation.md)** führt durch alles Weitere:
 Adresse mit HTTPS, iPhone, automatische Updates, Sicherung und Hilfe bei Problemen.
 
+**Ohne Server** geht es auch: Unter Windows läuft Kartei als Programm, das sich selbst einrichtet und aktuell hält, siehe
+[Kartei unter Windows](docs/desktop.md).
+
 ## Quellen und Hinweise
 
 Die Angaben zu den Karten stammen von [CardCorpus](https://cardcorpus.com) (CC BY 4.0) und beim Cyberpunk TCG von
@@ -69,6 +72,9 @@ npm run dev        # Server auf Port 4280, Oberfläche auf http://localhost:5173
 npm run check      # Typen, Stil und Tests
 npm run build      # Oberfläche nach dist, danach reicht npm start
 npm run test:e2e   # ganze Abläufe im Browser, braucht den Build, Chrome und einmal npx playwright install webkit
+
+npm run desktop:build   # Windows-Version nach dist-desktop, nur unter Windows
+npm run desktop:smoke   # probiert sie aus, dabei gehen Fenster auf und zu
 ```
 
 Beim ersten Start lädt der Server rund 450 MB in den Ordner `data`.
@@ -81,6 +87,8 @@ Beim ersten Start lädt der Server rund 450 MB in den Ordner `data`.
 | `src/web`          | App mit React, siehe [Oberfläche](docs/oberflaeche.md)                        |
 | `tools`            | Beispielsammlung, App-Symbol und Dateien der Kartenerkennung                  |
 | `docker`, `unraid` | Container und Vorlage für Unraid                                              |
+| `desktop`          | Launcher und Paket für Windows                                                |
 
 Warum etwas so ist, steht im [Entwurf](docs/superpowers/specs/2026-12-29-kartei-design.md). Jeder neue Stand auf `main`
-wird geprüft, als Image gebaut und ausprobiert. Erst danach bekommt er den Namen `latest`.
+wird geprüft, als Image gebaut und ausprobiert. Erst danach bekommt er den Namen `latest`. Anschließend entsteht daraus die
+Windows-Version. Wie Releases auf beiden Wegen laufen, steht in [CLAUDE.md](CLAUDE.md).

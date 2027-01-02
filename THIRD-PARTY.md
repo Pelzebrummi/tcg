@@ -205,6 +205,19 @@ von Debian liegen unter `/usr/share/doc`, die vollständigen Texte häufiger Liz
 
 BlueOak-1.0.0 ist die Blue Oak Model License: <https://blueoakcouncil.org/license/1.0.0>.
 
+## In der Windows-Version
+
+Sie enthält dieselben Pakete wie das Image, in der Fassung für Windows, und liegt als Release `desktop-…` in diesem
+Repository. Die Lizenztexte der Pakete liegen neben jedem in `node_modules`. Dazu kommen:
+
+| Bestandteil                               | Lizenz                                | Hinweis                                                                                                                          |
+| ----------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 24 (`node.exe`)                   | MIT und weitere                       | Der ganze Text liegt als `LICENSE-node.txt` daneben.                                                                             |
+| @img/sharp-win32-x64                      | Apache-2.0 und LGPL-3.0-or-later      | 2013 Lovell Fuller and others. Enthält libvips und die oben genannten Bibliotheken in eigenen Dateien, die austauschbar bleiben. |
+| Microsoft Edge WebView2 SDK (im Launcher) | [BSD-3-Clause](#bsd-3-clause-license) | Copyright (C) Microsoft Corporation. All rights reserved.                                                                        |
+| qrcode-generator (im Launcher)            | [MIT](#mit-license)                   | Copyright (c) 2009 Kazuhiko Arase. „QR Code“ ist eine eingetragene Marke von DENSO WAVE INCORPORATED.                            |
+| Sofia Sans Condensed (im Launcher)        | SIL Open Font License 1.1             | siehe [Schriften und Symbole](#schriften-und-symbole)                                                                            |
+
 ## Marken und Karten
 
 Kartei ist ein inoffizielles, privates Projekt. Es wird von keinem der hier genannten Unternehmen herausgegeben,
@@ -235,6 +248,38 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### BSD 3-Clause License
+
+```text
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors 
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### Apache License 2.0

@@ -135,7 +135,18 @@ button.line b {
   background: var(--pen);
   transition: width 0.2s linear;
 }
+.lines + .hint {
+  margin-top: -4px;
+  padding: 0 24px 22px;
+}
+.wrong,
+.phone .hint {
+  color: var(--margin);
+  font-weight: 600;
+}
 .text {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
   min-height: 170px;
   padding: 24px;
   font-size: 17px;
@@ -162,8 +173,6 @@ button.line b {
 }
 .phone .hint {
   margin-top: 14px;
-  color: var(--margin);
-  font-weight: 600;
 }
 .phone p + p {
   margin-top: 10px;

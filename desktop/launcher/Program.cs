@@ -44,7 +44,8 @@ static class Program
             }
             try
             {
-                if (!Setup.IsInPlace)
+                // Somebody who opens the file from the downloads again wants Kartei, not another one.
+                if (!Setup.IsInPlace && File.Exists(Places.Exe))
                 {
                     // The copy waits for this name to be free.
                     running.ReleaseMutex();
@@ -53,6 +54,12 @@ static class Program
                     return 0;
                 }
                 Run(show);
+                if (Kartei.IsChosen)
+                {
+                    running.ReleaseMutex();
+                    running.Dispose();
+                    Setup.MoveIn();
+                }
                 return 0;
             }
             catch (Exception error)
@@ -79,11 +86,12 @@ static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     static void Run(EventWaitHandle show)
     {
-        Files.Drop(Places.OldExe);
-        var loader = Path.Combine(Places.Program, "WebView2Loader.dll");
+        if (Setup.IsInPlace) Files.Drop(Places.OldExe);
+        Directory.CreateDirectory(Places.Home);
+        var loader = Path.Combine(Places.Home, "WebView2Loader.dll");
         var bytes = Resource("WebView2Loader.dll");
         if (!File.Exists(loader) || new FileInfo(loader).Length != bytes.Length) File.WriteAllBytes(loader, bytes);
-        if (!LauncherWindow.CanOpen(Places.Program))
+        if (!LauncherWindow.CanOpen(Places.Home))
         {
             var answer = MessageBox.Show(
                 "Auf diesem PC fehlt ein Baustein von Windows, mit dem Kartei seine Fenster zeichnet: Microsoft Edge WebView2.\n\n" +
@@ -97,6 +105,7 @@ static class Program
         var calls = ThreadPool.RegisterWaitForSingleObject(show, (_, __) => kartei.ShowAgain(), null, -1, false);
         Application.Run(kartei);
         calls.Unregister(null);
+        WebWindow.WaitForEnd();
     }
 
     public static byte[] Resource(string name)

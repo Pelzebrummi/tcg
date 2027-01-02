@@ -88,7 +88,7 @@ static class Setup
         if (!isQuiet)
         {
             var answer = MessageBox.Show(
-                "Kartei von diesem PC entfernen?\n\nDeine Sammlung und deine Fotos bleiben in diesem Ordner:\n" + Places.Home,
+                "Kartei von diesem PC entfernen?\n\nDeine Sammlung und deine Fotos bleiben in diesem Ordner:\n" + Places.Data,
                 "Kartei", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
             if (answer != DialogResult.OK) return false;
         }
@@ -97,12 +97,16 @@ static class Setup
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
         Files.Drop(Places.Versions);
         Files.Drop(Places.Downloads);
-        // This very file is in use until this process has ended.
+        Files.Drop(Places.Installed);
+        Files.Drop(Places.OldExe);
+        // This very file is in use until this process has ended. The owner has chosen the folder, so only what is ours
+        // goes, and the folder itself only when it is empty.
+        var exe = "\"" + Places.Exe + "\"";
         var dir = "\"" + Places.Program + "\"";
         Process.Start(new ProcessStartInfo
         {
             FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
-            Arguments = "/d /c for /l %i in (1,1,15) do if exist " + dir + " (ping -n 2 127.0.0.1 >nul & rmdir /s /q " + dir + ")",
+            Arguments = "/d /c for /l %i in (1,1,15) do if exist " + exe + " (ping -n 2 127.0.0.1 >nul & del /q " + exe + " & rmdir " + dir + ")",
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetTempPath(),

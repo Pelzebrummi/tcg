@@ -1,7 +1,8 @@
 /*
  * Draws the card Kartei.cs describes. Every click goes back as a word.
  *
- * { title, rows: [{ name, value, share, action }], text, phone: { on, url, hint }, note, check, back, buttons }
+ * { title, rows: [{ name, value, share, path, action }], hint, isWrong, text, phone: { on, url, hint }, note, check, back,
+ *   buttons }
  */
 /* global qrcode */
 (() => {
@@ -19,9 +20,12 @@
     return element;
   };
 
-  const line = ({ name, value, share, action }) => {
+  /** The beginning and the end say the most about a folder. */
+  const short = (path) => (path.length > 62 ? `${path.slice(0, 22)}…${path.slice(-39)}` : path);
+
+  const line = ({ name, value, share, path, action }) => {
     const waits = share === 0;
-    const parts = [make('span', {}, name), make('b', {}, value ?? '')];
+    const parts = [make('span', {}, name), make('b', { title: path }, path ? short(path) : (value ?? ''))];
     if (share) parts.push(make('span', { class: 'ink', style: `width:${Math.round(share * 1000) / 10}%` }));
     if (action) return make('button', { type: 'button', class: 'line', 'data-action': action }, ...parts);
     return make('div', { class: waits ? 'line waits' : 'line' }, ...parts);
@@ -85,7 +89,8 @@
     const focused = document.activeElement?.getAttribute('data-action');
     const isSame = main.querySelector('h1')?.textContent === card.title;
     const lines = main.querySelectorAll('.line');
-    if (isSame && card.rows && lines.length === card.rows.length) {
+    // A card with a remark changes as a whole.
+    if (isSame && card.rows && card.hint === undefined && lines.length === card.rows.length) {
       // Only what has changed, so the ink runs on instead of starting anew.
       card.rows.forEach((row, index) => {
         const next = line(row);
@@ -101,6 +106,7 @@
       main.replaceChildren(
         make('h1', {}, card.title),
         card.rows ? make('div', { class: 'lines' }, ...card.rows.map(line)) : '',
+        card.hint ? make('p', { class: card.isWrong ? 'hint wrong' : 'hint' }, card.hint) : '',
         card.text ? make('p', { class: 'text' }, card.text) : '',
         card.phone ? phone(card.phone) : '',
       );

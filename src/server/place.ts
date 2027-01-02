@@ -34,7 +34,7 @@ const CONTAINER: Place = {
 const DESKTOP: Place = {
   stop: 'Schließe Kartei.',
   start: 'Öffne Kartei wieder.',
-  seeLog: 'Der genaue Grund steht in der Datei protokoll.txt neben dem Datenordner.',
+  seeLog: `Der genaue Grund steht in der Datei ${process.env.KARTEI_LOG ?? 'protokoll.txt'}.`,
   checkFolder: 'Prüfe, ob dein Windows-Konto in den Datenordner schreiben darf.',
   corrected: 'Öffne Kartei später noch einmal. Eine korrigierte Version installiert sich dann von selbst.',
   guide: null,

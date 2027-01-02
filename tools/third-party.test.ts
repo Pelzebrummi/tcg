@@ -16,12 +16,12 @@ const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as { packages
 
 const HOW = 'Bitte mit Lizenz und Copyright in THIRD-PARTY.md eintragen';
 
-test('every package in the image is named with its licence', () => {
+test.each(['linux', 'win32'])('every package the server needs on %s is named with its licence', (system) => {
   const missing = Object.entries(lock.packages)
     .filter(([path, { dev, devOptional }]) => path !== '' && !dev && !devOptional)
-    .filter(([, { os = ['linux'], cpu = ['x64'] }]) => os.includes('linux') && cpu.includes('x64'))
+    .filter(([, { os = [system], cpu = ['x64'] }]) => os.includes(system) && cpu.includes('x64'))
     .map(([path]) => path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length))
-    // The Dockerfile deletes these again.
+    // The Dockerfile and desktop/build.ts delete these again.
     .filter((name) => !/^@img\/sharp-(.*musl.*|wasm32)$/.test(name))
     .filter((name) => !listed.has(name));
   expect(missing, HOW).toEqual([]);

@@ -41,10 +41,15 @@ Heimserver beobachtet nur das Image, Releases auf GitHub sieht er nicht.
 - **Pakete:** `runtime-….zip` (Node.js und Pakete) und `app-….zip` (Kartei). Ein Update ohne neue Pakete lädt nur das
   zweite. `desktop.json` nennt Version, Größen und SHA-256.
 
-| Ordner unter `%LOCALAPPDATA%` | Inhalt |
-| --- | --- |
-| `Programs\Kartei` | Launcher und Programm, verschwindet beim Deinstallieren |
-| `Kartei` | Sammlung, Fotos, Einstellungen, Protokoll, bleibt immer |
+| Ordner | Vorschlag unter `%LOCALAPPDATA%` | Inhalt |
+| --- | --- | --- |
+| Programm, wählbar | `Programs\Kartei` | Launcher und Programm, verschwindet beim Deinstallieren |
+| Sammlung, wählbar | `Kartei\daten` | Karten, Fotos, Kartenbilder, Sicherungen, bleibt immer |
+| fest | `Kartei` | wo die beiden liegen, Einstellungen, Protokoll |
+
+Die erste Karte fragt nach beiden Ordnern. Die Sammlung lässt sich später umziehen: Der alte Ordner bleibt vollständig,
+bis Kartei mit dem neuen läuft. Fehlt der Ordner beim Start, etwa weil ein Laufwerk nicht angeschlossen ist, hält Kartei
+an und beginnt nie still eine leere Sammlung.
 
 ## Fenster
 
