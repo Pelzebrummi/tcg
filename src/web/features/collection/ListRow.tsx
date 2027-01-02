@@ -45,7 +45,11 @@ export const ListRow = memo(({ row, withSet, figure, isChoosing, isChosen, actio
       ) : (
         <SwipeRow
           actions={[
-            { label: 'Noch eine', icon: <PlusIcon size={20} weight="bold" />, run: () => actions.addOne(row) },
+            {
+              label: row.product ? 'Noch eins' : 'Noch eine',
+              icon: <PlusIcon size={20} weight="bold" />,
+              run: () => actions.addOne(row),
+            },
             { label: 'Löschen', icon: <TrashIcon size={20} />, kind: 'danger', run: () => actions.remove([row]) },
           ]}
         >

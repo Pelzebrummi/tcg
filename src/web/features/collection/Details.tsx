@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { CollectionRow } from '#shared/card.ts';
 import { formatMoney } from '#shared/money.ts';
 import { cardName } from '#shared/names.ts';
+import { hasMarketPrice } from '#shared/valuation.ts';
 import { printQuery } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
 import { Button, IconButton } from '../../ui/Button.tsx';
@@ -35,7 +36,7 @@ export const Details = ({ row, onEdit, onClose }: DetailsProps) => {
         <IconButton label="Schließen" icon={<XIcon size={15} weight="bold" />} filled onClick={onClose} />
       </div>
       <div className={css.picture}>
-        <CardPicture game={row.game} image={row.image} name={cardName(row)} width={300} eager />
+        <CardPicture game={row.game} product={row.product} image={row.image} name={cardName(row)} width={300} eager />
       </div>
       <h2>{cardName(row)}</h2>
       <Caption card={row} langs={[row.lang]} isManual={isManual} />
@@ -44,6 +45,9 @@ export const Details = ({ row, onEdit, onClose }: DetailsProps) => {
           {price.value !== null && quantity > 1 && <span>{`${quantity} × ${formatMoney(price.value)}`}</span>}
           {price.value !== null && <PriceNote price={price} />}
           {row.grader && price.value !== null && price.origin !== 'own' && <span>{GRADED_NOTE}</span>}
+          {price.value === null && !hasMarketPrice(row.condition) && (
+            <span>Der Marktpreis gilt nur für versiegelte Ware.</span>
+          )}
         </ValueHead>
         <dl className={css.facts}>
           {copyFacts(row, quantity).map(

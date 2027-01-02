@@ -7,7 +7,7 @@ import {
   DEFAULT_FACTORS,
   usualCondition,
 } from './conditions.ts';
-import { kindsText, piecesText, productsText, unitsText, unitWord } from './counts.ts';
+import { countKinds, kindsText, piecesText, productsText, shortPiecesText, unitsText, unitWord } from './counts.ts';
 import { isProductType, kindWord, numberWord, PRODUCT_NAMES, PRODUCTS, productSort, searchWords } from './products.ts';
 import { numberSort } from './text.ts';
 import { hasMarketPrice, shareOf } from './valuation.ts';
@@ -62,6 +62,18 @@ describe('counts', () => {
     expect(piecesText({ cards: 7, products: 0 })).toBe('7 Karten');
     expect(piecesText({ cards: 0, products: 0 })).toBe('0 Karten');
     expect(productsText(1)).toBe('1 Produkt');
+  });
+  test('where there is no room for both words they are pieces', () => {
+    expect(shortPiecesText({ cards: 12, products: 3 })).toBe('15 Stück');
+    expect(shortPiecesText({ cards: 1200, products: 34 })).toBe('1.234 Stück');
+    expect(shortPiecesText({ cards: 0, products: 1 })).toBe('1 Produkt');
+    expect(shortPiecesText({ cards: 7, products: 0 })).toBe('7 Karten');
+    expect(shortPiecesText({ cards: 0, products: 0 })).toBe('0 Karten');
+  });
+  test('every piece of an entry counts, for its own kind', () => {
+    const entry = (product: 'etb' | null, quantity: number) => ({ product, quantity });
+    expect(countKinds([])).toEqual({ cards: 0, products: 0 });
+    expect(countKinds([entry(null, 3), entry('etb', 2), entry(null, 1)])).toEqual({ cards: 4, products: 2 });
   });
   test('a part of them is counted in pieces as soon as it can be both', () => {
     expect(unitsText(1234, { products: 0 })).toBe('1.234 Karten');

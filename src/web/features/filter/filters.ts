@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { countKinds } from '#shared/counts.ts';
 import type { FieldId, Filter, ReportConfig } from '#shared/report/config.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import { reportFields } from '#shared/report/fields.ts';
@@ -23,12 +24,9 @@ export const withFilter = (config: ReportConfig, field: FieldId, filter: Filter 
   return { ...config, filters };
 };
 
-/** Number of pieces that match search and filters. */
-export const countPieces = (
-  rows: readonly CollectionRow[],
-  config: ReportConfig,
-  fields: readonly ReportField[],
-): number => filterRows(rows, config, fields).reduce((sum, { quantity }) => sum + quantity, 0);
+/** How many pieces of either kind match search and filters. */
+export const countPieces = (rows: readonly CollectionRow[], config: ReportConfig, fields: readonly ReportField[]) =>
+  countKinds(filterRows(rows, config, fields));
 
 export interface FieldSection {
   title: string;
@@ -36,9 +34,13 @@ export interface FieldSection {
 }
 export type FieldUse = keyof ReportField['can'];
 
+/** What the card is. With products among the cards it gets a name that fits both. */
+const ABOUT_CARD = 'Karte';
+const ABOUT_BOTH = 'Merkmale';
+
 const SECTIONS: [title: string, ids: FieldId[]][] = [
   [
-    'Karte',
+    ABOUT_CARD,
     [
       ...['game', 'kind', 'product', 'lang', 'set', 'series', 'name', 'number'],
       ...['rarity', 'category', 'artist', 'released'],
@@ -89,7 +91,11 @@ export const fieldSections = (
     ),
   ].map(([game, own]) => ({ title: gameNames[game] ?? game, fields: own }));
   sections.splice(1, 0, ...facets);
+  const hasProducts = rows.some(({ product }) => product);
   return sections
-    .map(({ title, fields: all }) => ({ title, fields: all.filter(isOffered) }))
+    .map(({ title, fields: all }) => ({
+      title: title === ABOUT_CARD && hasProducts ? ABOUT_BOTH : title,
+      fields: all.filter(isOffered),
+    }))
     .filter(({ fields: offered }) => offered.length > 0);
 };

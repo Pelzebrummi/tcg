@@ -17,6 +17,19 @@ export const piecesText = ({ cards, products }: { cards: number; products: numbe
       ? productsText(products)
       : `${cardsText(cards)} und ${productsText(products)}`;
 
+/** The same where there is no room for both words: "15 Stück". */
+export const shortPiecesText = ({ cards, products }: { cards: number; products: number }): string =>
+  cards > 0 && products > 0 ? `${whole.format(cards + products)} Stück` : piecesText({ cards, products });
+
+/** How many pieces of either kind some entries stand for. */
+export const countKinds = (
+  entries: readonly { product: unknown; quantity: number }[],
+): { cards: number; products: number } => {
+  const count = { cards: 0, products: 0 };
+  for (const { product, quantity } of entries) count[product ? 'products' : 'cards'] += quantity;
+  return count;
+};
+
 /** What is counted: cards, or pieces as soon as a product can be among them. */
 export const unitWord = ({ products }: { products: number }): string => (products === 0 ? 'Karten' : 'Stück');
 

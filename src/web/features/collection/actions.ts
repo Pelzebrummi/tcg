@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText } from '#shared/counts.ts';
+import { countKinds, piecesText } from '#shared/counts.ts';
 import { cardName } from '#shared/names.ts';
 import { messageOf } from '../../app/api.ts';
 import { changeEntry, isDeleted, removeEntries, toastWithUndo } from '../../app/changes.ts';
@@ -39,8 +39,8 @@ export const useRemoval = (rows: readonly CollectionRow[]) => {
     setLeaving((now) => now.union(ids));
     try {
       const results = await inParts([...ids], removeEntries);
-      const pieces = gone.reduce((sum, { quantity }) => sum + quantity, 0);
-      toastWithUndo(gone.length === 1 ? `${cardName(gone[0]!)} gelöscht` : `${cardsText(pieces)} gelöscht`, ...results);
+      const what = gone.length === 1 ? cardName(gone[0]!) : piecesText(countKinds(gone));
+      toastWithUndo(`${what} gelöscht`, ...results);
       return true;
     } catch (error) {
       sayError(error);

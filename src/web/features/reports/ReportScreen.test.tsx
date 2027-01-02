@@ -4,7 +4,7 @@ import { formatMoney } from '#shared/money.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
 import { runReport } from '#shared/report/run.ts';
-import { SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
 import { reportPath, viewPath } from './link.ts';
 import { config, fields, heading, openEvaluation, rows, saved, shownView } from './testing.tsx';
@@ -211,6 +211,53 @@ describe('the table of the desktop', () => {
     const [, row] = await screen.findAllByRole('row');
     await user.click(within(row!).getAllByRole('cell').at(-1)!);
     expect(router.place().path).toBe(`/sammlung/${first!.id}`);
+  });
+});
+
+describe('a report with products', () => {
+  const cards = [
+    sampleRow({ id: 1, quantity: 2, paid: 100 }),
+    sampleProduct({ id: 2, quantity: 2, paid: 5000 }),
+    sampleProduct({ id: 3, product: 'display' }),
+  ];
+  const onlyProducts = { field: 'kind', op: 'in' as const, values: ['product'] };
+
+  test('counts both, and pieces where there is no room to tell them apart', async () => {
+    const { user } = await openEvaluation(reportPath(config({ groupBy: ['set'] })), { cards });
+    expect(await screen.findByText('2 Karten und 3 Produkte')).toBeTruthy();
+    expect(screen.getByText('Kaufpreis').parentElement!.textContent).toContain('für 4 Stück');
+    expect(screen.getByRole('button', { name: /^Testset/ }).textContent).toContain('5 Stück');
+    expect(screen.getByText(/Bei Produkten gelten sie für versiegelte Ware/)).toBeTruthy();
+    await user.click(await button('Einzelne Einträge'));
+    await heading('Einzelne Einträge');
+    expect(screen.getByRole('heading', { name: 'Karten und Produkte' })).toBeTruthy();
+  });
+
+  test('can be narrowed to one kind right beside the other filters', async () => {
+    const { user } = await openEvaluation(reportPath(config({ groupBy: ['set'] })), { cards });
+    await user.click(await button('Karte oder Produkt'));
+    const sheet = within(await screen.findByRole('dialog'));
+    await user.click(sheet.getByRole('checkbox', { name: /Produkt/ }));
+    await user.click(sheet.getByRole('button', { name: '3 Produkte zeigen' }));
+    await heading('Nur Produkte');
+    expect(await screen.findByText('3 Produkte', { selector: 'p' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Einzelne Produkte' })).toBeTruthy();
+  });
+
+  test('has columns and a name for the table that fit both', async () => {
+    const opened = await openEvaluation(reportPath(config({ groupBy: ['set'] })), { cards, device: 'desktop' });
+    expect(await screen.findByRole('columnheader', { name: 'Stück' })).toBeTruthy();
+    await opened.user.click(await button('Einzelne Einträge'));
+    expect(await screen.findByRole('table', { name: 'Karten und Produkte' })).toBeTruthy();
+    expect(document.querySelectorAll('[data-product]')).toHaveLength(2);
+  });
+
+  test('says what is missing when nothing fits', async () => {
+    await openEvaluation(reportPath(config({ search: 'gibt es nicht' })), { cards });
+    expect(await screen.findByText('Nichts passt')).toBeTruthy();
+    act(() => router.rename(reportPath(config({ search: 'gibt es nicht', filters: [onlyProducts] }))));
+    expect(await screen.findByText('Kein Produkt passt')).toBeTruthy();
+    expect(screen.getByText('Auf Suche und Filter dieser Auswertung passt kein Produkt deiner Sammlung.')).toBeTruthy();
   });
 });
 

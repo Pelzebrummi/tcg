@@ -1,5 +1,5 @@
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown';
-import { cardsText } from '#shared/counts.ts';
+import { shortPiecesText } from '#shared/counts.ts';
 import { cx } from '../../ui/cx.ts';
 import { Amount } from '../../ui/Price.tsx';
 import css from './Divider.module.css';
@@ -26,7 +26,7 @@ export const Divider = ({ group: { label, totals }, isFolded, onFold }: DividerP
       <DividerTab label={label} isFolded={isFolded} />
       <span className={css.sums}>
         <Amount cents={totals.value} />
-        <span className={css.count}>{cardsText(totals.pieces)}</span>
+        <span className={css.count}>{shortPiecesText(totals)}</span>
       </span>
     </button>
   </h2>

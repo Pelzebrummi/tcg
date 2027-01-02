@@ -1,6 +1,6 @@
 import { type CSSProperties, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText } from '#shared/counts.ts';
+import { kindsText, piecesText } from '#shared/counts.ts';
 import type { ReportField, Totals } from '#shared/report/field.ts';
 import { cx } from '../../ui/cx.ts';
 import { movePage } from '../../ui/longList.ts';
@@ -97,7 +97,7 @@ export const CardsTable = ({
       className={css.table}
       style={{ '--row': `${rowHeight}px`, '--divider': `${dividerHeight}px` } as CSSProperties}
       tabIndex={0}
-      aria-label="Karten"
+      aria-label={kindsText(totals)}
       aria-multiselectable
       aria-rowcount={lines.length + 1}
       aria-activedescendant={active === null ? undefined : `karte-${active}`}
@@ -183,7 +183,7 @@ export const CardsTable = ({
       </tbody>
       <tfoot className={css.foot}>
         <tr className={css.totals} data-sideways onScroll={align}>
-          <Sums label={cardsText(totals.pieces)} scope="row" columns={columns} totals={totals} withSizers />
+          <Sums label={piecesText(totals)} scope="row" columns={columns} totals={totals} withSizers />
         </tr>
       </tfoot>
     </table>

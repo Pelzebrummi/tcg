@@ -10,7 +10,7 @@ import { Paper } from '../../ui/Paper.tsx';
 import { Sheet, type SheetControl } from '../../ui/Sheet.tsx';
 import { useReportFields } from '../filter/filters.ts';
 import css from './ArrangeSheet.module.css';
-import { type Arrangement, DIVISIONS, ORDERS, usualSort } from './arrange.ts';
+import { type Arrangement, DIVISIONS, ordersFor, usualSort } from './arrange.ts';
 import { ColumnsPage } from './ColumnsPage.tsx';
 
 export interface ArrangeSheetProps {
@@ -18,6 +18,7 @@ export interface ArrangeSheetProps {
   sheet: SheetControl<ArrangePage>;
   /** The whole collection. */
   rows: readonly CollectionRow[];
+  hasProducts: boolean;
   arrangement: Arrangement;
   onArrange: (changes: Partial<Arrangement>) => void;
   onChoose: () => void;
@@ -27,14 +28,16 @@ export interface ArrangeSheetProps {
 }
 export type ArrangePage = 'start' | 'columns';
 
-const Start = ({ sheet, arrangement, onArrange, onChoose, isFolded, onFoldAll }: ArrangeSheetProps) => {
+const Start = (props: ArrangeSheetProps) => {
+  const { sheet, hasProducts, arrangement, onArrange, onChoose, isFolded, onFoldAll } = props;
   const wide = useWide();
   const fields = useReportFields();
   const { view, groupBy, sort } = arrangement;
   // The table can also be sorted by any of its columns.
-  const other = ORDERS.some(({ id }) => id === sort.field) ? undefined : fields.find(({ id }) => id === sort.field);
+  const usual = ordersFor(hasProducts);
+  const other = usual.some(({ id }) => id === sort.field) ? undefined : fields.find(({ id }) => id === sort.field);
   const orders = [
-    ...ORDERS,
+    ...usual,
     ...(other ? [{ id: other.id, label: other.label, desc: 'Absteigend', asc: 'Aufsteigend' }] : []),
   ];
   const order = orders.find(({ id }) => id === sort.field) ?? orders[0]!;

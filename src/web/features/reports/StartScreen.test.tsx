@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { formatMoney } from '#shared/money.ts';
 import { READY_REPORTS } from '#shared/report/defaults.ts';
 import { runReport } from '#shared/report/run.ts';
-import { sampleRow } from '#shared/report/sample.ts';
+import { sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
 import { refusal, setCollection } from '../../testing.tsx';
 import { reportPath, viewPath } from './link.ts';
@@ -35,6 +35,8 @@ test('own reports are sorted by name and show what their cards are worth right n
   const price = { value: 7_777_700, origin: 'cardmarket' as const, day: '2026-12-29', flags: [] };
   act(() => setCollection([...rows, sampleRow({ id: 9999, lang: 'ja', quantity: 1, price })]));
   await waitFor(() => expect(line.textContent).toContain(formatMoney(totals.value! + 7_777_700)));
+  act(() => setCollection([...rows, sampleProduct({ id: 9998, lang: 'ja', quantity: 2 })]));
+  await waitFor(() => expect(line.textContent).toContain(`${totals.pieces + 2} Stück`));
 });
 
 test('a saved report opens under its name', async () => {

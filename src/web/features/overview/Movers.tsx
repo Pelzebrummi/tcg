@@ -1,10 +1,17 @@
 import { useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { CONDITION_NAMES } from '#shared/conditions.ts';
 import { useWide } from '../../app/screen.ts';
 import { CardRow } from '../../ui/CardRow.tsx';
 import { List } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
 import { Change } from '../../ui/Price.tsx';
+
+/** The name of a product says already what it is. */
+const detailOf = ({ quantity, product, condition, variant }: CollectionRow): string => {
+  if (quantity > 1) return `${quantity} Stück`;
+  return product ? CONDITION_NAMES[condition] : variant;
+};
 
 /** The entries whose value has moved most in 30 days, up or down. */
 export const Movers = ({ rows }: { rows: readonly CollectionRow[] }) => {
@@ -27,7 +34,7 @@ export const Movers = ({ rows }: { rows: readonly CollectionRow[] }) => {
           <CardRow
             key={row.id}
             card={row}
-            detail={row.quantity > 1 ? `${row.quantity} Stück` : row.variant}
+            detail={detailOf(row)}
             value={<Change stacked cents={change} percent={row.change30! / (row.price.value! - row.change30!)} />}
             to={`/sammlung/${row.id}`}
           />

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { defaultConfig, READY_REPORTS } from '#shared/report/defaults.ts';
 import { reportFields } from '#shared/report/fields.ts';
-import { SAMPLE_GAMES, sampleRows } from '#shared/report/sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRows } from '#shared/report/sample.ts';
 import { contentsOf, describedName, screenTitle } from './names.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
@@ -42,6 +42,15 @@ describe('a report without a name', () => {
     expect(name.length).toBeLessThanOrEqual(60);
     expect(name).toMatch(/^Name: Flammpfote, .* …$/);
   });
+});
+
+test('a report of everything names the kinds there are', () => {
+  const box = sampleProduct({ id: 9001 });
+  const grouped = config({ groupBy: ['set'] });
+  expect(describedName(config({}), fields, [...rows, box])).toBe('Alle Karten und Produkte');
+  expect(describedName(config({}), fields, [box])).toBe('Alle Produkte');
+  expect(contentsOf(grouped, fields, [...rows, box])).toBe('Alle Karten und Produkte; gruppiert nach Set');
+  expect(screenTitle(config({ search: 'x' }), fields, [...rows, box])).toBe('Auswertung');
 });
 
 test('a saved report says what it contains', () => {

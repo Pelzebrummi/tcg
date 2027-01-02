@@ -1,6 +1,6 @@
 import { WarningIcon } from '@phosphor-icons/react/Warning';
 import type { Status } from '#shared/api.ts';
-import { cardsText } from '#shared/counts.ts';
+import { piecesText } from '#shared/counts.ts';
 import { useGames } from '../../app/queries.ts';
 import { useSheet } from '../../app/router.ts';
 import { List } from '../../ui/List.tsx';
@@ -21,8 +21,8 @@ const ServerPapers = ({ status }: { status: Status }) => {
   const sheet = useSheet<string>('job');
   return (
     <>
-      {games.map(({ id, name, prints, jobs, notes }) => (
-        <Paper key={id} title={name} aside={cardsText(prints)}>
+      {games.map(({ id, name, prints, products, jobs, notes }) => (
+        <Paper key={id} title={name} aside={piecesText({ cards: prints, products })}>
           <List>
             {jobs.map((job) => (
               <JobRow key={job.id} job={job} onOpen={sheet.open} />

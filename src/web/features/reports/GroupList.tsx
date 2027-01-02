@@ -1,4 +1,4 @@
-import { cardsText, formatCount } from '#shared/counts.ts';
+import { formatCount, shortPiecesText } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import { totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
@@ -42,7 +42,7 @@ export const GroupList = ({ result: { groups, columns }, onOpen }: GroupListProp
               note: (
                 <span className={css.note}>
                   <span>
-                    {cardsText(totals.pieces)}
+                    {shortPiecesText(totals)}
                     {totals.value !== null &&
                       totals.withoutPrice > 0 &&
                       `, ${formatCount(totals.withoutPrice)} ohne Preis`}

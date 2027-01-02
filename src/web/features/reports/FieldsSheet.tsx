@@ -32,7 +32,7 @@ const TEXTS = {
   group: {
     title: 'Gruppieren',
     chosen: 'Ebenen',
-    none: 'Ohne Gruppen zeigt die Auswertung die einzelnen Karten. Wähle unten, wonach sie geordnet werden.',
+    none: 'Ohne Gruppen zeigt die Auswertung die einzelnen Einträge. Wähle unten, wonach sie geordnet werden.',
   },
   column: { title: 'Spalten', chosen: 'Reihenfolge', none: 'In jeder Zeile stehen Name, Sprache, Nummer und Set.' },
 };

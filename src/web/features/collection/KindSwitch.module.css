@@ -1,0 +1,9 @@
+/* Belongs to the cards below it, so it stands closer to them than two parts of a screen do. */
+.switch {
+  margin-bottom: -10px;
+}
+@media (min-width: 1024px) {
+  .switch {
+    width: 320px;
+  }
+}

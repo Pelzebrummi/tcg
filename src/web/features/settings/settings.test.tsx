@@ -83,6 +83,18 @@ test('deductions are off, explained, and entered as what is taken off', async ()
   expect(within(good).getByRole<HTMLOptionElement>('option', { selected: true }).text).toBe('40 %');
 });
 
+test('the deductions also have one for damaged products, and none for what has no market price or no damage', async () => {
+  const user = userEvent.setup();
+  const server = await open({ settings: { ...settings, factors: { ...settings.factors, on: true } } });
+  server.on('PATCH /api/settings', () => settings);
+  const damaged = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Versiegelt mit Schäden' });
+  expect(within(damaged).getByRole<HTMLOptionElement>('option', { selected: true }).text).toBe('20 %');
+  expect(screen.queryByRole('combobox', { name: 'Versiegelt' })).toBe(null);
+  expect(screen.queryByRole('combobox', { name: 'Geöffnet' })).toBe(null);
+  await user.selectOptions(damaged, '30 %');
+  await waitFor(() => expect(sent(server)).toEqual([{ factors: { percent: { DAMAGED: 70 } } }]));
+});
+
 test('a deduction between the offered steps stays what it is', async () => {
   const factors = { on: true, percent: { ...settings.factors.percent, LP: 47 } };
   await open({ settings: { ...settings, factors } });

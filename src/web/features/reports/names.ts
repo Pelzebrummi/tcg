@@ -1,4 +1,5 @@
 import type { CollectionRow } from '#shared/card.ts';
+import { countKinds, kindsText } from '#shared/counts.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { READY_REPORTS } from '#shared/report/defaults.ts';
 import { describeReport } from '#shared/report/describe.ts';
@@ -25,7 +26,8 @@ const phrasesOf = (config: ReportConfig, fields: readonly ReportField[], rows: r
 const isAlike = (a: ReportConfig, b: ReportConfig): boolean =>
   isSame([a.search, a.filters, a.groupBy], [b.search, b.filters, b.groupBy]);
 
-const ALL = 'Alle Karten';
+/** What a report is called that leaves nothing out. */
+const nameOfAll = (rows: readonly CollectionRow[]): string => `Alle ${kindsText(countKinds(rows))}`;
 
 /** What a report is called until somebody gives it a name. It follows every change, so it is always true. */
 export const describedName = (
@@ -37,7 +39,7 @@ export const describedName = (
   if (ready) return ready.name;
   const { narrowed, grouped } = phrasesOf(config, fields, rows);
   if (narrowed.length > 0) return narrowed.length === 1 ? narrowed[0]! : 'Auswertung';
-  return grouped?.replace('Gruppiert', 'Wert') ?? ALL;
+  return grouped?.replace('Gruppiert', 'Wert') ?? nameOfAll(rows);
 };
 
 /**
@@ -50,7 +52,7 @@ export const screenTitle = (
   rows: readonly CollectionRow[],
 ): string => {
   const name = describedName({ ...config, search: '' }, fields, rows);
-  return name === ALL && config.search !== '' ? 'Auswertung' : name;
+  return config.search !== '' && name === nameOfAll(rows) ? 'Auswertung' : name;
 };
 
 /** What a saved report contains, in one line. */
@@ -60,6 +62,6 @@ export const contentsOf = (
   rows: readonly CollectionRow[],
 ): string => {
   const { narrowed, grouped } = phrasesOf(config, fields, rows);
-  const parts = narrowed.length > 0 ? narrowed : [ALL];
+  const parts = narrowed.length > 0 ? narrowed : [nameOfAll(rows)];
   return [...parts, ...(grouped ? [grouped.replace('Gruppiert', 'gruppiert')] : [])].join('; ');
 };

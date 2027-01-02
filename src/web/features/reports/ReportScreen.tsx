@@ -3,10 +3,13 @@ import { ColumnsIcon } from '@phosphor-icons/react/Columns';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
+import { kindsText } from '#shared/counts.ts';
+import type { Kind } from '#shared/products.ts';
 import type { FieldId, ReportConfig } from '#shared/report/config.ts';
 import { DEFAULT_COLUMNS } from '#shared/report/defaults.ts';
 import type { ReportField } from '#shared/report/field.ts';
 import { activeFilters, isUnfiltered } from '#shared/report/filter.ts';
+import { kindOf } from '#shared/report/kind.ts';
 import { type Group, type ReportResult, runReport } from '#shared/report/run.ts';
 import { isSame } from '#shared/report/same.ts';
 import { useCollection } from '../../app/queries.ts';
@@ -115,8 +118,11 @@ export const ReportScreen = ({ view }: { view: View }) => {
       />
     );
   } else {
-    const [level] = result.levels;
+    const { totals, levels } = result;
+    const [level] = levels;
     const isMultiple = level?.kind === 'options';
+    const kinds = kindsText(totals);
+    const single = `Einzelne ${totals.cards > 0 && totals.products > 0 ? 'Einträge' : kinds}`;
     const table = {
       result,
       sort: config.sort,
@@ -142,6 +148,7 @@ export const ReportScreen = ({ view }: { view: View }) => {
         )}
         {result.rows.length === 0 ? (
           <NoCards
+            kind={rows.some(({ product }) => product) ? kindOf(shown) : 'card'}
             onReset={() => change({ ...config, search: '', filters: opened.flatMap(({ filter }) => filter ?? []) })}
           />
         ) : (
@@ -157,8 +164,8 @@ export const ReportScreen = ({ view }: { view: View }) => {
                 title={`Nach ${level.label}`}
                 aside={
                   <span className={css.tools}>
-                    <Button kind="plain" onClick={() => open(openCards(view, name))}>
-                      Einzelne Karten
+                    <Button kind="plain" onClick={() => open(openCards(view, name, single))}>
+                      {single}
                     </Button>
                     {wide && columns}
                   </span>
@@ -169,12 +176,12 @@ export const ReportScreen = ({ view }: { view: View }) => {
                 </div>
                 {isMultiple && (
                   <p className={css.note}>
-                    Karten mit mehreren Werten zählen in jeder ihrer Gruppen, oben aber nur einmal.
+                    {`${kinds} mit mehreren Werten zählen in jeder ihrer Gruppen, oben aber nur einmal.`}
                   </p>
                 )}
               </Paper>
             ) : (
-              <Paper title="Karten" aside={<span className={css.tools}>{columns}</span>}>
+              <Paper title={kinds} aside={<span className={css.tools}>{columns}</span>}>
                 <div ref={setCards} className={css.cards}>
                   {wide ? <CardTable {...table} /> : <CardList result={result} />}
                 </div>
@@ -182,6 +189,7 @@ export const ReportScreen = ({ view }: { view: View }) => {
             )}
             <p className={css.source}>
               Cardmarket unterscheidet bei den Preisen weder den Zustand noch die westlichen Sprachen.
+              {totals.products > 0 && ' Bei Produkten gelten sie für versiegelte Ware.'}
             </p>
           </>
         )}
@@ -225,12 +233,12 @@ export const ReportScreen = ({ view }: { view: View }) => {
   );
 };
 
-/** Without the filter the report shows more cards than it was made for, so that must not go unnoticed. */
+/** Without the filter the report shows more than it was made for, so that must not go unnoticed. */
 const LostFilter = ({ onRemove }: { onRemove: () => void }) => (
   <div className={css.lost}>
     <p>
-      Ein Filter dieser Auswertung gilt nicht mehr, weil es die Angabe nicht mehr gibt. Es können deshalb mehr Karten
-      dabei sein als früher.
+      Ein Filter dieser Auswertung gilt nicht mehr, weil es die Angabe nicht mehr gibt. Es kann deshalb mehr dabei sein
+      als früher.
     </p>
     <Button kind="plain" onClick={onRemove}>
       Filter entfernen
@@ -238,11 +246,23 @@ const LostFilter = ({ onRemove }: { onRemove: () => void }) => (
   </div>
 );
 
-const NoCards = ({ onReset }: { onReset: () => void }) => (
+const NONE: Record<Kind | 'both', { title: string; text: string }> = {
+  card: {
+    title: 'Keine Karte passt',
+    text: 'Auf Suche und Filter dieser Auswertung passt keine Karte deiner Sammlung.',
+  },
+  product: {
+    title: 'Kein Produkt passt',
+    text: 'Auf Suche und Filter dieser Auswertung passt kein Produkt deiner Sammlung.',
+  },
+  both: { title: 'Nichts passt', text: 'Auf Suche und Filter dieser Auswertung passt nichts in deiner Sammlung.' },
+};
+
+/** `kind` is what could have been found, null for cards and products. */
+const NoCards = ({ kind, onReset }: { kind: Kind | null; onReset: () => void }) => (
   <EmptyState
+    {...NONE[kind ?? 'both']}
     icon={<MagnifyingGlassIcon size={40} />}
-    title="Keine Karte passt"
-    text="Auf Suche und Filter dieser Auswertung passt keine Karte deiner Sammlung."
     action={<Button onClick={onReset}>Filter zurücksetzen</Button>}
   />
 );

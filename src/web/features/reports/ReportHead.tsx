@@ -1,4 +1,4 @@
-import { cardsText, formatCount } from '#shared/counts.ts';
+import { formatCount, piecesText, unitsText } from '#shared/counts.ts';
 import { addDays, dayOf } from '#shared/days.ts';
 import { formatMoney } from '#shared/money.ts';
 import { type Totals, totalFields } from '#shared/report/field.ts';
@@ -15,29 +15,32 @@ import css from './ReportHead.module.css';
 import { ReportHistory } from './ReportHistory.tsx';
 
 /** What was paid and what became of it. Only cards with a purchase price say something about that. */
-const Purchase = ({ totals: { paid, paidPieces, gain, gainPieces, gainPercent } }: { totals: Totals }) => (
-  <>
-    <div>
-      <dt>Kaufpreis</dt>
-      <dd>
-        {formatMoney(paid!)}
-        <small>für {cardsText(paidPieces)}</small>
-      </dd>
-    </div>
-    {gain !== null && (
+const Purchase = ({ totals }: { totals: Totals }) => {
+  const { paid, paidPieces, gain, gainPieces, gainPercent } = totals;
+  return (
+    <>
       <div>
-        <dt>Gewinn</dt>
+        <dt>Kaufpreis</dt>
         <dd>
-          <span className={css.gain}>
-            <Change cents={gain} />
-            {gainPercent !== null && gain !== 0 && <span>{formatPercent(gainPercent / 100)}</span>}
-          </span>
-          <small>bei {cardsText(gainPieces)}</small>
+          {formatMoney(paid!)}
+          <small>für {unitsText(paidPieces, totals)}</small>
         </dd>
       </div>
-    )}
-  </>
-);
+      {gain !== null && (
+        <div>
+          <dt>Gewinn</dt>
+          <dd>
+            <span className={css.gain}>
+              <Change cents={gain} />
+              {gainPercent !== null && gain !== 0 && <span>{formatPercent(gainPercent / 100)}</span>}
+            </span>
+            <small>bei {unitsText(gainPieces, totals)}</small>
+          </dd>
+        </div>
+      )}
+    </>
+  );
+};
 
 export interface ReportHeadProps {
   /** What the report is called, for screen readers. */
@@ -61,7 +64,7 @@ export const ReportHead = ({ name, result: { totals, columns }, ids, onWithoutPr
         <div className={css.figures}>
           <HeroAmount cents={totals.value} />
           <p className={css.count}>
-            {cardsText(totals.pieces)}
+            {piecesText(totals)}
             {totals.withoutPrice > 0 && (
               <>
                 ,{' '}

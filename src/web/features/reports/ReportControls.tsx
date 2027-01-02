@@ -2,10 +2,11 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass';
 import { SortAscendingIcon } from '@phosphor-icons/react/SortAscending';
 import { SortDescendingIcon } from '@phosphor-icons/react/SortDescending';
 import { StackIcon } from '@phosphor-icons/react/Stack';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CollectionRow } from '#shared/card.ts';
 import type { FieldId, ReportConfig } from '#shared/report/config.ts';
+import { KIND_FIELD } from '#shared/report/kind.ts';
 import { useWide } from '../../app/screen.ts';
 import { Chip } from '../../ui/Chip.tsx';
 import { FilterBar } from '../filter/FilterBar.tsx';
@@ -24,6 +25,7 @@ export interface ReportControlsProps {
 }
 
 const QUICK: readonly FieldId[] = ['lang', 'set', 'rarity', 'condition', 'price'];
+const WITH_KIND = [KIND_FIELD, ...QUICK];
 
 /** Everything that decides what the report shows, always in reach: search, grouping, order and filters. */
 export const ReportControls = ({ rows, config, onChange, onFilter, onGroup, onSort }: ReportControlsProps) => {
@@ -32,6 +34,7 @@ export const ReportControls = ({ rows, config, onChange, onFilter, onGroup, onSo
   const [isSearching, setSearching] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const hasSearch = wide || isSearching || config.search !== '';
+  const hasProducts = useMemo(() => rows.some(({ product }) => product), [rows]);
 
   const labelOf = (id: FieldId) => fields.find((entry) => entry.id === id)?.label ?? [];
   const levels = config.groupBy.flatMap(labelOf);
@@ -52,7 +55,13 @@ export const ReportControls = ({ rows, config, onChange, onFilter, onGroup, onSo
       {hasSearch && (
         <ReportSearch ref={field} value={config.search} onChange={(text) => onChange({ ...config, search: text })} />
       )}
-      <FilterBar rows={rows} config={config} onChange={onChange} onOpen={onFilter} quick={QUICK}>
+      <FilterBar
+        rows={rows}
+        config={config}
+        onChange={onChange}
+        onOpen={onFilter}
+        quick={hasProducts ? WITH_KIND : QUICK}
+      >
         {!wide && (
           <Chip icon={<MagnifyingGlassIcon size={16} weight="bold" aria-hidden />} onClick={search}>
             <span className="visually-hidden">Suchen</span>
