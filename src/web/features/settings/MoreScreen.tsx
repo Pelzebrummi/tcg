@@ -1,5 +1,6 @@
 import { BookOpenIcon } from '@phosphor-icons/react/BookOpen';
 import { DatabaseIcon } from '@phosphor-icons/react/Database';
+import { DeviceMobileIcon } from '@phosphor-icons/react/DeviceMobile';
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/SlidersHorizontal';
 import { UserCircleIcon } from '@phosphor-icons/react/UserCircle';
 import { WarningIcon } from '@phosphor-icons/react/Warning';
@@ -7,6 +8,7 @@ import type { Status } from '#shared/api.ts';
 import { CONDITION_NAMES } from '#shared/conditions.ts';
 import type { GameMeta } from '#shared/game.ts';
 import { useAction } from '../../app/action.ts';
+import { connectPhone, hasLauncher } from '../../app/launcher.ts';
 import { useBootstrap } from '../../app/queries.ts';
 import { useSheet } from '../../app/router.ts';
 import { useStore } from '../../app/store.ts';
@@ -84,6 +86,14 @@ export default function MoreScreen() {
             detail={`Neue Karten in ${CONDITION_NAMES[settings.defaultCondition]}, Abschläge ${settings.factors.on ? 'an' : 'aus'}`}
             to="/mehr/einstellungen"
           />
+          {hasLauncher() && (
+            <Row
+              leading={<DeviceMobileIcon size={24} aria-hidden />}
+              title="Handy verbinden"
+              detail="Kartei im WLAN mit dem Handy öffnen"
+              onClick={connectPhone}
+            />
+          )}
           <Row
             leading={<UserCircleIcon size={24} aria-hidden />}
             title="Konto"

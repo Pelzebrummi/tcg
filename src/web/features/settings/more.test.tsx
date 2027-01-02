@@ -1,7 +1,7 @@
 import { dehydrate } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Status } from '#shared/api.ts';
 import { addDays, dayOf } from '#shared/days.ts';
 import { persister, queryClient } from '../../app/queries.ts';
@@ -59,6 +59,20 @@ test('says what every area is about right now', async () => {
   await queryClient.invalidateQueries({ queryKey: ['status'] });
   show(<MoreScreen />);
   expect(await screen.findByText('1 Hinweis')).toBeTruthy();
+});
+
+test('leads to the code for the phone, but only in the Windows program', async () => {
+  fakeServer({ 'GET /api/status': status });
+  const first = show(<MoreScreen />);
+  expect(screen.queryByText('Handy verbinden')).toBeNull();
+  first.unmount();
+
+  const postMessage = vi.fn();
+  vi.stubGlobal('chrome', { webview: { postMessage } });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  show(<MoreScreen />);
+  await userEvent.setup().click(screen.getByRole('button', { name: /Handy verbinden/ }));
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith('phone');
 });
 
 const signOut = async () => {
