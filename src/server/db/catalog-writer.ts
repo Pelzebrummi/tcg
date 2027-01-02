@@ -1,12 +1,15 @@
 import { gzipSync } from 'node:zlib';
 import type { CatalogWriter, PriceRef } from '#games/types.ts';
+import { productSort } from '#shared/products.ts';
 import { fold, numberSort, shortNumber } from '#shared/text.ts';
 import { shortTerms } from '../catalog/words.ts';
 import type { Db } from './open.ts';
 
 export interface ImportStats {
   sets: number;
+  /** Cards. Products are counted apart from them. */
   prints: number;
+  products: number;
   variants: number;
   priced: number;
 }
@@ -16,9 +19,16 @@ export class ImportRefused extends Error {}
 /** What a module may call a picture. The name becomes part of an address and of a path. */
 export const IMAGE_NAME = /^[A-Za-z0-9_-]{1,100}$/;
 
-/** Current number of prints of a game. */
-export const countPrints = (db: Db, game: string): number =>
-  db.prepare('SELECT coalesce(sum(prints), 0) FROM card_set WHERE game = ?').pluck().get(game) as number;
+const countOf =
+  (column: 'prints' | 'products') =>
+  (db: Db, game: string): number =>
+    db.prepare(`SELECT coalesce(sum(${column}), 0) FROM card_set WHERE game = ?`).pluck().get(game) as number;
+
+/** Current number of cards of a game. */
+export const countPrints = countOf('prints');
+
+/** Current number of sealed products of a game. */
+export const countProducts = countOf('products');
 
 /** Key under which previousPrices() lists a variant. */
 export const priceKey = (printKey: string, variantKey: string): string => `${printKey}|${variantKey}`;
@@ -76,8 +86,8 @@ export const importCatalog = async (
   minPrints: number,
   load: (out: CatalogWriter) => Promise<void>,
 ): Promise<ImportStats> => {
-  const before = countPrints(db, game);
-  const stats: ImportStats = { sets: 0, prints: 0, variants: 0, priced: 0 };
+  const before = { prints: countPrints(db, game), products: countProducts(db, game) };
+  const stats: ImportStats = { sets: 0, prints: 0, products: 0, variants: 0, priced: 0 };
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -94,9 +104,9 @@ export const importCatalog = async (
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const addPrint = db.prepare(
-      `INSERT INTO print (key, game, set_id, langs, name, name_alt, number, number_short, number_sort, rarity,
+      `INSERT INTO print (key, game, set_id, product, langs, name, name_alt, number, number_short, number_sort, rarity,
          rarity_rank, category, artist, image, attrs, card_group, refs, reprint)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const addVariant = db.prepare(
       `INSERT INTO variant (print_id, position, key, label, finish, edition, stamp, tell, image, foil, is_default,
@@ -108,7 +118,7 @@ export const importCatalog = async (
     const addText = db.prepare('INSERT OR REPLACE INTO card_text VALUES (?, ?)');
     const addMoved = db.prepare('INSERT OR REPLACE INTO moved VALUES (?, ?, ?)');
 
-    const sets = new Map<string, { id: number; code: string; prints: number }>();
+    const sets = new Map<string, { id: number; code: string; prints: number; products: number }>();
     const setOf = (key: string) => {
       const set = sets.get(key);
       if (!set) throw new Error(`Set ${key} was not written before its prints`);
@@ -131,7 +141,7 @@ export const importCatalog = async (
           s.series ?? null,
           s.released ?? null,
         );
-        sets.set(s.key, { id: Number(lastInsertRowid), code: s.code ?? '', prints: 0 });
+        sets.set(s.key, { id: Number(lastInsertRowid), code: s.code ?? '', prints: 0, products: 0 });
         stats.sets++;
       },
       print: (p) => {
@@ -152,12 +162,13 @@ export const importCatalog = async (
             own(p.key),
             game,
             set.id,
+            p.product ?? null,
             p.langs.join(','),
             p.name,
             nameAlt,
             p.number ?? null,
             p.number ? shortNumber(p.number) : null,
-            numberSort(p.number ? behindCode(p.number, set.code) : null),
+            p.product ? productSort(p.product) : numberSort(p.number ? behindCode(p.number, set.code) : null),
             p.rarity ?? null,
             p.rarityRank ?? 0,
             p.category ?? null,
@@ -201,8 +212,9 @@ export const importCatalog = async (
           stats.variants++;
           if (v.price?.cardmarket || v.price?.tcgplayer) stats.priced++;
         });
-        set.prints++;
-        stats.prints++;
+        const kind = p.product ? 'products' : 'prints';
+        set[kind]++;
+        stats[kind]++;
       },
       text: (setKey, cards) => {
         addText.run(setOf(setKey).id, gzipSync(JSON.stringify(cards)));
@@ -215,11 +227,15 @@ export const importCatalog = async (
     if (stats.prints < minPrints) {
       throw new ImportRefused(`Der Katalog enthält nur ${stats.prints} Karten, erwartet sind mindestens ${minPrints}.`);
     }
-    if (stats.prints < before * 0.8) {
-      throw new ImportRefused(`Der neue Katalog hat nur ${stats.prints} statt bisher ${before} Karten.`);
+    for (const [kind, name] of [
+      ['prints', 'Karten'],
+      ['products', 'Produkte'],
+    ] as const) {
+      if (stats[kind] >= before[kind] * 0.8) continue;
+      throw new ImportRefused(`Der neue Katalog hat nur ${stats[kind]} statt bisher ${before[kind]} ${name}.`);
     }
-    const setPrints = db.prepare('UPDATE card_set SET prints = ? WHERE id = ?');
-    for (const set of sets.values()) setPrints.run(set.prints, set.id);
+    const setCounts = db.prepare('UPDATE card_set SET prints = ?, products = ? WHERE id = ?');
+    for (const set of sets.values()) setCounts.run(set.prints, set.products, set.id);
     // Tells readers that the cards have changed and not only the prices.
     db.exec(`INSERT INTO meta VALUES ('cards-revision', 1) ON CONFLICT (key) DO UPDATE SET value = value + 1`);
     db.exec('COMMIT');

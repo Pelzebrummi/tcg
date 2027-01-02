@@ -1,6 +1,7 @@
 import type { CardText } from '#shared/card.ts';
 import type { Day } from '#shared/days.ts';
 import type { AttrValue, GameMeta } from '#shared/game.ts';
+import type { ProductType } from '#shared/products.ts';
 
 /**
  * One trading card game. A new game is a new folder in src/games with a module like this one,
@@ -34,7 +35,7 @@ export interface CatalogSource {
    * the update. Files with own corrections belong to it, for example as a checksum.
    */
   revision: number | string;
-  /** An import with fewer prints is broken and gets refused. */
+  /** An import with fewer cards is broken and gets refused. Products do not count. */
   minPrints: number;
   /** Cheap request that changes whenever the source has something new. */
   version(io: SourceIo): Promise<string>;
@@ -80,10 +81,13 @@ export interface SetInput {
   released?: Day | null;
 }
 
+/** A card of a set, or a sealed product that belongs to it. */
 export interface PrintInput {
   /** `<game>/<path of the set>/<card>`. Must never change for a printed card, because the collection refers to it. */
   key: string;
   setKey: string;
+  /** Kind of a sealed product such as a booster box. Left out for a card. A product has neither number nor rarity. */
+  product?: ProductType | null;
   /** All languages this print exists in. The first one is its main language. */
   langs: string[];
   name: string;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { CatalogSource } from '#games/types.ts';
 import { countPrints } from '../db/catalog-writer.ts';
-import { pokemonSample } from '../testing.ts';
+import { pokemonProducts, pokemonSample } from '../testing.ts';
 import { runCatalog } from './catalog.ts';
 import { readCatalogInfo } from './info.ts';
 import { sampleGame, type TestWork, testWork } from './testing.ts';
@@ -43,6 +43,14 @@ test('imports a new version and remembers version, day and notes', async () => {
     checked: '2026-12-20',
     notes: ['Unbekannte Edition 6899.'],
   });
+});
+
+test('says how many products came along', async () => {
+  load = async (_io, out) => {
+    await pokemonSample(out);
+    await pokemonProducts(out);
+  };
+  expect((await runCatalog(work)).message).toBe('6 Karten und 3 Produkte aus 4 Sets übernommen.');
 });
 
 test('leaves an unchanged version alone and only notes that it was checked', async () => {
