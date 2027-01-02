@@ -37,11 +37,20 @@ export interface FieldSection {
 export type FieldUse = keyof ReportField['can'];
 
 const SECTIONS: [title: string, ids: FieldId[]][] = [
-  ['Karte', ['game', 'lang', 'set', 'series', 'name', 'number', 'rarity', 'category', 'artist', 'released']],
+  [
+    'Karte',
+    [
+      ...['game', 'kind', 'product', 'lang', 'set', 'series', 'name', 'number'],
+      ...['rarity', 'category', 'artist', 'released'],
+    ],
+  ],
   ['Dein Exemplar', ['variant', 'finish', 'edition', 'condition', 'grading', 'location', 'quantity', 'photo', 'note']],
   ['Wert', ['price', 'value', 'change30', 'change7', 'ownPrice', 'priceOrigin', 'priceFlag', 'priceDay']],
   ['Kauf', ['paid', 'paidTotal', 'gain', 'gainPercent', 'paidOn', 'paidYear', 'addedAt', 'addedYear']],
 ];
+
+/** Left out for every purpose as long as they say the same about everything: whoever has only cards never sees them. */
+const ABOUT_PRODUCTS: FieldId[] = ['kind', 'product'];
 
 /** Whether the field tells the cards of the collection apart at all. */
 const tellsApart = (field: ReportField, rows: readonly CollectionRow[]): boolean => {
@@ -55,7 +64,7 @@ const tellsApart = (field: ReportField, rows: readonly CollectionRow[]): boolean
 
 /**
  * The fields for one purpose in a sensible order, with the ones of each game under its name. For filters only those
- * that make a difference in this collection.
+ * that make a difference in this collection, for other purposes that holds only for the ones about products.
  */
 export const fieldSections = (
   fields: readonly ReportField[],
@@ -69,7 +78,8 @@ export const fieldSections = (
   const isOffered = (field: ReportField) =>
     field.can[use] &&
     (chosen.includes(field.id) ||
-      ((field.game === null || present.has(field.game)) && (use !== 'filter' || tellsApart(field, rows))));
+      ((field.game === null || present.has(field.game)) &&
+        ((use !== 'filter' && !ABOUT_PRODUCTS.includes(field.id)) || tellsApart(field, rows))));
   const byId = new Map(fields.map((field) => [field.id, field]));
   const sections = SECTIONS.map(([title, ids]) => ({ title, fields: ids.flatMap((id) => byId.get(id) ?? []) }));
   const facets = [

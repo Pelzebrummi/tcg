@@ -1,5 +1,5 @@
 import type { CollectionRow } from '#shared/card.ts';
-import { cardsText, formatCount } from '#shared/counts.ts';
+import { formatCount, kindsText, piecesText } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import { totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
@@ -40,10 +40,10 @@ export const writeCards = (paper: Paper, { rows, groups, totals, columns }: Repo
   /** Number and value stand beside the name of a group. Any other sum needs a line below its cards. */
   const hasSums = groups.length > 0 && totalFields(columns).length > 0;
 
-  const figuresOf = ({ totals: { pieces, value, withoutPrice } }: Group): string => {
-    if (value === null) return `${cardsText(pieces)}, kein Preis`;
+  const figuresOf = ({ totals: { value, withoutPrice, ...pieces } }: Group): string => {
+    if (value === null) return `${piecesText(pieces)}, kein Preis`;
     const missing = withoutPrice > 0 ? `, davon ${formatCount(withoutPrice)} ohne Preis` : '';
-    return `${cardsText(pieces)}${missing}, ${formatMoney(value)}`;
+    return `${piecesText(pieces)}${missing}, ${formatMoney(value)}`;
   };
   const figureStyle = (depth: number): Style => ({ ...NAMES[depth]!, size: Math.min(NAMES[depth]!.size, 11) });
   const nameLines = ({ group, depth }: Heading): string[] => {
@@ -101,7 +101,7 @@ export const writeCards = (paper: Paper, { rows, groups, totals, columns }: Repo
   };
 
   const first = heightWith(firstHeadings(groups), table.prepare(rows[0]!).needed);
-  writeHeading(paper, 'Karten', 40 + first);
+  writeHeading(paper, kindsText(totals), 40 + first);
   writeHead();
   paper.repeat = writeHead;
   if (groups.length === 0) rows.forEach(writeRow);

@@ -28,11 +28,30 @@ export const PRODUCT_NAMES: Record<ProductType, string> = {
 
 export const isProductType = (value: unknown): value is ProductType => PRODUCTS.includes(value as ProductType);
 
+const WORDS: Record<ProductType, string[]> = {
+  display: ['Display', 'Booster Box', 'Boosterbox'],
+  booster: ['Booster Pack', 'Boosterpack'],
+  bundle: ['Booster Bundle', 'Boosterbundle'],
+  etb: ['ETB', 'TTB', 'Elite Trainer Box', 'Top-Trainer-Box', 'Trainerbox'],
+  blister: ['Blister'],
+  tin: ['Tin-Box'],
+  box: ['Box', 'Kollektion'],
+  deck: ['Deck'],
+  case: ['Case'],
+  other: [],
+};
+
+/** What people call such a product, whatever language its name is in. Belongs into PrintInput.aka. */
+export const searchWords = (type: ProductType): string[] => WORDS[type];
+
 /**
  * Takes the place of the number when sorting. Larger than every numberSort of a printed number, and with last digits
  * that none of them has, so that nobody who types a number finds a box.
  */
 export const productSort = (type: ProductType): number => 1e13 + 70 + PRODUCTS.indexOf(type);
+
+/** The two things a collection is made of. */
+export type Kind = 'card' | 'product';
 
 /** What to call it in a sentence. Facts stored before there were products have no type. */
 export const kindWord = ({ product }: { product?: ProductType | null }): 'Karte' | 'Produkt' =>

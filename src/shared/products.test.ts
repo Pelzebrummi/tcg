@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { ALL_CONDITIONS, CONDITIONS, conditionsFor, conditionText, DEFAULT_FACTORS } from './conditions.ts';
-import { piecesText, productsText } from './counts.ts';
-import { isProductType, kindWord, PRODUCT_NAMES, PRODUCTS, productSort } from './products.ts';
+import { kindsText, piecesText, productsText, unitsText, unitWord } from './counts.ts';
+import { isProductType, kindWord, PRODUCT_NAMES, PRODUCTS, productSort, searchWords } from './products.ts';
 import { numberSort } from './text.ts';
 import { hasMarketPrice, shareOf } from './valuation.ts';
 
@@ -32,6 +32,11 @@ describe('products', () => {
     expect(kindWord({ product: null })).toBe('Karte');
     expect(kindWord({})).toBe('Karte');
   });
+  test('are known by the words people use', () => {
+    expect(searchWords('etb')).toEqual(expect.arrayContaining(['ETB', 'TTB', 'Trainerbox']));
+    expect(searchWords('display')).toContain('Booster Box');
+    expect(searchWords('other')).toEqual([]);
+  });
 });
 
 describe('counts', () => {
@@ -42,6 +47,18 @@ describe('counts', () => {
     expect(piecesText({ cards: 7, products: 0 })).toBe('7 Karten');
     expect(piecesText({ cards: 0, products: 0 })).toBe('0 Karten');
     expect(productsText(1)).toBe('1 Produkt');
+  });
+  test('a part of them is counted in pieces as soon as it can be both', () => {
+    expect(unitsText(1234, { products: 0 })).toBe('1.234 Karten');
+    expect(unitsText(1, { products: 0 })).toBe('1 Karte');
+    expect(unitsText(15, { products: 3 })).toBe('15 Stück');
+    expect([0, 3].map((products) => unitWord({ products }))).toEqual(['Karten', 'Stück']);
+  });
+  test('a heading names what is there', () => {
+    expect(kindsText({ cards: 12, products: 3 })).toBe('Karten und Produkte');
+    expect(kindsText({ cards: 0, products: 1 })).toBe('Produkte');
+    expect(kindsText({ cards: 1, products: 0 })).toBe('Karten');
+    expect(kindsText({ cards: 0, products: 0 })).toBe('Karten');
   });
 });
 

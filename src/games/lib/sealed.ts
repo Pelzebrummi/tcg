@@ -45,22 +45,6 @@ export const productType = (category: string, name: string): ProductType | null 
   return type;
 };
 
-const WORDS: Record<ProductType, string[]> = {
-  display: ['Display', 'Booster Box', 'Boosterbox'],
-  booster: ['Booster Pack', 'Boosterpack'],
-  bundle: ['Booster Bundle', 'Boosterbundle'],
-  etb: ['ETB', 'TTB', 'Elite Trainer Box', 'Top-Trainer-Box', 'Trainerbox'],
-  blister: ['Blister'],
-  tin: ['Tin-Box'],
-  box: ['Box', 'Kollektion'],
-  deck: ['Deck'],
-  case: ['Case'],
-  other: [],
-};
-
-/** What people call such a product, whatever language its name is in. Belongs into PrintInput.aka. */
-export const searchWords = (type: ProductType): string[] => WORDS[type];
-
 /** The only variant of a product. Its conditions are what tells pieces apart. */
 export const productVariant = (type: ProductType, price: PriceRef): VariantInput => ({
   key: 'product',

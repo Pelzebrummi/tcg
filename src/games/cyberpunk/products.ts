@@ -1,5 +1,6 @@
+import { searchWords } from '#shared/products.ts';
 import type { SealedProduct } from '../lib/cardmarket.ts';
-import { pairOffers, productType, productVariant, searchWords } from '../lib/sealed.ts';
+import { pairOffers, productType, productVariant } from '../lib/sealed.ts';
 import type { TcgProduct } from '../lib/tcgcsv.ts';
 import type { CatalogWriter, SetInput } from '../types.ts';
 import overrideFile from './overrides.json' with { type: 'json' };

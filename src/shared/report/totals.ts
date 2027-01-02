@@ -1,5 +1,6 @@
 import type { CollectionRow } from '../card.ts';
 import { formatMoney } from '../money.ts';
+import type { Kind } from '../products.ts';
 import type { Totals } from './field.ts';
 
 /** Collects an amount and the number of pieces it is known for. */
@@ -16,6 +17,7 @@ class Sum {
 /** Figures of some rows, each of which must appear only once. */
 export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
   let pieces = 0;
+  let products = 0;
   let estimated = 0;
   let gainPaid = 0;
   const value = new Sum();
@@ -24,10 +26,11 @@ export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
   const change7 = new Sum();
   const change30 = new Sum();
   // Two levels instead of joined keys, because this runs for every group.
-  const cards = new Map<string, Set<string>>();
+  const different = new Map<string, Set<string>>();
   for (const row of rows) {
     const { quantity, price } = row;
     pieces += quantity;
+    if (row.product) products += quantity;
     value.add(price.value, quantity);
     paid.add(row.paid, quantity);
     change7.add(row.change7, quantity);
@@ -39,16 +42,18 @@ export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
         gainPaid += row.paid * quantity;
       }
     }
-    const prints = cards.get(row.lang);
+    const prints = different.get(row.lang);
     if (prints) prints.add(row.printKey);
-    else cards.set(row.lang, new Set([row.printKey]));
+    else different.set(row.lang, new Set([row.printKey]));
   }
   let distinct = 0;
-  for (const prints of cards.values()) distinct += prints.size;
+  for (const prints of different.values()) distinct += prints.size;
   const known = (sum: Sum) => (sum.pieces === 0 && pieces > 0 ? null : sum.amount);
   return {
     pieces,
-    cards: distinct,
+    cards: pieces - products,
+    products,
+    distinct,
     value: known(value),
     withoutPrice: pieces - value.pieces,
     estimated,
@@ -61,6 +66,12 @@ export const totalsOf = (rows: readonly CollectionRow[]): Totals => {
     change30: known(change30),
   };
 };
+
+/** The same figures for the cards and for the sealed products among the rows. */
+export const totalsByKind = (rows: readonly CollectionRow[]): Record<Kind, Totals> => ({
+  card: totalsOf(rows.filter(({ product }) => !product)),
+  product: totalsOf(rows.filter(({ product }) => product)),
+});
 
 /** Says beside the large total of the overview and of a report how much of it is estimated. */
 export const estimateText = ({ estimated, value }: Totals): string | null => {

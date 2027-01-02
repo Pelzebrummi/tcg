@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Filter, ReportConfig } from './config.ts';
 import { describeReport } from './describe.ts';
 import { reportFields } from './fields.ts';
-import { SAMPLE_GAMES, sampleRow } from './sample.ts';
+import { SAMPLE_GAMES, sampleProduct, sampleRow } from './sample.ts';
 
 const fields = reportFields(SAMPLE_GAMES);
 const base: ReportConfig = { search: '', filters: [], groupBy: [], sort: [], columns: [] };
@@ -46,6 +46,25 @@ describe('describeReport', () => {
       { field: 'price', op: 'range', min: null, max: null },
     ];
     expect(phrases({ filters, groupBy: ['gone'], sort: [{ field: 'gone', dir: 'asc' }], search: '  ' })).toEqual([]);
+  });
+  describe('with products', () => {
+    const mixed = (filter: Filter, all = [...rows, sampleProduct()]) =>
+      describeReport({ ...base, filters: [filter] }, fields, all).map(({ text }) => text);
+    test.each<[string, Filter]>([
+      ['Nur Karten', { field: 'kind', op: 'in', values: ['card'] }],
+      ['Nur Produkte', { field: 'kind', op: 'in', values: ['product'] }],
+      ['Ohne Produkte', { field: 'kind', op: 'notIn', values: ['product'] }],
+      ['Produktart: Top-Trainer-Box, Tin', { field: 'product', op: 'in', values: ['etb', 'tin'] }],
+      ['Zustand: Versiegelt', { field: 'condition', op: 'in', values: ['SEALED'] }],
+    ])('%s', (text, filter) => expect(mixed(filter)).toEqual([text]));
+    test('who has no product never reads that only cards are meant', () => {
+      for (const filter of [
+        { field: 'kind', op: 'in', values: ['card'] },
+        { field: 'kind', op: 'notIn', values: ['product'] },
+      ] satisfies Filter[])
+        expect(mixed(filter, rows)).toEqual([]);
+      expect(mixed({ field: 'kind', op: 'in', values: ['product'] }, rows)).toEqual(['Nur Produkte']);
+    });
   });
   test('a set without any card left has no name, and its key would say nothing', () => {
     const filters: Filter[] = [{ field: 'set', op: 'in', values: ['cyberpunk/group-24845'] }];

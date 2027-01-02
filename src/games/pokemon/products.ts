@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { addDays, type Day } from '#shared/days.ts';
+import { searchWords } from '#shared/products.ts';
 import { fold } from '#shared/text.ts';
 import { cardmarketSealed, type SealedProduct } from '../lib/cardmarket.ts';
-import { pairOffers, productVariant, searchWords } from '../lib/sealed.ts';
+import { pairOffers, productVariant } from '../lib/sealed.ts';
 import { type TcgGroup, type TcgItem, tcgcsvClient } from '../lib/tcgcsv.ts';
 import type { CatalogWriter, PrintInput, SetInput, SourceIo } from '../types.ts';
 import tableFile from './expansions.json' with { type: 'json' };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { ProductType } from '#shared/products.ts';
-import { pairOffers, productType, searchWords } from './sealed.ts';
+import { pairOffers, productType } from './sealed.ts';
 
 describe('the kind of a product', () => {
   test.each<[category: string, name: string, type: ProductType | null]>([
@@ -52,12 +52,6 @@ describe('the kind of a product', () => {
     ['CPK Set', 'Welcome to Night City Full Set', null],
   ])('%s, %s: %s', (category, name, type) => {
     expect(productType(category, name)).toBe(type);
-  });
-
-  test('brings the words people use for it', () => {
-    expect(searchWords('etb')).toEqual(expect.arrayContaining(['ETB', 'TTB', 'Trainerbox']));
-    expect(searchWords('display')).toContain('Booster Box');
-    expect(searchWords('other')).toEqual([]);
   });
 });
 

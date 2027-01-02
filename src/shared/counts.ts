@@ -16,3 +16,14 @@ export const piecesText = ({ cards, products }: { cards: number; products: numbe
     : cards === 0
       ? productsText(products)
       : `${cardsText(cards)} und ${productsText(products)}`;
+
+/** What is counted: cards, or pieces as soon as a product can be among them. */
+export const unitWord = ({ products }: { products: number }): string => (products === 0 ? 'Karten' : 'Stück');
+
+/** Counts a part of `all`: "12 Karten", or "15 Stück" as soon as a product can be among them. */
+export const unitsText = (count: number, all: { products: number }): string =>
+  all.products === 0 ? cardsText(count) : `${whole.format(count)} Stück`;
+
+/** What to call a list: "Karten", "Produkte" or "Karten und Produkte". */
+export const kindsText = ({ cards, products }: { cards: number; products: number }): string =>
+  products === 0 ? 'Karten' : cards === 0 ? 'Produkte' : 'Karten und Produkte';

@@ -86,7 +86,7 @@ test('a report is saved as a table for Excel and as a document to print', async 
 test('an own report keeps its name and its filters and is there again after a restart', async ({ open, person }) => {
   await cards(person);
   const page = await open('/auswertung');
-  await page.getByRole('link', { name: /^Karten ab 50 €/ }).click();
+  await page.getByRole('link', { name: /^Ab 50 €/ }).click();
   await expect(page.getByText('250,00 €').first()).toBeVisible();
   const more = page.getByRole('button', { name: 'Speichern und teilen' });
   if (await more.isVisible()) await more.click();

@@ -1,4 +1,4 @@
-import { formatCount } from '#shared/counts.ts';
+import { formatCount, kindsText, unitWord } from '#shared/counts.ts';
 import { formatMoney } from '#shared/money.ts';
 import { type TotalField, totalFields } from '#shared/report/field.ts';
 import type { Group, ReportResult } from '#shared/report/run.ts';
@@ -78,7 +78,7 @@ export type Places = ReadonlyMap<Group, { page: number; name: string }>;
 /** All groups with their figures. The returned function adds the pages of the cards once they are known. */
 export const writeOverview = (paper: Paper, report: ReportResult): ((places: Places) => void) => {
   const { type, left, right, doc } = paper;
-  const { groups, levels } = report;
+  const { groups, levels, totals } = report;
   const longest = Math.max(
     ...everyGroup(groups).map(
       ({ group: { label, rows }, depth }) => depth * INDENT + type.width(label, NAMES[depth]!, rows[0]!.lang),
@@ -101,7 +101,7 @@ export const writeOverview = (paper: Paper, report: ReportResult): ((places: Pla
 
   const head = () => {
     const y = paper.y + ascent(STYLES.small);
-    paper.writeLeftOf('Karten', right - piecesEnd, y, STYLES.small);
+    paper.writeLeftOf(unitWord(totals), right - piecesEnd, y, STYLES.small);
     for (const { field, end } of sums) paper.writeLeftOf(field.label, right - end, y, STYLES.small);
     paper.writeLeftOf('Wert', right - ENDS.value, y, STYLES.small);
     paper.writeLeftOf('Anteil am Gesamtwert', right - ENDS.share, y, STYLES.small);
@@ -144,7 +144,7 @@ export const writeOverview = (paper: Paper, report: ReportResult): ((places: Pla
   if (levels.some(({ kind }) => kind === 'options')) {
     paper.y += 4;
     paper.flow(
-      'Karten mit mehreren Angaben stehen in mehreren Gruppen. Im Gesamtwert zählen sie einmal.',
+      `${kindsText(totals)} mit mehreren Angaben stehen in mehreren Gruppen. Im Gesamtwert zählen sie einmal.`,
       STYLES.small,
     );
   }

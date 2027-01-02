@@ -6,7 +6,7 @@ import type { CollectionRow } from '#shared/card.ts';
 import type { ReportConfig } from '#shared/report/config.ts';
 import { defaultConfig } from '#shared/report/defaults.ts';
 import { reportFields } from '#shared/report/fields.ts';
-import { SAMPLE_DAY, SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, SAMPLE_GAMES, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { useSheet } from '../../app/router.ts';
 import { fakeServer, show } from '../../testing.tsx';
 import { FilterBar } from './FilterBar.tsx';
@@ -153,6 +153,18 @@ test('fields that cannot tell the cards apart are left out unless they are set',
       .map(({ id }) => id)
       .sort(),
   );
+});
+
+test('nobody is asked about products before there is one', () => {
+  const fields = reportFields(SAMPLE_GAMES);
+  const ids = (use: 'filter' | 'group' | 'column', of = rows) =>
+    fieldSections(fields, use, of, {}).flatMap((section) => section.fields.map(({ id }) => id));
+  const mixed = [...rows, sampleProduct({ id: 90 }), sampleProduct({ id: 91, product: 'tin' })];
+  for (const use of ['filter', 'group', 'column'] as const) {
+    expect(ids(use)).not.toContain('kind');
+    expect(ids(use)).not.toContain('product');
+    expect(ids(use, mixed)).toEqual(expect.arrayContaining(['kind', 'product']));
+  }
 });
 
 test('a changed filter keeps its place, and only pieces are counted', () => {

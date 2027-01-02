@@ -1,5 +1,6 @@
 import type { CollectionRow } from '../card.ts';
 import { addDays, type Day, dayOf } from '../days.ts';
+import { searchWords } from '../products.ts';
 import { fold, shortNumber } from '../text.ts';
 import type { FieldId, Filter, ReportConfig } from './config.ts';
 import { FILTER_OPS, NONE, type ReportField } from './field.ts';
@@ -103,6 +104,7 @@ const searchTest = (search: string): Test | null => {
       const parts = [name, nameAlt, joined(name), nameAlt && joined(nameAlt), set.name, set.nameAlt, set.code, number];
       parts.push(number && shortNumber(number), row.rarity, row.variant, row.artist, row.location, row.note);
       parts.push(row.grader, row.grade);
+      if (row.product) parts.push(...searchWords(row.product));
       text = parts.map((part) => (part ? foldOnce(part) : '')).join('|');
       haystacks.set(row, text);
     }

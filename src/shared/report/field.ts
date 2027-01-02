@@ -8,8 +8,11 @@ export const NONE = '';
 /** Figures of a set of rows. An amount is null when there are pieces, but none of them has the figure. */
 export interface Totals {
   pieces: number;
-  /** Distinct cards: the same print in two variants or conditions counts once, in two languages twice. */
+  /** The pieces that are cards, and those that are sealed products. */
   cards: number;
+  products: number;
+  /** Different ones: the same print in two variants or conditions counts once, in two languages twice. */
+  distinct: number;
   /** Covers all pieces except `withoutPrice`. */
   value: number | null;
   /** Pieces without a price. Never part of `value`, so always show them next to it. */
@@ -61,6 +64,8 @@ interface ListField extends FieldBase {
   order?: (value: string, row: CollectionRow) => number;
   /** Tells apart values that happen to have the same label, most helpful first. */
   details?: (row: CollectionRow) => (string | null)[];
+  /** Its values say what they are without the name of the field: "Nur Produkte". */
+  speaks?: boolean;
 }
 
 export interface TextField extends ListField {
