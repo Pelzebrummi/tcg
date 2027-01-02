@@ -3,6 +3,7 @@ import type { CardCondition, Condition } from './conditions.ts';
 import type { Day } from './days.ts';
 import type { GameMeta } from './game.ts';
 import type { Cents } from './money.ts';
+import type { ProductType } from './products.ts';
 import type { ReportConfig } from './report/config.ts';
 
 /** Body of every answer that is not 2xx. `message` is German and may be shown as it is. */
@@ -80,6 +81,8 @@ export interface ManualCard {
   setName: string;
   number: string | null;
   rarity: string | null;
+  /** Kind of a sealed product, which then has neither number nor rarity. Left out or null for a card. */
+  product?: ProductType | null;
 }
 
 export interface EntryFields {
@@ -260,6 +263,7 @@ export interface Status {
   games: {
     id: string;
     prints: number;
+    products: number;
     /** Day of the imported catalogue. */
     catalogDay: Day | null;
     priceDay: Day | null;

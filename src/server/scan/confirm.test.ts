@@ -81,6 +81,19 @@ test('a card found by hand can be confirmed without a result of the recognition'
   expect((await confirm(1, { manual })).rows).toMatchObject([{ name: 'Nicht im Katalog', photo: `${idOf(1)}.jpg` }]);
 });
 
+test('a photo of a box can be entered as a product by hand', async () => {
+  await server.put(1);
+  const manual = {
+    game: 'pokemon',
+    name: 'Glurak Kollektion',
+    setName: '',
+    number: null,
+    rarity: null,
+    product: 'box',
+  };
+  expect((await confirm(1, { manual })).rows).toMatchObject([{ product: 'box', condition: 'SEALED' }]);
+});
+
 test('after undo the photo waits again with its result, and the next confirmation counts', async () => {
   keepPhotos(false);
   await server.put(1);

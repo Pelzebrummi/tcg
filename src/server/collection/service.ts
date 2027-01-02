@@ -1,6 +1,8 @@
-import type { BulkPatch, ChangeResult, EntryPatch, NewEntry } from '#shared/api.ts';
+import type { BulkPatch, ChangeResult, EntryPatch, NewEntry, Settings } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
+import { type Condition, conditionsFor } from '#shared/conditions.ts';
 import type { Day } from '#shared/days.ts';
+import type { ProductType } from '#shared/products.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { badRequest, conflict } from '../http.ts';
@@ -18,7 +20,7 @@ import {
   read,
 } from './input.ts';
 import { rowsOf } from './rows.ts';
-import { catalogTarget, changedTarget, correctedTarget, manualTarget } from './target.ts';
+import { catalogTarget, changedTarget, correctedTarget, manualTarget, productOf, type Target } from './target.ts';
 import type { StoredFacts } from './value.ts';
 
 /** The whole collection of a user. One transaction, so an import finishing meanwhile cannot mix two catalogues. */
@@ -58,6 +60,27 @@ const mergeEqual = (edit: Edit, entry: EntryRow): void => {
   edit.moved(entry.id, twin.id, entry.quantity);
 };
 
+const usualCondition = (product: ProductType | null, settings: Settings): Condition =>
+  product ? 'SEALED' : settings.defaultCondition;
+
+type State = Pick<EntryRow, 'condition' | 'grader' | 'grade'>;
+
+/** Cards and products have scales of their own, and nobody grades a box. */
+const checkState = ({ facts, condition, grader, grade }: State & Pick<EntryRow, 'facts'>): void => {
+  const product = productOf({ facts });
+  if (!conditionsFor(product).includes(condition))
+    throw badRequest(`Dieser Zustand passt nicht zu ${product ? 'einem Produkt' : 'einer Karte'}.`);
+  if (product && (grader !== null || grade !== null)) throw badRequest('Produkte haben kein Grading.');
+};
+
+/** What an entry keeps of its state when it is about `target` from now on. */
+const stateFor = (target: Target, { facts, condition, grader, grade }: EntryRow, settings: Settings): State => {
+  const product = productOf(target);
+  return Boolean(product) === Boolean(productOf({ facts }))
+    ? { condition, grader, grade }
+    : { condition: usualCondition(product, settings), grader: null, grade: null };
+};
+
 /**
  * Adds cards to the collection. `photo` is the name of a file in the photo folder. If the line already has a photo,
  * the new one is not used: compare `rows[0].photo`.
@@ -79,9 +102,9 @@ export const addEntry = (
         ? manualTarget(ctx, entry.manual, entry, settings)
         : catalogTarget(ctx, userId, { ...entry, printKey: entry.printKey! }, settings);
       const ownPrice = entry.ownPrice ?? null;
-      place(edit, {
+      const line: EntryDraft = {
         ...target,
-        condition: entry.condition ?? settings.defaultCondition,
+        condition: entry.condition ?? usualCondition(productOf(target), settings),
         grader: entry.grader ?? null,
         grade: entry.grade ?? null,
         quantity: entry.quantity ?? 1,
@@ -93,7 +116,9 @@ export const addEntry = (
         own_price_day: ownPrice === null ? null : today,
         photo,
         added_at: ctx.now().toISOString(),
-      });
+      };
+      checkState(line);
+      place(edit, line);
     },
     entry.requestId,
   );
@@ -101,7 +126,7 @@ export const addEntry = (
   return result;
 };
 
-const patched = (entry: EntryRow, change: EntryChange, today: Day): Partial<EntryDraft> => {
+const patched = (entry: EntryRow, change: EntryChange, today: Day) => {
   const ownPrice = change.ownPrice === undefined ? entry.own_price : change.ownPrice;
   return {
     condition: change.condition ?? entry.condition,
@@ -114,7 +139,12 @@ const patched = (entry: EntryRow, change: EntryChange, today: Day): Partial<Entr
     paid_on: change.paidOn === undefined ? entry.paid_on : change.paidOn,
     own_price: ownPrice,
     own_price_day: ownPrice === entry.own_price ? entry.own_price_day : ownPrice === null ? null : today,
-  };
+  } satisfies Partial<EntryDraft>;
+};
+
+/** Joins entries that have become equal, from the newest to the oldest, so that the oldest line remains. */
+const mergeAll = (edit: Edit, ids: readonly number[]): void => {
+  for (const id of ids.toReversed()) mergeEqual(edit, edit.get([id])[0]!);
 };
 
 /** Ids of the other entries with the same card, for example in another condition. */
@@ -137,14 +167,27 @@ export const patchEntry = (
     if (entry.updated_at !== seen)
       throw conflict('Der Eintrag wurde inzwischen geändert. Bitte sieh ihn dir noch einmal an.');
     if (count !== undefined && count > entry.quantity)
-      throw badRequest(`Von dieser Karte sind nur ${entry.quantity} Stück eingetragen.`);
+      throw badRequest(
+        `Von ${productOf(entry) ? 'diesem Produkt' : 'dieser Karte'} sind nur ${entry.quantity} Stück eingetragen.`,
+      );
     const settings = getSettings(ctx.db, userId);
-    const next = { ...changedTarget(ctx, userId, entry, change, settings), ...patched(entry, change, today) };
+    const target = changedTarget(ctx, userId, entry, change, settings);
+    const state = stateFor(target, entry, settings);
+    const next = { ...target, ...patched({ ...entry, ...state }, change, today) };
+    checkState(next);
     const { manual, lang } = change;
-    if (manual)
-      for (const other of edit.get(othersOfCard(ctx.db, entry)))
-        edit.update(other, correctedTarget(ctx, other, manual, lang, settings));
-    if (count === undefined || count === entry.quantity) {
+    if (manual) {
+      const others = edit.get(othersOfCard(ctx.db, entry));
+      for (const other of others) {
+        const corrected = correctedTarget(ctx, other, manual, lang, settings);
+        edit.update(other, { ...corrected, ...stateFor(corrected, other, settings) });
+      }
+      edit.update(entry, next);
+      mergeAll(
+        edit,
+        [entry.id, ...others.map(({ id }) => id)].sort((a, b) => a - b),
+      );
+    } else if (count === undefined || count === entry.quantity) {
       mergeEqual(edit, edit.update(entry, next));
     } else {
       edit.update(entry, { quantity: entry.quantity - count });
@@ -166,9 +209,12 @@ export const patchEntries = (
   const { ids, patch } = read(bulkPatchInput, input);
   const work = (edit: Edit, today: Day) => {
     // All are changed before any are merged. Otherwise a merged sum could be overwritten by the next one's change.
-    const changed = edit.get(ids).map((entry) => edit.update(entry, patched(entry, patch, today)).id);
-    // From the newest to the oldest, so that the oldest line remains.
-    for (const id of changed.reverse()) mergeEqual(edit, edit.get([id])[0]!);
+    const changed = edit.get(ids).map((entry) => {
+      const next = patched(entry, patch, today);
+      checkState({ ...next, facts: entry.facts });
+      return edit.update(entry, next).id;
+    });
+    mergeAll(edit, changed);
   };
   return runChange(ctx, userId, 'bulk', work, requestId);
 };

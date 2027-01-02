@@ -29,8 +29,15 @@ const IDS = [
 const status = (jobs: JobState[] = [], changes: Partial<Status> = {}): Status => ({
   version: '1.0.0',
   games: [
-    { id: pokemon, prints: 231_635, catalogDay: '2026-12-01', priceDay: today, notes: [] },
-    { id: cyberpunk, prints: 554, catalogDay: today, priceDay: addDays(today, -1), notes: ['Edition 7011 fehlt.'] },
+    { id: pokemon, prints: 231_635, products: 0, catalogDay: '2026-12-01', priceDay: today, notes: [] },
+    {
+      id: cyberpunk,
+      prints: 554,
+      products: 0,
+      catalogDay: today,
+      priceDay: addDays(today, -1),
+      notes: ['Edition 7011 fehlt.'],
+    },
   ],
   recognition: { state: 'ready', progress: null, message: null },
   jobs: IDS.map((id) => jobs.find((entry) => entry.id === id) ?? job(id)),

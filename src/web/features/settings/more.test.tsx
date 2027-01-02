@@ -11,7 +11,7 @@ import MoreScreen from './MoreScreen.tsx';
 
 const today = dayOf(new Date());
 const [pokemon, cyberpunk] = bootstrap.games.map(({ id }) => id) as [string, string];
-const game = { prints: 100, catalogDay: today, notes: [] };
+const game = { prints: 100, products: 0, catalogDay: today, notes: [] };
 const status: Status = {
   version: '1.0.0',
   games: [

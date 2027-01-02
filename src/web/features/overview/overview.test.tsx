@@ -167,8 +167,8 @@ const job = (
 const firstStart: Status = {
   version: '1',
   games: [
-    { id: 'pokemon', prints: 0, catalogDay: null, priceDay: null, notes: [] },
-    { id: 'cyberpunk', prints: 554, catalogDay: SAMPLE_DAY, priceDay: SAMPLE_DAY, notes: [] },
+    { id: 'pokemon', prints: 0, products: 0, catalogDay: null, priceDay: null, notes: [] },
+    { id: 'cyberpunk', prints: 554, products: 0, catalogDay: SAMPLE_DAY, priceDay: SAMPLE_DAY, notes: [] },
   ],
   recognition: { state: 'downloading', progress: 0.43, message: null },
   jobs: [
@@ -201,7 +201,7 @@ test('what could not be fetched gives its reason instead of loading for ever', a
   fakeServer({
     'GET /api/status': {
       ...firstStart,
-      games: firstStart.games.map((game) => ({ ...game, prints: 554, priceDay: null })),
+      games: firstStart.games.map((game) => ({ ...game, prints: 554, products: 0, priceDay: null })),
       recognition: { state: 'missing', progress: null, message: null },
       jobs: [
         job('prices:pokemon', 'waiting', null),

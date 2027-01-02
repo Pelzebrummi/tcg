@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Settings } from '#shared/api.ts';
 import type { CardFacts, PrintSummary, VariantInfo } from '#shared/card.ts';
 import { dayOf } from '#shared/days.ts';
+import { PRODUCT_NAMES, type ProductType, productSort } from '#shared/products.ts';
 import { fold, numberSort } from '#shared/text.ts';
 import { printIds, readSummaries } from '../catalog/read.ts';
 import type { AppContext } from '../context.ts';
@@ -12,6 +13,10 @@ import { type StoredFacts, withPast } from './value.ts';
 
 /** Which card an entry is about. */
 export type Target = Pick<EntryRow, 'game' | 'print_key' | 'variant_key' | 'lang' | 'facts'>;
+
+/** The kind of product an entry is about, null for a card. Facts stored before there were products have none. */
+export const productOf = ({ facts }: Pick<EntryRow, 'facts'>): ProductType | null =>
+  (JSON.parse(facts) as Partial<StoredFacts>).product ?? null;
 
 const MANUAL = 'manual/';
 const MANUAL_VARIANT = 'standard';
@@ -42,8 +47,10 @@ const printTarget = (print: PrintSummary, variant: VariantInfo, lang: string): T
 };
 
 const unknownPrint = () => badRequest('Diese Karte gibt es im Katalog nicht.');
-const unknownVariant = () => badRequest('Diese Variante gibt es von der Karte nicht.');
-const unknownLang = () => badRequest('In dieser Sprache gibt es die Karte nicht.');
+const unknownVariant = (product: ProductType | null) =>
+  badRequest(`Diese Variante gibt es von ${product ? 'dem Produkt' : 'der Karte'} nicht.`);
+const unknownLang = (product: ProductType | null) =>
+  badRequest(`In dieser Sprache gibt es ${product ? 'das Produkt' : 'die Karte'} nicht.`);
 
 const defaultVariant = (print: PrintSummary): VariantInfo =>
   print.variants.find((variant) => variant.isDefault) ?? print.variants[0]!;
@@ -62,16 +69,16 @@ export const catalogTarget = (
   if (!print) throw unknownPrint();
   const variant =
     wanted.variantKey === undefined ? defaultVariant(print) : print.variants.find((v) => v.key === wanted.variantKey);
-  if (!variant) throw unknownVariant();
+  if (!variant) throw unknownVariant(print.product);
   const lang = wanted.lang ?? defaultLang(print.langs, settings.preferredLang[print.game]);
-  if (!print.langs.includes(lang)) throw unknownLang();
+  if (!print.langs.includes(lang)) throw unknownLang(print.product);
   return printTarget(print, variant, lang);
 };
 
 const gameLangs = (ctx: AppContext, id: string): string[] | undefined =>
   ctx.games.find((game) => game.meta.id === id)?.meta.languages.map((language) => language.code);
 
-/** A card typed by hand. */
+/** A card or product typed by hand. */
 export const manualTarget = (
   ctx: AppContext,
   manual: ManualInput,
@@ -80,17 +87,19 @@ export const manualTarget = (
 ): Target => {
   const langs = gameLangs(ctx, manual.game);
   if (!langs) throw badRequest('Dieses Spiel kennt die App nicht.');
-  if (wanted.variantKey !== undefined && wanted.variantKey !== MANUAL_VARIANT) throw unknownVariant();
+  const { product } = manual;
+  if (wanted.variantKey !== undefined && wanted.variantKey !== MANUAL_VARIANT) throw unknownVariant(product);
   const lang = wanted.lang ?? defaultLang(langs, settings.preferredLang[manual.game]);
-  if (!langs.includes(lang)) throw unknownLang();
+  if (!langs.includes(lang)) throw unknownLang(product);
+  const number = product ? null : manual.number;
   const card: CardFacts = {
     game: manual.game,
     lang,
-    product: null,
+    product,
     name: manual.name,
     nameAlt: null,
-    number: manual.number,
-    numberSort: numberSort(manual.number),
+    number,
+    numberSort: product ? productSort(product) : numberSort(number),
     set: {
       // The same for every card with this set name, so they form one group.
       key: `${MANUAL}${manual.game}/${fold(manual.setName)}`,
@@ -100,7 +109,7 @@ export const manualTarget = (
       series: null,
       released: null,
     },
-    rarity: manual.rarity,
+    rarity: product ? null : manual.rarity,
     rarityRank: 0,
     category: null,
     artist: null,
@@ -112,7 +121,7 @@ export const manualTarget = (
     print_key: `${MANUAL}${randomBytes(9).toString('base64url')}`,
     variant_key: MANUAL_VARIANT,
     lang,
-    facts: factsText(card, { label: 'Standard', finish: null, edition: null }),
+    facts: factsText(card, { label: product ? PRODUCT_NAMES[product] : 'Standard', finish: null, edition: null }),
   };
 };
 
@@ -124,7 +133,10 @@ export const correctedTarget = (
   wantedLang: string | undefined,
   settings: Settings,
 ): Target => {
-  if (!print_key.startsWith(MANUAL)) throw badRequest('Nur eine von Hand eingetragene Karte lässt sich so ändern.');
+  if (!print_key.startsWith(MANUAL)) {
+    const which = productOf({ facts }) ? 'ein von Hand eingetragenes Produkt' : 'eine von Hand eingetragene Karte';
+    throw badRequest(`Nur ${which} lässt sich so ändern.`);
+  }
   const target = manualTarget(ctx, manual, { lang: wantedLang ?? lang }, settings);
   // It is worth what it was, so the values recorded so far stay comparable.
   return { ...target, print_key, facts: withPast(target.facts, facts) };
@@ -147,8 +159,8 @@ export const changedTarget = (
   if (!moves && !newVariant && !newLang) return { game, print_key, variant_key, lang: entry.lang, facts };
 
   if (!moves && print_key.startsWith(MANUAL)) {
-    if (newVariant) throw unknownVariant();
-    if (!gameLangs(ctx, game)?.includes(change.lang!)) throw unknownLang();
+    if (newVariant) throw unknownVariant(productOf(entry));
+    if (!gameLangs(ctx, game)?.includes(change.lang!)) throw unknownLang(productOf(entry));
     return { game, print_key, variant_key, lang: change.lang!, facts };
   }
 
@@ -156,12 +168,11 @@ export const changedTarget = (
   if (!print) throw unknownPrint();
   const kept = print.langs.includes(entry.lang) || !moves ? entry.lang : undefined;
   const lang = change.lang ?? kept ?? defaultLang(print.langs, settings.preferredLang[print.game]);
-  if (lang !== entry.lang && !print.langs.includes(lang)) throw unknownLang();
-  if (moves && !print.langs.includes(lang)) throw unknownLang();
+  if ((moves || lang !== entry.lang) && !print.langs.includes(lang)) throw unknownLang(print.product);
   if (!moves && !newVariant) return { game, print_key, variant_key, lang, facts };
 
   const variant = print.variants.find((v) => v.key === wantedVariant) ?? (moves ? defaultVariant(print) : undefined);
-  if (!variant) throw unknownVariant();
+  if (!variant) throw unknownVariant(print.product);
   const target = printTarget(print, variant, lang);
   // What it was before is needed when it turns out to be right after all.
   return { ...target, facts: withPast(target.facts, facts) };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import type { EntryPatch, JobState, NewEntry } from '#shared/api.ts';
+import type { BulkPatch, EntryPatch, JobState, NewEntry } from '#shared/api.ts';
 import type { HttpError } from '../http.ts';
 import { GUEST, NOW, OWNER, setPrice, type TestContext, TODAY, testContext } from '../testing.ts';
 import { undoChange } from './changes.ts';
@@ -9,6 +9,8 @@ const DE = 'pokemon/german/perfect-order';
 const SPINARAK = `${DE}/001`;
 const DECIDUEYE = `${DE}/012`;
 const JOHNNY = 'cyberpunk/MS01-WNC/retail/011';
+const BOX = 'pokemon/products/5001/de';
+const OTHER_BOX = 'pokemon/products/5002/de';
 
 let ctx: TestContext;
 beforeEach(async () => {
@@ -496,6 +498,142 @@ describe('a card whose only price is in dollars', () => {
     expect(ctx.requested).toHaveLength(1);
     await new Promise(setImmediate);
     expect(ctx.requested).toEqual(['prices:pokemon', 'prices:pokemon']);
+  });
+});
+
+describe('sealed products', () => {
+  const NOT_FOR_PRODUCTS = 'Dieser Zustand passt nicht zu einem Produkt.';
+  const NOT_FOR_CARDS = 'Dieser Zustand passt nicht zu einer Karte.';
+  const NO_GRADING = 'Produkte haben kein Grading.';
+  const typed = { game: 'pokemon', name: 'Glurak Kollektion', setName: '', number: '7', rarity: 'Promo' };
+  const typedBox = { ...typed, product: 'box' as const };
+
+  test('are sealed if nobody says anything else, whatever condition cards usually have', () => {
+    settings({ defaultCondition: 'EX' });
+    expect(added({ printKey: BOX })).toMatchObject({
+      product: 'etb',
+      name: 'Optimale Ordnung Top-Trainer-Box',
+      number: null,
+      rarity: null,
+      condition: 'SEALED',
+      grader: null,
+      price: { value: 6000, origin: 'cardmarket' },
+    });
+    expect(added({ printKey: BOX, condition: 'OPENED' })).toMatchObject({ condition: 'OPENED' });
+    expect(added()).toMatchObject({ product: null, condition: 'EX' });
+  });
+
+  test.each<[string, Partial<NewEntry>, string]>([
+    ['the condition of a card', { printKey: BOX, condition: 'NM' }, NOT_FOR_PRODUCTS],
+    ['the condition of a product for a card', { condition: 'SEALED' }, NOT_FOR_CARDS],
+    ['a grading company', { printKey: BOX, grader: 'PSA' }, NO_GRADING],
+    ['a grade', { printKey: BOX, grade: '10' }, NO_GRADING],
+    ['the condition of a card for a typed product', { manual: typedBox, condition: 'PO' }, NOT_FOR_PRODUCTS],
+  ])('refuse %s', (_name, input, message) => {
+    const error = failure(() => add(input));
+    expect([error.status, error.message]).toEqual([400, message]);
+  });
+
+  test('are held to the same rules when they are edited', () => {
+    const box = added({ printKey: BOX, quantity: 2 });
+    const card = added();
+    expect(failure(() => patch(box.id, { condition: 'NM' })).message).toBe(NOT_FOR_PRODUCTS);
+    expect(failure(() => patch(card.id, { condition: 'DAMAGED' })).message).toBe(NOT_FOR_CARDS);
+    expect(failure(() => patch(box.id, { count: 1, grader: 'PSA' })).message).toBe(NO_GRADING);
+    const rest = { grader: null, grade: null, location: 'Regal' };
+    expect(patch(box.id, { condition: 'DAMAGED', ...rest }).rows).toMatchObject([
+      { quantity: 2, condition: 'DAMAGED', ...rest },
+    ]);
+  });
+
+  test('an entry that turns out to be one starts sealed and without grading, and the other way round', () => {
+    settings({ defaultCondition: 'EX' });
+    const { id } = added({ manual: typed, condition: 'GD', grader: 'PSA', grade: '9', note: 'Fund' });
+    expect(patch(id, { printKey: BOX }).rows).toMatchObject([
+      { id, product: 'etb', condition: 'SEALED', grader: null, grade: null, note: 'Fund' },
+    ]);
+    expect(patch(id, { printKey: DECIDUEYE }).rows).toMatchObject([{ product: null, condition: 'EX' }]);
+    expect(failure(() => patch(id, { printKey: BOX, condition: 'EX' })).message).toBe(NOT_FOR_PRODUCTS);
+    expect(patch(id, { printKey: BOX, condition: 'DAMAGED' }).rows).toMatchObject([{ condition: 'DAMAGED' }]);
+    // Another product is in the same condition.
+    expect(patch(id, { printKey: OTHER_BOX }).rows).toMatchObject([{ product: 'display', condition: 'DAMAGED' }]);
+  });
+
+  test('typed by hand they have a kind instead of number and rarity', () => {
+    expect(added({ manual: typedBox, ownPrice: 4000 })).toMatchObject({
+      product: 'box',
+      name: 'Glurak Kollektion',
+      number: null,
+      rarity: null,
+      variant: 'Box',
+      condition: 'SEALED',
+      price: { value: 4000, origin: 'own' },
+    });
+    expect(added({ manual: { ...typed, product: null } })).toMatchObject({ product: null, number: '7' });
+    const unknown = { ...typed, product: 'plush' as never };
+    expect(failure(() => add({ manual: unknown })).message).toBe('Bitte prüfen: Art des Produkts.');
+  });
+
+  test('a correction turns a typed card into one in all its entries, and back', () => {
+    const { id } = added({ manual: typed, quantity: 3, condition: 'GD' });
+    const split = patch(id, { count: 1, condition: 'LP', grader: 'PSA' }).rows[1]!;
+    patch(split.id, { location: 'Regal' });
+    const before = list();
+    const { rows, changeId } = patch(id, { manual: typedBox });
+    const box = { product: 'box', number: null, condition: 'SEALED', grader: null };
+    expect(rows).toMatchObject([
+      { id, quantity: 2, ...box },
+      { id: split.id, quantity: 1, location: 'Regal', ...box },
+    ]);
+    undoChange(ctx, OWNER.id, changeId);
+    expect(list()).toEqual(before);
+
+    patch(id, { manual: typedBox });
+    expect(patch(id, { manual: typed }).rows).toMatchObject([
+      { id, product: null, number: '7', condition: 'NM' },
+      { id: split.id, product: null, number: '7', condition: 'NM' },
+    ]);
+  });
+
+  test('entries that a correction makes equal are joined without losing a piece', () => {
+    const { id } = added({ manual: typed, quantity: 6, condition: 'GD' });
+    for (const condition of ['LP', 'PO'] as const) patch(id, { count: 2, condition });
+    expect(patch(id, { manual: typedBox }).rows).toMatchObject([{ quantity: 6, condition: 'SEALED' }]);
+    expect(list()).toHaveLength(1);
+  });
+
+  test('a change of many entries suits all of them or none', () => {
+    const ids = [added().id, added({ printKey: BOX }).id];
+    const change = (patch: BulkPatch['patch'], of = ids) => patchEntries(ctx, OWNER.id, { ids: of, patch });
+    expect(failure(() => change({ condition: 'EX' })).message).toBe(NOT_FOR_PRODUCTS);
+    expect(failure(() => change({ condition: 'SEALED' })).message).toBe(NOT_FOR_CARDS);
+    expect(failure(() => change({ grader: 'PSA' })).message).toBe(NO_GRADING);
+    expect(change({ location: 'Regal', grader: null }).rows).toMatchObject([
+      { location: 'Regal' },
+      { location: 'Regal' },
+    ]);
+    expect(change({ condition: 'OPENED' }, [ids[1]!]).rows).toMatchObject([{ condition: 'OPENED' }]);
+  });
+
+  test('messages call them by their name', () => {
+    const { id } = added({ printKey: BOX, quantity: 2 });
+    expect(failure(() => patch(id, { count: 3 })).message).toBe('Von diesem Produkt sind nur 2 Stück eingetragen.');
+    expect(failure(() => patch(id, { lang: 'ja' })).message).toBe('In dieser Sprache gibt es das Produkt nicht.');
+    expect(failure(() => patch(id, { manual: typedBox })).message).toBe(
+      'Nur ein von Hand eingetragenes Produkt lässt sich so ändern.',
+    );
+  });
+
+  test('an opened one asks for no price, because it would not count anyway', () => {
+    ctx.db
+      .prepare(
+        "UPDATE cat.variant SET cm_product = NULL, tcg_product = 655001, tcg_sub = 'Normal' WHERE cm_product = 5001",
+      )
+      .run();
+    added({ printKey: BOX, condition: 'OPENED' });
+    expect(ctx.requested).toEqual([]);
+    added({ printKey: BOX });
+    expect(ctx.requested).toEqual(['prices:pokemon']);
   });
 });
 
