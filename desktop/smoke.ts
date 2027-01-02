@@ -301,7 +301,7 @@ const run = async () => {
   cpSync(path.join(BUILT, 'Kartei.exe'), path.join(loaded, 'Kartei.exe'));
   let now = await start(path.join(loaded, 'Kartei.exe'));
   await title(now, 'Kartei einrichten');
-  check((await now.launcher.getByText(path.join(own, 'daten')).count()) === 1, 'The usual folder is not proposed.');
+  await now.launcher.getByTitle(path.join(own, 'daten'), { exact: true }).waitFor();
   await look(now.launcher, 'ordner');
   const pick = async (row: RegExp, folder: string) => {
     writeFileSync(picked, folder);
