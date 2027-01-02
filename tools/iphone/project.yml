@@ -1,0 +1,30 @@
+name: Kartei
+options:
+  deploymentTarget:
+    iOS: '18.0'
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: test.kartei.host
+      GENERATE_INFOPLIST_FILE: YES
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Host
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: test.kartei.uitests
+      GENERATE_INFOPLIST_FILE: YES
+      SWIFT_VERSION: '5.0'
+schemes:
+  Kartei:
+    build:
+      targets:
+        Host: all
+        UITests: [test]
+    test:
+      targets: [UITests]
