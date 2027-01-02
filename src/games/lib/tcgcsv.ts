@@ -8,6 +8,8 @@ export interface TcgGroup {
   /** Abbreviation such as OP01. Often missing, and not always the printed code. */
   code: string | null;
   released: Day | null;
+  /** When TCGplayer last changed something in it. */
+  changed: Date | null;
 }
 
 export interface TcgProduct {
@@ -20,6 +22,8 @@ export interface TcgProduct {
   /** Published finishes; empty while TCGplayer has no offers. */
   finishes: TcgFinish[];
 }
+
+export type TcgItem = Omit<TcgProduct, 'finishes'>;
 
 export interface TcgFinish {
   /** Name of the finish, for example Foil. Belongs into PriceRef.tcgplayer.sub. */
@@ -34,6 +38,8 @@ export interface TcgcsvClient {
   groups(): Promise<TcgGroup[]>;
   /** Everything sold under a group, sealed products included. Two requests. */
   products(group: number): Promise<TcgProduct[]>;
+  /** The same without prices. One request, or none when nothing has changed since the last one. */
+  items(group: TcgGroup): Promise<TcgItem[]>;
 }
 
 interface RawGroup {
@@ -41,6 +47,7 @@ interface RawGroup {
   name: string;
   abbreviation?: string | null;
   publishedOn?: string;
+  modifiedOn?: string;
 }
 interface RawProduct {
   productId: number;
@@ -56,15 +63,28 @@ interface RawPrice {
 
 const HOST = 'https://tcgcsv.com';
 
+/** The source names no time zone. Whoever compares it with a clock has to allow for that. */
+const timeOf = (text: string | undefined): Date | null => {
+  const time = Date.parse(`${text}Z`);
+  return Number.isNaN(time) ? null : new Date(time);
+};
+
 /** Cards and dollar prices of one TCGplayer category from tcgcsv.com. All categories: tcgcsv.com/tcgplayer/categories */
 export const tcgcsvClient = (io: Pick<SourceIo, 'text' | 'json'>, category: number): TcgcsvClient => {
-  const list = async <T>(path: string): Promise<T[]> => {
-    const answer = await io.json<{ success?: boolean; results?: T[] } | null>(`${HOST}/tcgplayer/${category}/${path}`);
+  const list = async <T>(path: string, ...changed: [Date | null] | []): Promise<T[]> => {
+    const url = `${HOST}/tcgplayer/${category}/${path}`;
+    const answer = await io.json<{ success?: boolean; results?: T[] } | null>(url, ...changed);
     if (answer?.success !== true || !Array.isArray(answer.results)) {
       throw new Error('tcgcsv.com hat eine unvollständige Antwort geliefert.');
     }
     return answer.results;
   };
+  const itemOf = (product: RawProduct): TcgItem => ({
+    id: product.productId,
+    name: product.name,
+    hasImage: (product.imageCount ?? 0) > 0,
+    attributes: new Map(product.extendedData?.map(({ name, value }) => [name, value])),
+  });
 
   return {
     version: async () => (await io.text(`${HOST}/last-updated.txt`)).trim(),
@@ -76,16 +96,16 @@ export const tcgcsvClient = (io: Pick<SourceIo, 'text' | 'json'>, category: numb
         code: group.abbreviation || null,
         // Groups without a release day carry the time of the last update, so they would look new every day.
         released: /^(\d{4}-\d{2}-\d{2})T00:00:00$/.exec(group.publishedOn ?? '')?.[1] ?? null,
+        changed: timeOf(group.modifiedOn),
       })),
+
+    items: async (group) => (await list<RawProduct>(`${group.id}/products`, group.changed)).map(itemOf),
 
     products: async (group) => {
       const products = await list<RawProduct>(`${group}/products`);
       const prices = Map.groupBy(await list<RawPrice>(`${group}/prices`), (price) => price.productId);
       return products.map((product) => ({
-        id: product.productId,
-        name: product.name,
-        hasImage: (product.imageCount ?? 0) > 0,
-        attributes: new Map(product.extendedData?.map(({ name, value }) => [name, value])),
+        ...itemOf(product),
         finishes: (prices.get(product.productId) ?? []).map((price) => ({
           sub: price.subTypeName,
           usd: centsOf(price.marketPrice),

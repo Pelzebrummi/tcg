@@ -18,17 +18,19 @@ export const createSourceIo = (work: Work): SourceIo => {
   const copies = createCopies(work);
   let part = 0;
 
-  const text = async (url: string): Promise<string> => {
-    const content = needsCopy(url) ? (await copies.read(url)).text : ((await readText(net, url, signal)).text ?? '');
+  const text = async (url: string, changed?: Date | null): Promise<string> => {
+    const content = needsCopy(url)
+      ? (await copies.read(url, changed)).text
+      : ((await readText(net, url, signal)).text ?? '');
     events.alive();
     return content;
   };
 
   return {
     signal,
-    text,
-    json: async <T>(url: string): Promise<T> => {
-      const content = await text(url);
+    text: (url) => text(url),
+    json: async <T>(url: string, changed?: Date | null): Promise<T> => {
+      const content = await text(url, changed);
       try {
         return JSON.parse(content) as T;
       } catch (error) {

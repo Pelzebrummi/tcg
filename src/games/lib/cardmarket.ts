@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto';
 import { type Cents, centsOf } from '#shared/money.ts';
+import type { ProductType } from '#shared/products.ts';
 import { marketValue, type RawPrice } from '#shared/valuation.ts';
 import type { PriceConfig, SourceIo } from '../types.ts';
+import { productType } from './sealed.ts';
 
 export interface CmProduct {
   id: number;
@@ -11,6 +14,15 @@ export interface CmProduct {
   /** Published prices of both column sets of the price file. */
   plain: RawPrice;
   alt: RawPrice;
+}
+
+export interface SealedProduct {
+  id: number;
+  /** English. One product stands for every language it is sold in. */
+  name: string;
+  type: ProductType;
+  /** Number of the set at Cardmarket, as for single cards. */
+  expansion: number;
 }
 
 const HOST = 'https://downloads.s3.cardmarket.com/productCatalog';
@@ -56,6 +68,27 @@ export const cardmarketSingles = async (
     plain: columns(guide.get(idProduct), ''),
     alt: columns(guide.get(idProduct), alt),
   }));
+};
+
+/** All booster boxes, trainer boxes and the like of a game. One request. Their prices are in the same file as the cards'. */
+export const cardmarketSealed = async (io: Pick<SourceIo, 'json'>, game: number): Promise<SealedProduct[]> => {
+  const products = await read<{ idProduct: number; name: string; categoryName: string; idExpansion: number }>(
+    io,
+    `productList/products_nonsingles_${game}.json`,
+    'products',
+    'Die Liste der versiegelten Produkte',
+  );
+  return products.flatMap(({ idProduct, name: raw, categoryName, idExpansion }) => {
+    const name = raw.replaceAll('""', '"').replace(/\s+/g, ' ').trim();
+    const type = productType(categoryName, name);
+    return type ? { id: idProduct, name, type, expansion: idExpansion } : [];
+  });
+};
+
+/** Changes when a product appears, goes, or is called or sorted differently. Belongs into CatalogSource.version. */
+export const sealedVersion = (products: readonly SealedProduct[]): string => {
+  const rows = products.map(({ id, name, type, expansion }) => [id, name, type, expansion].join('\t')).sort();
+  return createHash('sha256').update(rows.join('\n')).digest('hex').slice(0, 16);
 };
 
 /**

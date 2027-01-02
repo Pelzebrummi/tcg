@@ -47,7 +47,8 @@ export interface CatalogSource {
 export interface SourceIo {
   signal: AbortSignal;
   text(url: string): Promise<string>;
-  json<T>(url: string): Promise<T>;
+  /** `changed`: when the source last changed this file, if it says so. An older copy is then enough. */
+  json<T>(url: string, changed?: Date | null): Promise<T>;
   /**
    * Downloads to a folder of this game, resumes interrupted downloads, checks the checksum and returns the full path.
    * The files survive restarts and may be deleted at any time.

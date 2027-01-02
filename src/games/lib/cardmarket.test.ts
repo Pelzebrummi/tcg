@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cardmarketSingles, checkValue, inSecondColumn } from './cardmarket.ts';
+import { cardmarketSealed, cardmarketSingles, checkValue, inSecondColumn, sealedVersion } from './cardmarket.ts';
 import { fakeSource } from './testing.ts';
 
 const BASE = 'https://downloads.s3.cardmarket.com/productCatalog';
@@ -50,4 +50,37 @@ test('refuses files that are empty or have another format', async () => {
   await expect(load([])).rejects.toThrow('Preisdatei von Cardmarket');
   const other = fakeSource({ [LIST]: { version: 2, products: [product(5, 'X')] }, [GUIDE]: { version: 2 } });
   await expect(cardmarketSingles(other, { game: 23, alt: '-foil' })).rejects.toThrow('unerwartetes Format');
+});
+
+const SEALED = `${BASE}/productList/products_nonsingles_6.json`;
+const sealed = (products: object[], version = 1) =>
+  cardmarketSealed(fakeSource({ [SEALED]: { version, products } }), 6);
+const box = {
+  ...{ idProduct: 7, name: 'Obsidian Flames Booster Box', idCategory: 53, categoryName: 'Pokémon Display' },
+  ...{ idExpansion: 5320, idMetacard: 0, dateAdded: '2023-06-01 10:00:00' },
+};
+
+test('lists the sealed products with their kind, without coins, lots and sets of singles', async () => {
+  const products = await sealed([
+    box,
+    { ...box, idProduct: 8, name: 'Shao Tong Yen ""Lost Box  Kyogre"" Deck', categoryName: 'Pokémon Theme Decks' },
+    { ...box, idProduct: 9, name: 'Pikachu Coin', categoryName: 'Pokémon Coins' },
+  ]);
+  expect(products).toEqual([
+    { id: 7, name: 'Obsidian Flames Booster Box', type: 'display', expansion: 5320 },
+    { id: 8, name: 'Shao Tong Yen "Lost Box Kyogre" Deck', type: 'deck', expansion: 5320 },
+  ]);
+  await expect(sealed([])).rejects.toThrow('Die Liste der versiegelten Produkte von Cardmarket ist leer.');
+  await expect(sealed([box], 2)).rejects.toThrow('unerwartetes Format');
+});
+
+test('the version of the sealed products changes with every product, name and set, but not with their order', async () => {
+  const version = async (...products: object[]) => sealedVersion(await sealed(products));
+  const other = { ...box, idProduct: 8 };
+  const now = await version(box, other);
+  expect(await version(other, box)).toBe(now);
+  expect(await version({ ...box, dateAdded: '2027-01-02 00:00:00' }, other)).toBe(now);
+  for (const changed of [{ name: 'Obsidian Flames Display' }, { idExpansion: 1 }, { categoryName: 'Pokémon Tins' }])
+    expect(await version({ ...box, ...changed }, other)).not.toBe(now);
+  expect(await version(box)).not.toBe(now);
 });
