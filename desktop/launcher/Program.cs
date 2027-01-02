@@ -116,6 +116,7 @@ static class Program
         if (!File.Exists(loader) || new FileInfo(loader).Length != bytes.Length) File.WriteAllBytes(loader, bytes);
         if (!LauncherWindow.CanOpen(Places.Home))
         {
+            Log.Note("WebView2 fehlt.");
             var answer = MessageBox.Show(
                 "Auf diesem PC fehlt ein Baustein von Windows, mit dem Kartei seine Fenster zeichnet: Microsoft Edge WebView2.\n\n" +
                 "Soll die Seite von Microsoft geöffnet werden? Lade dort den „Evergreen Bootstrapper“, führe ihn aus und öffne Kartei danach noch einmal.",

@@ -15,6 +15,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -32,7 +33,8 @@ import { zip } from './zip.ts';
 const BUILT = path.join(ROOT, 'dist-desktop');
 const LOOK = path.join(ROOT, '.look');
 // Always the same, because the firewall of Windows asks once for every place a program runs from.
-const home = path.join(os.tmpdir(), 'kartei-smoke');
+// Windows may name the folder in its short form, like RUNNER~1, and the processes are found by the long one.
+const home = path.join(realpathSync.native(os.tmpdir()), 'kartei-smoke');
 const served = path.join(home, 'release');
 /** Chosen in the first step. A space and an umlaut, because real folders have them too. */
 const program = path.join(home, 'Meine Programme', 'Kartei');
@@ -589,16 +591,30 @@ const run = async () => {
   );
 };
 
+/** What somebody in front of the computer would see. Without it, a run on another computer leaves nothing to go by. */
+const showScreen = () => {
+  mkdirSync(LOOK, { recursive: true });
+  const script = `
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+    [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+    $picture.Save('${path.join(LOOK, 'bildschirm.png')}')
+    Get-Process Kartei, msedgewebview2 -ErrorAction Ignore | Format-Table Id, Name, CPU, StartTime, MainWindowTitle, Path -AutoSize | Out-String -Width 220`;
+  const { stdout, stderr } = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8' });
+  console.error(stdout, stderr);
+};
+
 try {
   await run();
   step('Everything works');
 } catch (error) {
   console.error(error);
+  // On a computer of somebody the screen is nobody's business.
+  if (process.env.CI) showScreen();
   const open = current as Run | null;
-  if (open) {
-    await look(open.launcher, 'fehler').catch(() => {});
-    inProgram('Stop-Process $_ -Force');
-  }
+  if (open) await look(open.launcher, 'fehler').catch(() => {});
+  inProgram('Stop-Process $_ -Force');
   const log = path.join(own, 'protokoll.txt');
   if (existsSync(log)) console.error(readFileSync(log, 'utf8').split('\n').slice(-60).join('\n'));
   process.exitCode = 1;
@@ -606,7 +622,11 @@ try {
   releases.closeAllConnections();
   releases.close();
   await sleep(1500);
-  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  try {
+    rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    console.error('The folder of the test stays:', error);
+  }
 }
 // A connection to a window that is gone must not keep this process.
 process.exit();
