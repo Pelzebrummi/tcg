@@ -34,6 +34,9 @@ const CONDITION_HINTS: Record<Condition, string> = {
   LP: 'deutlich bespielt, viele Kratzer und weiße Kanten',
   PL: 'stark abgenutzt, aber noch spielbar',
   PO: 'beschädigt, zum Beispiel geknickt oder beschrieben',
+  SEALED: 'Folie und Karton sind heil',
+  DAMAGED: 'noch nie geöffnet, aber Folie gerissen oder Karton eingedrückt',
+  OPENED: 'dafür gibt es keinen Marktpreis, nur einen eigenen',
 };
 const CONDITION_CODES = CONDITIONS.map((code) => ({ value: code, label: code }));
 

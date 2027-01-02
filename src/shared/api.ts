@@ -1,5 +1,5 @@
 import type { CollectionRow, PrintDetail, PrintSummary, SetRef } from './card.ts';
-import type { Condition } from './conditions.ts';
+import type { CardCondition, Condition } from './conditions.ts';
 import type { Day } from './days.ts';
 import type { GameMeta } from './game.ts';
 import type { Cents } from './money.ts';
@@ -48,7 +48,8 @@ export interface PasswordReset {
 export interface Settings {
   /** Language offered first, per game. */
   preferredLang: Record<string, string>;
-  defaultCondition: Condition;
+  /** Of new cards. Products are sealed unless someone says otherwise. */
+  defaultCondition: CardCondition;
   /** Keep the photo of a confirmed scan with the entry. */
   keepPhotos: boolean;
   /** Keep the camera open after a photo and collect the results. */

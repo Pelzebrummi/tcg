@@ -1,4 +1,5 @@
 import type { EntryFields, Settings } from './api.ts';
+import type { Condition } from './conditions.ts';
 import { type Day, daysBetween } from './days.ts';
 import type { Cents } from './money.ts';
 
@@ -89,6 +90,9 @@ export const holdBack = (previous: { value: Cents; day: Day } | null, next: Valu
   if (!absurd || daysBetween(previous.day, today) > HOLD_DAYS) return next;
   return { value: previous.value, flags: ['held'] };
 };
+
+/** Published prices are prices of sealed products. What an opened one is worth, only its owner can tell. */
+export const hasMarketPrice = (condition: Condition): boolean => condition !== 'OPENED';
 
 /** Share of the market price that a copy counts with, in percent. Own prices and graded cards have no deduction. */
 export const shareOf = (

@@ -1,0 +1,36 @@
+/** Kinds of sealed products, in the order of lists. A print without one is a card. */
+export const PRODUCTS = [
+  'display',
+  'booster',
+  'bundle',
+  'etb',
+  'blister',
+  'tin',
+  'box',
+  'deck',
+  'case',
+  'other',
+] as const;
+export type ProductType = (typeof PRODUCTS)[number];
+
+export const PRODUCT_NAMES: Record<ProductType, string> = {
+  display: 'Display',
+  booster: 'Booster',
+  bundle: 'Boosterbundle',
+  etb: 'Top-Trainer-Box',
+  blister: 'Blister',
+  tin: 'Tin',
+  box: 'Box',
+  deck: 'Deck',
+  case: 'Case',
+  other: 'Sonstiges',
+};
+
+export const isProductType = (value: unknown): value is ProductType => PRODUCTS.includes(value as ProductType);
+
+/** Takes the place of the number when sorting. Larger than every numberSort of a printed number. */
+export const productSort = (type: ProductType): number => 1e13 + PRODUCTS.indexOf(type);
+
+/** What to call it in a sentence. Facts stored before there were products have no type. */
+export const kindWord = ({ product }: { product?: ProductType | null }): 'Karte' | 'Produkt' =>
+  product ? 'Produkt' : 'Karte';

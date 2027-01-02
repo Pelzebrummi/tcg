@@ -1,5 +1,5 @@
 import type { CollectionRow, PrintSummary } from '#shared/card.ts';
-import { CONDITION_NAMES, CONDITIONS } from '#shared/conditions.ts';
+import { ALL_CONDITIONS, CONDITION_NAMES } from '#shared/conditions.ts';
 import { useGame } from '../../app/queries.ts';
 import { List, Row } from '../../ui/List.tsx';
 import { Paper } from '../../ui/Paper.tsx';
@@ -19,7 +19,8 @@ export const OwnEntries = ({ print, entries }: OwnEntriesProps) => {
   const place = (variantKey: string) => print.variants.findIndex(({ key }) => key === variantKey);
   const sorted = entries.toSorted(
     (a, b) =>
-      place(a.variantKey) - place(b.variantKey) || CONDITIONS.indexOf(a.condition) - CONDITIONS.indexOf(b.condition),
+      place(a.variantKey) - place(b.variantKey) ||
+      ALL_CONDITIONS.indexOf(a.condition) - ALL_CONDITIONS.indexOf(b.condition),
   );
   return (
     <Paper title="In deiner Sammlung">
