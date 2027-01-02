@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { EntryFields, Settings } from '#shared/api.ts';
 import type { PrintDetail, PrintSummary, VariantInfo } from '#shared/card.ts';
+import { conditionsFor, usualCondition } from '#shared/conditions.ts';
 import type { GameMeta } from '#shared/game.ts';
 import { setName } from '#shared/names.ts';
 import { printQuery, useGame, useSettings } from '../../app/queries.ts';
@@ -17,18 +18,20 @@ export interface AddRequest {
 export const variantTitle = ({ label, stamp }: Pick<VariantInfo, 'label' | 'stamp'>): string =>
   stamp && !label.includes(stamp) ? `${label}, ${stamp}` : label;
 
-/** A complete form for a card: what was chosen so far, and the usual values for everything else. */
+/** A complete form for a card or a product: what was chosen so far, and the usual values for everything else. */
 export const draftOf = (
-  print: Pick<PrintSummary, 'game' | 'langs' | 'variants'>,
+  print: Pick<PrintSummary, 'game' | 'product' | 'langs' | 'variants'>,
   settings: Pick<Settings, 'defaultCondition' | 'preferredLang'>,
-  { variantKey, lang, ...details }: Partial<EntryFields>,
+  { variantKey, lang, condition, ...details }: Partial<EntryFields>,
 ): EntryFields => {
+  const { product } = print;
   const usual = print.variants.find(({ isDefault }) => isDefault) ?? print.variants[0];
   const preferred = settings.preferredLang[print.game];
   const isPrinted = (code: string | undefined): code is string => code !== undefined && print.langs.includes(code);
   return {
     // Always in this order, because attempts to add a card are compared as text.
-    condition: settings.defaultCondition,
+    // What is typed by hand may have been called a card before, and that has a scale of its own.
+    condition: condition && conditionsFor(product).includes(condition) ? condition : usualCondition(product, settings),
     grader: null,
     grade: null,
     quantity: 1,
@@ -38,6 +41,7 @@ export const draftOf = (
     paidOn: null,
     ownPrice: null,
     ...details,
+    ...(product && { grader: null, grade: null }),
     // The card may have been exchanged since the choice.
     variantKey: print.variants.some(({ key }) => key === variantKey) ? variantKey! : (usual?.key ?? ''),
     lang: isPrinted(lang) ? lang : isPrinted(preferred) ? preferred : (print.langs[0] ?? ''),

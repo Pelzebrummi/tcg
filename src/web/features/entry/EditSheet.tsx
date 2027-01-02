@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ChangeResult, EntryFields } from '#shared/api.ts';
 import type { CollectionRow, PriceInfo } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
+import { hasMarketPrice } from '#shared/valuation.ts';
 import { ApiFailure } from '../../app/api.ts';
 import { type About, sendOnce, takeBackLost } from '../../app/attempts.ts';
 import { changeEntry, type EntryChange, isDeleted, rowOf, storedRowOf, toastWithUndo } from '../../app/changes.ts';
@@ -90,9 +91,9 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
     about,
     isOver: () => isDeleted(row.id),
   });
-  // An entry may still know a price the catalogue has lost.
+  // An entry may still know a price the catalogue has lost. An opened product knows none.
   const market =
-    draft.variantKey === row.variantKey && row.ownPrice === null
+    draft.variantKey === row.variantKey && row.ownPrice === null && hasMarketPrice(row.condition)
       ? { ...row.price, value: row.price.full ?? row.price.value }
       : variants.find(({ key }) => key === draft.variantKey)?.price;
 
@@ -145,6 +146,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
         {/* Anew with another state of the entry, so that a closed section opens when something has been added in it. */}
         <EntryForm
           key={row.updatedAt}
+          product={row.product}
           variants={variants}
           value={draft}
           onChange={(changes) => setDraft((current) => ({ ...current, ...changes }))}

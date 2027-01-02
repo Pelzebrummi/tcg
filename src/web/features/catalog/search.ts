@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import type { SearchResult } from '#shared/api.ts';
 import type { PrintSummary } from '#shared/card.ts';
+import type { Kind } from '#shared/products.ts';
 import { api } from '../../app/api.ts';
 import { useKept } from '../../app/screen.ts';
 
@@ -9,6 +10,7 @@ import { useKept } from '../../app/screen.ts';
 export interface SearchWish {
   /** Name in any language, set, set code and number in any mix: "glurak 151", "POR 12". */
   q: string;
+  kind: Kind | '';
   game: string;
   lang: string;
   /** Key of a set. */
@@ -40,7 +42,7 @@ const useSettled = <T>(value: T, ms: number): T => {
   return settled;
 };
 
-const ANYTHING: SearchWish = { q: '', game: '', lang: '', set: '' };
+const ANYTHING: SearchWish = { q: '', kind: '', game: '', lang: '', set: '' };
 
 const useResults = (wish: SearchWish, setWish: (change: (current: SearchWish) => SearchWish) => void): CardSearch => {
   const text = useSettled(wish.q.trim(), 140);

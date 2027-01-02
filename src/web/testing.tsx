@@ -6,7 +6,7 @@ import { onTestFinished, vi } from 'vitest';
 import type { Bootstrap, Settings } from '#shared/api.ts';
 import type { CollectionRow, PrintDetail } from '#shared/card.ts';
 import { DEFAULT_FACTORS } from '#shared/conditions.ts';
-import { SAMPLE_DAY, SAMPLE_GAMES, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, SAMPLE_GAMES, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { BootstrapContext, collectionQuery, queryClient } from './app/queries.ts';
 import { router } from './app/router.ts';
 import { dismissToast, Toaster } from './ui/Toaster.tsx';
@@ -123,4 +123,18 @@ export const samplePrint = (changes: Partial<PrintDetail> = {}): PrintDetail => 
     links: [],
     ...changes,
   };
+};
+
+/** The sealed German trainer box of `sampleProduct`, or another product, which also exists in English. */
+export const sampleBox = (changes: Partial<PrintDetail> = {}): PrintDetail => {
+  const row = sampleProduct({ product: changes.product ?? 'etb' });
+  const { printKey, product, name, number, numberSort, rarity, rarityRank, category, artist, attrs, price } = row;
+  const [variant] = samplePrint().variants;
+  return samplePrint({
+    ...{ product, name, number, numberSort, rarity, rarityRank, category, artist, attrs },
+    key: printKey,
+    variants: [{ ...variant!, key: row.variantKey, label: row.variant, price }],
+    siblings: [{ key: printKey.replace(/de$/, 'en'), lang: 'en', setName: 'Test Set', number: null }],
+    ...changes,
+  });
 };

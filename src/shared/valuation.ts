@@ -9,7 +9,7 @@ import type { Cents } from './money.ts';
  * old: no current price, last known value
  * offer: only an asking price exists, so the card has no value yet
  * held: an implausible jump was held back
- * high: the card is on offer for less than a fiftieth of the value
+ * high: it is on offer for less than a fiftieth of the value
  * thin: the published figures disagree by more than a factor of two
  * shared: the marketplace has one price for several editions of the card
  */
@@ -26,7 +26,7 @@ export const PRICE_FLAGS: Record<PriceFlag, { label: string; text: string }> = {
   held: { label: 'Preissprung', text: 'Der neue Preis weicht extrem ab. Bis er sich bestätigt, gilt der alte.' },
   high: {
     label: 'Wohl zu hoch',
-    text: 'Zurzeit gibt es die Karte für weniger als ein Fünfzigstel dieses Werts zu kaufen. Ein eigener Preis hat Vorrang.',
+    text: 'Zurzeit gibt es Angebote für weniger als ein Fünfzigstel dieses Werts. Ein eigener Preis hat Vorrang.',
   },
   thin: { label: 'Schwankt stark', text: 'Die veröffentlichten Preise liegen weit auseinander.' },
   shared: {

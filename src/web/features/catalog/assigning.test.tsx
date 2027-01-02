@@ -1,9 +1,18 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
-import { sampleRow } from '#shared/report/sample.ts';
+import { sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { router } from '../../app/router.ts';
-import { type Call, fakeServer, lookAround, samplePrint, setCollection, show } from '../../testing.tsx';
+import {
+  type Call,
+  fakeServer,
+  lookAround,
+  sampleBox,
+  samplePrint,
+  setCollection,
+  settings,
+  show,
+} from '../../testing.tsx';
 import AssignScreen from './AssignScreen.tsx';
 
 const wrong = sampleRow({ id: 7, quantity: 2, updatedAt: 't7' });
@@ -14,12 +23,12 @@ const server = () =>
     'GET /api/catalog/print': right,
   });
 /** Opens the screen the way the page of the entry does. */
-const start = () => {
+const start = (change = {}) => {
   act(() => {
     router.replace('/sammlung/7');
     router.push('/suchen/fuer/7');
   });
-  show(<AssignScreen entryId="7" />);
+  show(<AssignScreen entryId="7" />, change);
 };
 
 test('an entry moves to the picked card and merges with the one that is already there', async () => {
@@ -123,6 +132,64 @@ test('a card entered by hand is linked once the catalogue knows it', async () =>
   await waitFor(() => expect(router.place().path).toBe('/sammlung/7'));
   expect(fake.sent('PATCH /api/entries/7')[0]!.body).toMatchObject({ printKey: right.key, variantKey: 'normal' });
   expect(await screen.findByText('Karte zugeordnet')).toBeTruthy();
+});
+
+const kindAsked = (fake: ReturnType<typeof fakeServer>) =>
+  new URL(fake.sent('GET /api/catalog/search')[0]!.url, 'http://x').searchParams.get('kind');
+
+test('a product is looked for among products', async () => {
+  const user = userEvent.setup();
+  const other = sampleBox({ product: 'display' });
+  const box = sampleProduct({ id: 7, condition: 'DAMAGED' });
+  const fake = fakeServer({
+    'GET /api/catalog/search': { prints: [other], next: null },
+    'GET /api/catalog/print': other,
+    'PATCH /api/entries/7': { changeId: 5, rows: [{ ...box, printKey: other.key }], removed: [] },
+  });
+  setCollection([box]);
+  start();
+  expect(screen.getByRole('heading', { level: 1, name: 'Anderes Produkt zuordnen' })).toBeTruthy();
+  expect(screen.getByText('Dieser Eintrag').closest('section')!.textContent).toContain('Versiegelt mit Schäden');
+  await user.click(await screen.findByRole('button', { name: /Testset Display/ }));
+  expect(kindAsked(fake)).toBe('product');
+  const sheet = within(await screen.findByRole('dialog', { name: 'Produkt zuordnen' }));
+  // Both are products, so nothing changes about the state.
+  expect(sheet.queryByText(/Zustand/)).toBe(null);
+  await user.click(await sheet.findByRole('button', { name: 'Zuordnen' }));
+  expect(await screen.findByText('Produkt zugeordnet')).toBeTruthy();
+});
+
+test('a card is looked for among cards, unless it was typed in when there was nothing else', async () => {
+  const fake = server();
+  setCollection([wrong]);
+  start();
+  await screen.findByText('Glutschweif');
+  expect(kindAsked(fake)).toBe('card');
+});
+
+test('what was entered by hand as a card can turn out to be a product, and says what becomes of its state', async () => {
+  const user = userEvent.setup();
+  const box = sampleBox();
+  const byHand = sampleRow({
+    ...{ id: 7, printKey: 'manual/x', variantKey: 'standard', name: 'Testset ETB', number: null },
+    ...{ condition: 'GD', price: { value: null, origin: null, day: null, flags: [] } },
+  });
+  const fake = fakeServer({
+    'GET /api/catalog/search': { prints: [box], next: null },
+    'GET /api/catalog/print': box,
+    'PATCH /api/entries/7': { changeId: 5, rows: [sampleProduct({ id: 7 })], removed: [] },
+  });
+  setCollection([byHand]);
+  const factors = { ...settings.factors, on: true };
+  start({ settings: { ...settings, factors } });
+  await user.click(await screen.findByRole('button', { name: /Testset Top-Trainer-Box/ }));
+  expect(kindAsked(fake)).toBe(null);
+  const button = await screen.findByRole('button', { name: 'Zuordnen' });
+  expect(screen.getByText('Als Zustand gilt danach „Versiegelt“.')).toBeTruthy();
+  // And not with the deduction for a card in this condition.
+  expect(within(button.parentElement!).getByText('60,00 €')).toBeTruthy();
+  await user.click(button);
+  expect(await screen.findByText('Produkt zugeordnet')).toBeTruthy();
 });
 
 test('without a text the search says what it needs', async () => {

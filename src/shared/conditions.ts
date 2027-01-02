@@ -30,6 +30,12 @@ export const isCondition = (value: unknown): value is Condition => ALL_CONDITION
 export const conditionsFor = (product: ProductType | null): readonly Condition[] =>
   product ? PRODUCT_CONDITIONS : CONDITIONS;
 
+/** What is assumed as long as nobody says anything. The setting is about cards, products are bought sealed. */
+export const usualCondition = (
+  product: ProductType | null,
+  { defaultCondition }: { defaultCondition: CardCondition },
+): Condition => (product ? 'SEALED' : defaultCondition);
+
 /** Short form for lists: the letters everyone knows for cards, words for products. */
 export const conditionText = (condition: Condition): string =>
   (CONDITIONS as readonly Condition[]).includes(condition) ? condition : CONDITION_NAMES[condition];

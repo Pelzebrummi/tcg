@@ -1,4 +1,5 @@
 import { type PointerEvent, type SyntheticEvent, useState, useSyncExternalStore } from 'react';
+import type { ProductType } from '#shared/products.ts';
 import { createStore } from '../app/store.ts';
 import css from './CardPicture.module.css';
 import { cx } from './cx.ts';
@@ -10,6 +11,8 @@ export const pictureUrl = (game: string, image: string, width: 240 | 480 | 960):
 
 export interface CardPictureProps {
   game: string;
+  /** Kind of a product. Its picture has any format and is shown whole, in the frame of a card. */
+  product?: ProductType | null;
   /** CardFacts.image or VariantInfo.image. */
   image: string | null;
   /** Shown on a blank card while there is no picture. */
@@ -29,12 +32,13 @@ const landscapes = createStore<ReadonlySet<string>>(new Set());
 
 /**
  * The front of a card in its real proportions, 63 by 88 millimetres. A card in landscape format carries data-landscape.
- * In lists it lies in the middle of a place as high as the others, a large one is as wide as what is around it.
+ * In lists it lies in the middle of a place as high as the others, a large one is as wide as what is around it. A
+ * product carries data-product.
  */
-export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictureProps) => {
+export const CardPicture = ({ game, product, image, name, width, foil, eager }: CardPictureProps) => {
   const isLarge = width > 240;
   const key = `${game}/${image}`;
-  const isLandscape = useSyncExternalStore(landscapes.subscribe, () => landscapes.get().has(key));
+  const isLandscape = useSyncExternalStore(landscapes.subscribe, () => landscapes.get().has(key)) && !product;
   const [isShown, onError, hasFailed] = useImage(image);
   // The small one from the lists lies below a large one until that has arrived, and for good when it never does.
   const [hasSmall, onSmallError, hasSmallFailed] = useImage(isLarge ? image : null);
@@ -43,7 +47,7 @@ export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictu
 
   const onLoad = ({ currentTarget: picture }: SyntheticEvent<HTMLImageElement>) => {
     loaded.set(key, picture.currentSrc);
-    if (picture.naturalWidth > picture.naturalHeight && !isLandscape)
+    if (picture.naturalWidth > picture.naturalHeight && !isLandscape && !product)
       landscapes.set(new Set(landscapes.get()).add(key));
   };
   const onLargeLoad = (event: SyntheticEvent<HTMLImageElement>) => {
@@ -60,7 +64,7 @@ export const CardPicture = ({ game, image, name, width, foil, eager }: CardPictu
       className={cx(css.place, isLandscape && !isLarge && css.upright)}
       style={{ width: isLandscape && isLarge ? '100%' : width }}
     >
-      <span className={css.card} data-landscape={isLandscape || undefined}>
+      <span className={css.card} data-landscape={isLandscape || undefined} data-product={product ? '' : undefined}>
         {isBlank && <span className={css.blank}>{width >= 90 && <span>{name}</span>}</span>}
         {image !== null && hasSmall && arrived !== image && (
           <img

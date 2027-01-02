@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { SAMPLE_DAY, sampleRow } from '#shared/report/sample.ts';
+import { SAMPLE_DAY, sampleProduct, sampleRow } from '#shared/report/sample.ts';
 import { router, usePlace } from '../../app/router.ts';
 import { fakeServer, lookAround, refusal, setCollection, show } from '../../testing.tsx';
 import EntryScreen from '../collection/EntryScreen.tsx';
@@ -28,7 +28,10 @@ test('a card of ones own reaches the collection with its own price', async () =>
   await waitFor(() => expect(router.place().path).toBe('/sammlung/9'));
   const { requestId, ...entry } = server.sent(ADD)[0]!.body;
   expect(entry).toEqual({
-    manual: { game: 'pokemon', name: 'Sonderdruck', setName: 'Messe 2026', number: null, rarity: null },
+    manual: {
+      ...{ game: 'pokemon', product: null, name: 'Sonderdruck', setName: 'Messe 2026' },
+      ...{ number: null, rarity: null },
+    },
     lang: 'ja',
     ownPrice: 1250,
     quantity: 2,
@@ -41,6 +44,45 @@ test('a card of ones own reaches the collection with its own price', async () =>
     paidOn: null,
   });
   expect(await screen.findByText('2 × Sonderdruck hinzugefügt')).toBeTruthy();
+});
+
+test('a product of ones own has a type instead of a number and a rarity, and is sealed at first', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [ADD]: { changeId: 5, rows: [sampleProduct({ id: 9 })], removed: [] } });
+  setCollection([]);
+  show(<ManualCardScreen />);
+  await user.click(screen.getByRole('radio', { name: 'NM' }));
+  await user.click(screen.getByRole('radio', { name: 'Produkt' }));
+  expect(screen.queryByLabelText('Nummer')).toBe(null);
+  expect(screen.queryByLabelText('Seltenheit')).toBe(null);
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Versiegelt(?! mit)/ }).checked).toBe(true);
+  // There is no market price for it, so none is promised.
+  expect(screen.queryByText(/zum Marktpreis/)).toBe(null);
+  await user.selectOptions(screen.getByLabelText('Produktart'), 'Tin');
+  await user.type(screen.getByLabelText('Name'), 'Messe-Tin');
+  await user.type(screen.getByLabelText('Eigener Preis'), '40');
+  await user.click(save());
+  await waitFor(() => expect(server.sent(ADD)).toHaveLength(1));
+  expect(server.sent(ADD)[0]!.body).toMatchObject({
+    manual: { game: 'pokemon', product: 'tin', name: 'Messe-Tin', setName: '', number: null, rarity: null },
+    ...{ condition: 'SEALED', ownPrice: 4000, grader: null },
+  });
+});
+
+test('what was typed about a card is still there when it turns out to be no product, but not sent for one', async () => {
+  const user = userEvent.setup();
+  const server = fakeServer({ [ADD]: { changeId: 5, rows: [sampleProduct({ id: 9 })], removed: [] } });
+  setCollection([]);
+  show(<ManualCardScreen />);
+  await user.type(screen.getByLabelText('Name'), 'Sonderdruck');
+  await user.type(screen.getByLabelText('Nummer'), '7');
+  await user.click(screen.getByRole('radio', { name: 'Produkt' }));
+  await user.click(screen.getByRole('radio', { name: 'Karte' }));
+  expect(screen.getByLabelText<HTMLInputElement>('Nummer').value).toBe('7');
+  await user.click(screen.getByRole('radio', { name: 'Produkt' }));
+  await user.click(save());
+  await waitFor(() => expect(server.sent(ADD)).toHaveLength(1));
+  expect(server.sent(ADD)[0]!.body.manual).toMatchObject({ product: 'display', number: null });
 });
 
 test('the languages follow the game, and what is no price cannot be saved', async () => {
@@ -189,6 +231,47 @@ test('a half-filled form can be brought back after going back, but nothing is sa
   await isThere();
 });
 
+test('a product entered by hand keeps its type when its name is corrected', async () => {
+  const user = userEvent.setup();
+  const row = sampleProduct({ printKey: 'manual/abc', product: 'tin', name: 'Mese-Tin' });
+  const patch = `PATCH /api/entries/${row.id}`;
+  const server = fakeServer({
+    'POST /api/history': { points: [] },
+    [patch]: { changeId: 5, rows: [{ ...row, name: 'Messe-Tin' }], removed: [] },
+  });
+  setCollection([row]);
+  show(<EntryScreen id={String(row.id)} />);
+  await user.click(screen.getByRole('button', { name: /Angaben zum Produkt ändern/ }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Angaben zum Produkt' }));
+  expect(sheet.getByLabelText<HTMLSelectElement>('Produktart').value).toBe('tin');
+  await user.clear(sheet.getByLabelText('Name'));
+  await user.type(sheet.getByLabelText('Name'), 'Messe-Tin');
+  expect(sheet.queryByText(/Als Zustand gilt/)).toBe(null);
+  await user.click(sheet.getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByText('Geändert')).toBeTruthy();
+  expect(server.sent(patch)[0]!.body.manual).toMatchObject({ product: 'tin', name: 'Messe-Tin' });
+});
+
+test('a card typed in before there were products can become one, and the form says what becomes of its state', async () => {
+  const user = userEvent.setup();
+  const row = sampleRow({ printKey: 'manual/abc', name: 'Messe-Tin', number: '7', condition: 'GD' });
+  const patch = `PATCH /api/entries/${row.id}`;
+  const server = fakeServer({
+    'POST /api/history': { points: [] },
+    [patch]: { changeId: 5, rows: [sampleProduct({ id: row.id, printKey: 'manual/abc' })], removed: [] },
+  });
+  setCollection([row]);
+  show(<EntryScreen id={String(row.id)} />);
+  await user.click(screen.getByRole('button', { name: /Angaben zur Karte ändern/ }));
+  const sheet = within(await screen.findByRole('dialog'));
+  expect(sheet.queryByText(/Als Zustand gilt/)).toBe(null);
+  await user.click(sheet.getByRole('radio', { name: 'Produkt' }));
+  expect(sheet.getByText('Als Zustand gilt danach „Versiegelt“.')).toBeTruthy();
+  await user.click(sheet.getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByText('Geändert')).toBeTruthy();
+  expect(server.sent(patch)[0]!.body.manual).toMatchObject({ product: 'display', number: null });
+});
+
 test('what was typed about a card can be corrected', async () => {
   const user = userEvent.setup();
   const set = { ...sampleRow().set, key: 'manual/pokemon/', name: 'Ohne Set', nameAlt: null };
@@ -223,7 +306,7 @@ test('what was typed about a card can be corrected', async () => {
   await user.click(sheet.getByRole('button', { name: 'Speichern' }));
   expect(await screen.findByText('Geändert')).toBeTruthy();
   const change = {
-    manual: { game: 'pokemon', name: 'Pikachu', setName: 'Promos', number: '7', rarity: null },
+    manual: { game: 'pokemon', product: null, name: 'Pikachu', setName: 'Promos', number: '7', rarity: null },
     lang: 'ja',
   };
   expect(server.sent(patch).map(({ body }) => body)).toEqual([

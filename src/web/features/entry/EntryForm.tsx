@@ -3,9 +3,10 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { EntryFields } from '#shared/api.ts';
 import type { VariantInfo } from '#shared/card.ts';
-import { CONDITION_NAMES, CONDITIONS, type Condition, GRADERS } from '#shared/conditions.ts';
+import { type CardCondition, CONDITION_NAMES, CONDITIONS, type Condition, GRADERS } from '#shared/conditions.ts';
 import { dayOf } from '#shared/days.ts';
-import { PRICE_FLAGS } from '#shared/valuation.ts';
+import type { ProductType } from '#shared/products.ts';
+import { hasMarketPrice, PRICE_FLAGS } from '#shared/valuation.ts';
 import { useCollection } from '../../app/queries.ts';
 import { Choice, Choices } from '../../ui/Choice.tsx';
 import { cx } from '../../ui/cx.ts';
@@ -25,8 +26,9 @@ import { GRADED_NOTE } from '../../ui/Price.tsx';
 import { WorthOf } from '../collection/Worth.tsx';
 import { variantTitle } from './draft.ts';
 import css from './EntryForm.module.css';
+import { ProductConditions } from './ProductConditions.tsx';
 
-const CONDITION_HINTS: Record<Condition, string> = {
+const CONDITION_HINTS: Record<CardCondition, string> = {
   MT: 'wie frisch aus der Packung, ohne jeden Makel',
   NM: 'fast makellos, höchstens winzige Spuren',
   EX: 'leichte Spuren an Kanten oder Oberfläche',
@@ -34,9 +36,6 @@ const CONDITION_HINTS: Record<Condition, string> = {
   LP: 'deutlich bespielt, viele Kratzer und weiße Kanten',
   PL: 'stark abgenutzt, aber noch spielbar',
   PO: 'beschädigt, zum Beispiel geknickt oder beschrieben',
-  SEALED: 'Folie und Karton sind heil',
-  DAMAGED: 'noch nie geöffnet, aber Folie gerissen oder Karton eingedrückt',
-  OPENED: 'dafür gibt es keinen Marktpreis, nur einen eigenen',
 };
 const CONDITION_CODES = CONDITIONS.map((code) => ({ value: code, label: code }));
 
@@ -86,12 +85,16 @@ export const usePlaces = (): string[] => {
   }, [rows]);
 };
 
+/** Nothing else gives an opened product a value, so its own price is not among the details. */
+const needsOwnPrice = ({ condition }: Pick<EntryFields, 'condition'>) => !hasMarketPrice(condition);
+
 const hasDetails = (value: EntryFields) =>
-  [value.grader, value.grade, value.location, value.note, value.paid, value.paidOn, value.ownPrice].some(
-    (entry) => entry !== null,
-  );
+  [value.grader, value.grade, value.location, value.note, value.paid, value.paidOn].some((entry) => entry !== null) ||
+  (value.ownPrice !== null && !needsOwnPrice(value));
 
 export interface EntryFormProps {
+  /** Kind of the product it is about. Null for a card. */
+  product: ProductType | null;
   variants: readonly Variant[];
   value: EntryFields;
   onChange: (changes: Partial<EntryFields>) => void;
@@ -104,7 +107,15 @@ export interface EntryFormProps {
 }
 
 /** Everything one can say about a copy: variant, condition and quantity at once, the rest on demand. */
-export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity, withoutOwnPrice }: EntryFormProps) => {
+export const EntryForm = ({
+  product,
+  variants,
+  value,
+  onChange,
+  onValid,
+  withoutQuantity,
+  withoutOwnPrice,
+}: EntryFormProps) => {
   const [isOpen, setOpen] = useState(() => hasDetails(value));
   const [wrong, setWrong] = useState<readonly string[]>([]);
   const places = usePlaces();
@@ -119,6 +130,25 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
     onChange({ [field]: typed === '' ? null : typed });
   const graders = [...new Set([...GRADERS, ...(value.grader ? [value.grader] : [])])];
   const market = variants.find(({ key }) => key === value.variantKey)?.price.value ?? null;
+  const isOwnPriceFirst = needsOwnPrice(value) && !withoutOwnPrice;
+  const changeCondition = (condition: Condition) => {
+    // The field for the price goes elsewhere then, and starts again with the last amount that was one.
+    if (needsOwnPrice({ condition }) !== needsOwnPrice(value)) report('ownPrice')(true);
+    onChange({ condition });
+  };
+  const ownPrice = !withoutOwnPrice && (
+    <Field
+      label="Eigener Preis"
+      note={isOwnPriceFirst ? 'Für ein Stück. Nur damit zählt es mit.' : 'Für ein Stück. Zählt statt des Marktpreises.'}
+    >
+      <MoneyField
+        withoutZero
+        value={value.ownPrice}
+        onChange={(ownPrice) => onChange({ ownPrice })}
+        onValid={report('ownPrice')}
+      />
+    </Field>
+  );
   const toggle = () => {
     // What keeps the form from being saved stays in sight.
     flushSync(() => setOpen(!isOpen || wrong.length > 0));
@@ -134,25 +164,31 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
           onChange={(variantKey) => onChange({ variantKey })}
         />
       )}
-      <Fields>
-        <Field
-          label="Zustand"
-          stacked
-          note={`${CONDITION_NAMES[value.condition]}: ${CONDITION_HINTS[value.condition]}`}
-        >
-          <Segmented
-            label="Zustand"
-            value={value.condition}
-            onChange={(condition) => onChange({ condition })}
-            options={CONDITION_CODES}
-          />
-        </Field>
-        {!withoutQuantity && (
-          <Field label="Stückzahl">
-            <Stepper value={value.quantity} max={9999} onChange={(quantity) => onChange({ quantity })} />
-          </Field>
-        )}
-      </Fields>
+      {product && <ProductConditions value={value.condition} onChange={changeCondition} hasMarket={market !== null} />}
+      {(!product || !withoutQuantity || isOwnPriceFirst) && (
+        <Fields>
+          {!product && (
+            <Field
+              label="Zustand"
+              stacked
+              note={`${CONDITION_NAMES[value.condition]}: ${CONDITION_HINTS[value.condition as CardCondition]}`}
+            >
+              <Segmented
+                label="Zustand"
+                value={value.condition as CardCondition}
+                onChange={changeCondition}
+                options={CONDITION_CODES}
+              />
+            </Field>
+          )}
+          {!withoutQuantity && (
+            <Field label="Stückzahl">
+              <Stepper value={value.quantity} max={9999} onChange={(quantity) => onChange({ quantity })} />
+            </Field>
+          )}
+          {isOwnPriceFirst && ownPrice}
+        </Fields>
+      )}
       <div ref={details} className={css.details}>
         <button type="button" className={css.more} aria-expanded={isOpen} aria-controls={more} onClick={toggle}>
           Kaufpreis, Lagerort und mehr
@@ -177,16 +213,18 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
                 />
               </Field>
               {/* Also with an own price. When that is emptied, nothing may move under the finger. */}
-              <Field label="Gegradet von" note={value.grader && market !== null && GRADED_NOTE}>
-                <Select
-                  value={value.grader ?? ''}
-                  onChange={(grader) => onChange(grader === '' ? { grader: null, grade: null } : { grader })}
-                  options={[
-                    { value: '', label: 'nicht gegradet' },
-                    ...graders.map((name) => ({ value: name, label: name })),
-                  ]}
-                />
-              </Field>
+              {!product && (
+                <Field label="Gegradet von" note={value.grader && market !== null && GRADED_NOTE}>
+                  <Select
+                    value={value.grader ?? ''}
+                    onChange={(grader) => onChange(grader === '' ? { grader: null, grade: null } : { grader })}
+                    options={[
+                      { value: '', label: 'nicht gegradet' },
+                      ...graders.map((name) => ({ value: name, label: name })),
+                    ]}
+                  />
+                </Field>
+              )}
               {value.grader && (
                 <Field label="Note">
                   <TextField
@@ -198,16 +236,7 @@ export const EntryForm = ({ variants, value, onChange, onValid, withoutQuantity,
                   />
                 </Field>
               )}
-              {!withoutOwnPrice && (
-                <Field label="Eigener Preis" note="Für ein Stück. Zählt statt des Marktpreises.">
-                  <MoneyField
-                    withoutZero
-                    value={value.ownPrice}
-                    onChange={(ownPrice) => onChange({ ownPrice })}
-                    onValid={report('ownPrice')}
-                  />
-                </Field>
-              )}
+              {!isOwnPriceFirst && ownPrice}
               <Field label="Notiz" stacked>
                 <TextArea value={value.note ?? ''} onChange={text('note')} maxLength={2000} />
               </Field>

@@ -105,6 +105,17 @@ test('without a connection a large picture stays the one a list has shown, and i
   expect(document.body.textContent).toBe('Pikachu');
 });
 
+test('the picture of a product stays upright in its frame, whatever its format is', () => {
+  const box = <CardPicture game="pokemon" image="w" name="Display" width={376} product="display" />;
+  const { container } = render(box);
+  const frame = container.querySelector('[data-product]')!;
+  const picture = frame.querySelector('img')!;
+  Object.defineProperties(picture, { naturalWidth: { value: 1000 }, naturalHeight: { value: 700 } });
+  fireEvent.load(picture);
+  expect(container.querySelector('[data-landscape]')).toBe(null);
+  expect(showOne('w2', 46)()[0]!.closest('[data-product]')).toBe(null);
+});
+
 test('a card whose picture lies sideways has that format, too, and from then on before its picture is there', () => {
   const cards = () => [...document.querySelectorAll('[data-landscape]')];
   const [picture] = showOne('e', 46)();

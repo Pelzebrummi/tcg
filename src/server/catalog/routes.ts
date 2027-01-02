@@ -47,7 +47,7 @@ export const registerCatalog = (app: FastifyInstance, ctx: AppContext): void => 
   });
   app.get('/api/catalog/print', async (request): Promise<PrintAnswer> => {
     const detail = printDetail(ctx, request.user.id, parse(byKey, request.query).key);
-    if (!detail) throw notFound('Diese Karte steht nicht im Katalog.');
+    if (!detail) throw notFound('Das steht nicht im Katalog.');
     return detail;
   });
   app.get('/api/prices/history', async (request): Promise<PriceHistory> => {

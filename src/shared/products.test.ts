@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { ALL_CONDITIONS, CONDITIONS, conditionsFor, conditionText, DEFAULT_FACTORS } from './conditions.ts';
+import {
+  ALL_CONDITIONS,
+  CONDITIONS,
+  conditionsFor,
+  conditionText,
+  DEFAULT_FACTORS,
+  usualCondition,
+} from './conditions.ts';
 import { kindsText, piecesText, productsText, unitsText, unitWord } from './counts.ts';
-import { isProductType, kindWord, PRODUCT_NAMES, PRODUCTS, productSort, searchWords } from './products.ts';
+import { isProductType, kindWord, numberWord, PRODUCT_NAMES, PRODUCTS, productSort, searchWords } from './products.ts';
 import { numberSort } from './text.ts';
 import { hasMarketPrice, shareOf } from './valuation.ts';
 
@@ -31,6 +38,14 @@ describe('products', () => {
     expect(kindWord({ product: 'tin' })).toBe('Produkt');
     expect(kindWord({ product: null })).toBe('Karte');
     expect(kindWord({})).toBe('Karte');
+  });
+  test('a single one has the gender of its word', () => {
+    expect([1, 2].map((count) => numberWord(count, { product: null }))).toEqual(['eine', '2']);
+    expect([1, 2].map((count) => numberWord(count, { product: 'tin' }))).toEqual(['eins', '2']);
+  });
+  test('are sealed as long as nobody says otherwise, whatever the usual condition of cards is', () => {
+    expect(usualCondition('tin', { defaultCondition: 'EX' })).toBe('SEALED');
+    expect(usualCondition(null, { defaultCondition: 'EX' })).toBe('EX');
   });
   test('are known by the words people use', () => {
     expect(searchWords('etb')).toEqual(expect.arrayContaining(['ETB', 'TTB', 'Trainerbox']));

@@ -46,7 +46,7 @@ const printTarget = (print: PrintSummary, variant: VariantInfo, lang: string): T
   };
 };
 
-const unknownPrint = () => badRequest('Diese Karte gibt es im Katalog nicht.');
+const unknownPrint = () => badRequest('Das gibt es im Katalog nicht.');
 const unknownVariant = (product: ProductType | null) =>
   badRequest(`Diese Variante gibt es von ${product ? 'dem Produkt' : 'der Karte'} nicht.`);
 const unknownLang = (product: ProductType | null) =>

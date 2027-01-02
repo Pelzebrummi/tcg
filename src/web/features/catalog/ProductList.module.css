@@ -1,0 +1,7 @@
+.products {
+  scroll-margin-top: calc(var(--covered) + 8px);
+}
+.owned {
+  color: var(--ink);
+  font-weight: 600;
+}

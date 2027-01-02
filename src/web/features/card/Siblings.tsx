@@ -37,7 +37,15 @@ const SiblingList = ({ title, game, siblings, titleOf, detailOf }: SiblingListPr
             <Row
               key={sibling.key}
               to={cardPath(sibling.key)}
-              leading={<CardPicture game={game} image={print?.image ?? null} name={titleOf(sibling)} width={46} />}
+              leading={
+                <CardPicture
+                  game={game}
+                  product={print?.product}
+                  image={print?.image ?? null}
+                  name={titleOf(sibling)}
+                  width={46}
+                />
+              }
               title={titleOf(sibling)}
               detail={detailOf(sibling)}
               value={<span className={css.price}>{variant && <WorthOf price={variant.price} />}</span>}

@@ -2,6 +2,7 @@ import { PlusIcon } from '@phosphor-icons/react/Plus';
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { cardName, setName } from '#shared/names.ts';
+import { numberWord } from '#shared/products.ts';
 import { IconButton } from '../../ui/Button.tsx';
 import { CardRow } from '../../ui/CardRow.tsx';
 import { cx } from '../../ui/cx.ts';
@@ -11,7 +12,7 @@ import { ErrorState, Waiting } from '../../ui/states.tsx';
 import { WorthOf } from '../collection/Worth.tsx';
 import { NoCards } from './NoCards.tsx';
 import css from './SearchResults.module.css';
-import type { CardSearch } from './search.ts';
+import type { CardSearch, SearchWish } from './search.ts';
 
 /** Calls `more` shortly before the end of the list comes into view. */
 const End = ({ more }: { more: () => void }) => {
@@ -24,7 +25,19 @@ const End = ({ more }: { more: () => void }) => {
   return <div ref={place} />;
 };
 
-const ownedText = (owned: number) => (owned === 1 ? 'eine im Besitz' : `${owned} im Besitz`);
+const NOTHING: Record<SearchWish['kind'], [missing: string, hint: string, kind: string]> = {
+  '': ['nichts', 'ein kürzerer Name oder nur die Nummer', 'Karten'],
+  card: ['keine Karte', 'ein kürzerer Name oder nur die Nummer', 'Karten'],
+  product: ['kein Produkt', 'ein kürzerer Name', 'Produkte'],
+};
+
+/** Why there are no results, and what to do about it. */
+const nothingText = ({ q, kind }: SearchWish): string => {
+  const [missing, hint, all] = NOTHING[kind];
+  return q.trim()
+    ? `Zu „${q.trim()}“ gibt es im Katalog ${missing}. Oft hilft ${hint}.`
+    : `Dafür gibt es im Katalog noch keine ${all}.`;
+};
 
 export interface SearchResultsProps {
   search: CardSearch;
@@ -44,18 +57,7 @@ export const SearchResults = ({ search, onPick, pathOf, onAdd, otherwise }: Sear
   // An empty result of the text before says nothing about this one.
   if (!prints || (prints.length === 0 && isStale)) return <Waiting />;
   if (prints.length === 0) {
-    return (
-      <NoCards
-        game={wish.game}
-        title="Nichts gefunden"
-        text={
-          wish.q.trim()
-            ? `Zu „${wish.q.trim()}“ gibt es im Katalog keine Karte. Oft hilft ein kürzerer Name oder nur die Nummer.`
-            : 'Dafür gibt es im Katalog noch keine Karten.'
-        }
-        action={otherwise}
-      />
-    );
+    return <NoCards game={wish.game} title="Nichts gefunden" text={nothingText(wish)} action={otherwise} />;
   }
   return (
     <div className={cx(isStale && css.stale)} aria-busy={isStale}>
@@ -71,7 +73,9 @@ export const SearchResults = ({ search, onPick, pathOf, onAdd, otherwise }: Sear
                 detail={
                   <>
                     {setName(print.set)}
-                    {print.owned > 0 && <strong className={css.owned}>{`, ${ownedText(print.owned)}`}</strong>}
+                    {print.owned > 0 && (
+                      <strong className={css.owned}>{`, ${numberWord(print.owned, print)} im Besitz`}</strong>
+                    )}
                   </>
                 }
                 value={<WorthOf price={variant.price} />}

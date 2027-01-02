@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { SAMPLE_GAMES } from '#shared/report/sample.ts';
-import { samplePrint } from '../../testing.tsx';
-import { cardFacts } from './facts.ts';
+import { SAMPLE_GAMES, sampleProduct } from '#shared/report/sample.ts';
+import { sampleBox, samplePrint } from '../../testing.tsx';
+import { cardFacts, copyFacts } from './facts.ts';
 
 const [pokemon, cyberpunk] = SAMPLE_GAMES;
 const valuesOf = (facts: ReturnType<typeof cardFacts>, label: string) =>
@@ -31,6 +31,18 @@ test('the kind of card is not repeated when the card itself names it', () => {
   const text = { facts: [{ label: 'Typ', value: 'Legende' }], blocks: [] };
   const facts = cardFacts(samplePrint({ game: 'cyberpunk', category: 'legend', attrs: {}, text }), cyberpunk!);
   expect(facts.filter(({ value }) => value === 'Legende')).toEqual([{ label: 'Typ', value: 'Legende' }]);
+});
+
+test('of a product there is its type and when its set appeared, and of a copy no variant', () => {
+  expect(cardFacts(sampleBox(), pokemon!)).toEqual([
+    { label: 'Produktart', value: 'Top-Trainer-Box' },
+    { label: 'Set erschienen', value: '27.03.2026' },
+  ]);
+  const copy = copyFacts(sampleProduct({ condition: 'DAMAGED' }), 1).filter(({ value }) => value);
+  expect(copy.map(({ label, value }) => [label, value])).toEqual([
+    ['Zustand', 'Versiegelt mit Schäden'],
+    ['Hinzugefügt am', '01.12.2026'],
+  ]);
 });
 
 test('yes or no is written out, 0 is a value and what is unknown is left out', () => {

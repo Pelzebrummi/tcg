@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { PrintSummary } from '#shared/card.ts';
 import { cardName } from '#shared/names.ts';
+import { kindWord } from '#shared/products.ts';
 import { type About, addCard, collectionStand } from '../../app/attempts.ts';
 import { useReturned, useUnsaved } from '../../app/unsaved.ts';
 import { Button } from '../../ui/Button.tsx';
@@ -33,7 +34,7 @@ const AddForm = ({ request, known, onAdded, autoFocus }: AddFormProps) => {
     isNew: true,
     isChanged,
     name: print ? cardName(print) : '',
-    message: 'Karte nicht hinzugefügt',
+    message: `${kindWord(print ?? {})} nicht hinzugefügt`,
     about,
   });
   const close = useCloseSheet();
@@ -52,7 +53,13 @@ const AddForm = ({ request, known, onAdded, autoFocus }: AddFormProps) => {
       <CardHead card={print} lang={draft.lang} image={variant?.image} owned={print.owned} pictureRef={picture} />
       <div className={css.form} inert={isSaving}>
         <EditionField editions={editions} printKey={print.key} lang={draft.lang} onChange={exchange} />
-        <EntryForm variants={print.variants} value={draft} onChange={change} onValid={setValid} />
+        <EntryForm
+          product={print.product}
+          variants={print.variants}
+          value={draft}
+          onChange={change}
+          onValid={setValid}
+        />
       </div>
       <SheetFooter>
         <SaveBar market={variant?.price} entry={draft}>
@@ -83,7 +90,7 @@ export interface AddSheetProps {
   autoFocus?: boolean;
 }
 
-/** Adds a card of the catalogue to the collection. */
+/** Adds a card or a product of the catalogue to the collection. */
 export const AddSheet = ({ sheet, ...rest }: AddSheetProps) => (
   <Sheet sheet={sheet} title="Hinzufügen" tall>
     {(request) => <AddForm request={request} {...rest} />}

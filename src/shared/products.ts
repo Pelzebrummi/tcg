@@ -56,3 +56,7 @@ export type Kind = 'card' | 'product';
 /** What to call it in a sentence. Facts stored before there were products have no type. */
 export const kindWord = ({ product }: { product?: ProductType | null }): 'Karte' | 'Produkt' =>
   product ? 'Produkt' : 'Karte';
+
+/** How many of them, for "Du hast … davon": "eine" card, "eins" of a product, "3" of both. */
+export const numberWord = (count: number, { product }: { product?: ProductType | null }): string =>
+  count === 1 ? (product ? 'eins' : 'eine') : String(count);

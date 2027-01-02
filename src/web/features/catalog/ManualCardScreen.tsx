@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { EntryFields } from '#shared/api.ts';
+import { kindWord } from '#shared/products.ts';
 import { type About, addCard, collectionStand } from '../../app/attempts.ts';
 import { useGame, useGames, useSettings } from '../../app/queries.ts';
 import { router } from '../../app/router.ts';
@@ -14,9 +15,9 @@ import { EntryForm } from '../entry/EntryForm.tsx';
 import { SaveBar } from '../entry/SaveBar.tsx';
 import { emptyManualCard, ManualCardForm } from './ManualCardForm.tsx';
 import css from './ManualCardScreen.module.css';
-import { knownFacts } from './manual.ts';
+import { knownFacts, savedFacts } from './manual.ts';
 
-/** Adds a card the catalogue does not know. */
+/** Adds a card or a product the catalogue does not know. */
 export default function ManualCardScreen() {
   const [first] = useGames();
   const [{ key }] = useState(router.place);
@@ -34,15 +35,16 @@ export default function ManualCardScreen() {
   const [isSaving, run] = useUnsaved('manual', {
     isChanged: Object.keys(chosen).length > 0 || JSON.stringify(card) !== JSON.stringify(start),
     name,
-    message: 'Karte nicht hinzugefügt',
+    message: `${kindWord(card)} nicht hinzugefügt`,
     about,
   });
 
   const langs = languages.map(({ code }) => code);
-  const { variantKey: _none, ...entry } = draftOf({ game: card.game, langs, variants: [] }, useSettings(), chosen);
+  const print = { game: card.game, product: card.product ?? null, langs, variants: [] };
+  const { variantKey: _none, ...entry } = draftOf(print, useSettings(), chosen);
   const change = (changes: Partial<EntryFields>) => setChosen((current) => ({ ...current, ...changes }));
   const save = async () => {
-    const { rows, tell } = await addCard(about, { ...entry, manual: card });
+    const { rows, tell } = await addCard(about, { ...entry, manual: savedFacts(card) });
     if (router.place().key === key) router.replace(`/sammlung/${rows[0]!.id}`);
     else {
       // Someone who has gone on in the meantime is not called back. What stays in the tab is for the next card.
@@ -66,7 +68,7 @@ export default function ManualCardScreen() {
           </Field>
         </ManualCardForm>
         <Fields>
-          <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es für diese Karte nicht.">
+          <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es dafür nicht.">
             <MoneyField
               withoutZero
               value={entry.ownPrice}
@@ -76,6 +78,7 @@ export default function ManualCardScreen() {
           </Field>
         </Fields>
         <EntryForm
+          product={print.product}
           variants={[]}
           value={{ ...entry, variantKey: '' }}
           onChange={change}

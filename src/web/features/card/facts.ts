@@ -4,6 +4,7 @@ import { formatCount } from '#shared/counts.ts';
 import { dayOf, formatDay } from '#shared/days.ts';
 import type { AttrValue, FacetMeta, GameMeta } from '#shared/game.ts';
 import { formatMoney } from '#shared/money.ts';
+import { PRODUCT_NAMES } from '#shared/products.ts';
 import { gradeOf } from '../collection/texts.ts';
 import type { Fact } from './Facts.tsx';
 
@@ -18,6 +19,13 @@ const written = ({ values }: FacetMeta, stored: AttrValue): string => {
 
 /** What is printed on a card besides its text, and what the catalogue knows about it. Every property once. */
 export const cardFacts = (print: PrintDetail, game: GameMeta): Fact[] => {
+  if (print.product) {
+    const { released } = print.set;
+    return [
+      { label: 'Produktart', value: PRODUCT_NAMES[print.product] },
+      ...(released ? [{ label: 'Set erschienen', value: formatDay(released) }] : []),
+    ];
+  }
   const printed = print.text?.facts ?? [];
   const category = print.category && (game.categories[print.category] ?? print.category);
   const facts: Fact[] = [
@@ -36,7 +44,7 @@ export const cardFacts = (print: PrintDetail, game: GameMeta): Fact[] => {
 
 /** What the owner has noted about these copies of a card. */
 export const copyFacts = (row: CollectionRow, quantity: number): Fact[] => [
-  { label: 'Variante', value: !row.printKey.startsWith('manual/') && row.variant },
+  { label: 'Variante', value: !row.product && !row.printKey.startsWith('manual/') && row.variant },
   { label: 'Zustand', value: CONDITION_NAMES[row.condition] },
   { label: 'Grading', value: gradeOf(row) },
   { label: 'Lagerort', value: row.location },

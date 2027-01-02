@@ -7,13 +7,14 @@ import { Button } from '../../ui/Button.tsx';
 import { Field, Fields, MoneyField, Select } from '../../ui/fields.tsx';
 import { SheetFooter } from '../../ui/Sheet.tsx';
 import { emptyManualCard, ManualCardForm } from '../catalog/ManualCardForm.tsx';
+import { savedFacts } from '../catalog/manual.ts';
 import { draftOf } from '../entry/draft.ts';
 import { EntryForm } from '../entry/EntryForm.tsx';
 import { SaveBar } from '../entry/SaveBar.tsx';
 import { confirmPhoto } from './confirm.ts';
 import css from './ManualPage.module.css';
 
-/** Describes the card of a photo by hand, when the catalogue does not have it. */
+/** Describes what is on a photo by hand, when the catalogue does not have it. */
 export const ManualPage = ({ id }: { id: string }) => {
   const [first] = useGames();
   // The photo waits, and so does what was already typed.
@@ -26,7 +27,8 @@ export const ManualPage = ({ id }: { id: string }) => {
   const [isSaving, run] = useAction();
 
   const langs = languages.map(({ code }) => code);
-  const { variantKey: _none, ...entry } = draftOf({ game: card.game, langs, variants: [] }, useSettings(), chosen);
+  const print = { game: card.game, product: card.product ?? null, langs, variants: [] };
+  const { variantKey: _none, ...entry } = draftOf(print, useSettings(), chosen);
   const change = (changes: Partial<EntryFields>) => setChosen((current) => ({ ...current, ...changes }));
   return (
     <>
@@ -41,7 +43,7 @@ export const ManualPage = ({ id }: { id: string }) => {
           </Field>
         </ManualCardForm>
         <Fields>
-          <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es für diese Karte nicht.">
+          <Field label="Eigener Preis" note="Für ein Stück. Einen Marktpreis gibt es dafür nicht.">
             <MoneyField
               withoutZero
               value={entry.ownPrice}
@@ -51,6 +53,7 @@ export const ManualPage = ({ id }: { id: string }) => {
           </Field>
         </Fields>
         <EntryForm
+          product={print.product}
           variants={[]}
           value={{ ...entry, variantKey: '' }}
           onChange={change}
@@ -65,7 +68,7 @@ export const ManualPage = ({ id }: { id: string }) => {
             wide
             busy={isSaving}
             disabled={!isNamed || !isPrice || !isValid}
-            onClick={() => run(() => confirmPhoto(id, { ...entry, manual: card }))}
+            onClick={() => run(() => confirmPhoto(id, { ...entry, manual: savedFacts(card) }))}
           >
             In die Sammlung
           </Button>

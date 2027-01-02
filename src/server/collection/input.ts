@@ -15,7 +15,7 @@ const RULES: Record<string, string> = {
   condition: 'Zustand',
   lang: 'Sprache',
   variantKey: 'Variante',
-  printKey: 'Karte',
+  printKey: 'Karte oder Produkt',
   grader: 'Grading-Firma (höchstens 20 Zeichen)',
   grade: 'Note (höchstens 20 Zeichen)',
   location: 'Lagerort (höchstens 100 Zeichen)',

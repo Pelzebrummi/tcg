@@ -1,8 +1,7 @@
 import type { BulkPatch, ChangeResult, EntryPatch, NewEntry, Settings } from '#shared/api.ts';
 import type { CollectionRow } from '#shared/card.ts';
-import { type Condition, conditionsFor } from '#shared/conditions.ts';
+import { conditionsFor, usualCondition } from '#shared/conditions.ts';
 import type { Day } from '#shared/days.ts';
-import type { ProductType } from '#shared/products.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/open.ts';
 import { badRequest, conflict } from '../http.ts';
@@ -59,9 +58,6 @@ const mergeEqual = (edit: Edit, entry: EntryRow): void => {
   edit.remove(entry);
   edit.moved(entry.id, twin.id, entry.quantity);
 };
-
-const usualCondition = (product: ProductType | null, settings: Settings): Condition =>
-  product ? 'SEALED' : settings.defaultCondition;
 
 type State = Pick<EntryRow, 'condition' | 'grader' | 'grade'>;
 

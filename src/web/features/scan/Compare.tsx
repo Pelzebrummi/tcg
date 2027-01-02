@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import type { CardFacts } from '#shared/card.ts';
 import { useWide } from '../../app/screen.ts';
 import { CardPicture } from '../../ui/CardPicture.tsx';
 import css from './Compare.module.css';
@@ -8,7 +9,7 @@ import type { WaitingPhoto } from './waiting.ts';
 export interface CompareProps {
   photo: WaitingPhoto;
   /** The card that was found. While there is none, a blank card says `name`. */
-  card: { game: string; image: string | null } | null;
+  card: Pick<CardFacts, 'game' | 'product' | 'image'> | null;
   name: string;
   /** Below the photo, for example the button that discards it. */
   belowPhoto: ReactNode;
@@ -27,7 +28,14 @@ export const Compare = ({ photo, card, name, belowPhoto, belowCard, cardRef }: C
       </div>
       <div className={css.side}>
         <div ref={cardRef}>
-          <CardPicture game={card?.game ?? ''} image={card?.image ?? null} name={name} width={wide ? 480 : 168} eager />
+          <CardPicture
+            game={card?.game ?? ''}
+            product={card?.product}
+            image={card?.image ?? null}
+            name={name}
+            width={wide ? 480 : 168}
+            eager
+          />
         </div>
         {belowCard}
       </div>

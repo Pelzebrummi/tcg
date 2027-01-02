@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
+import type { SetInfo } from '#shared/api.ts';
 import { useGames } from '../../app/queries.ts';
 import { useKept, usePreference } from '../../app/screen.ts';
 import { useBack } from '../../app/useBack.ts';
@@ -39,7 +40,8 @@ export default function SetsScreen() {
     placeholderData: keepPreviousData,
   });
   const series = useMemo(() => {
-    const started = data?.filter(({ ownedPrints }) => !onlyStarted || ownedPrints > 0) ?? [];
+    const isShown = ({ ownedPrints, ownedProducts }: SetInfo) => !onlyStarted || ownedPrints + ownedProducts > 0;
+    const started = data?.filter(isShown) ?? [];
     const bySeries = Map.groupBy(searchSets(started, text), (set) => set.series ?? 'Weitere Sets');
     return [...bySeries].map(([name, sets]) => ({ name, sets }));
   }, [data, onlyStarted, text]);
@@ -94,14 +96,10 @@ export default function SetsScreen() {
       ) : onlyStarted ? (
         <EmptyState
           title="Noch kein Set angefangen"
-          text={`Sobald du eine Karte auf ${langName} hast, steht ihr Set hier.`}
+          text={`Sobald du eine Karte oder ein Produkt auf ${langName} hast, steht das Set hier.`}
         />
       ) : (
-        <NoCards
-          game={game.id}
-          title="Noch keine Sets"
-          text="Für diese Sprache gibt es im Katalog noch keine Karten."
-        />
+        <NoCards game={game.id} title="Noch keine Sets" text="Für diese Sprache gibt es im Katalog noch keine Sets." />
       )}
     </Screen>
   );

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 import { sampleRow } from '#shared/report/sample.ts';
 import { cardPath, router } from '../../app/router.ts';
-import { fakeServer, samplePrint, setCollection, show } from '../../testing.tsx';
+import { fakeServer, sampleBox, samplePrint, setCollection, show } from '../../testing.tsx';
 import ManualCardScreen from './ManualCardScreen.tsx';
 import SearchScreen from './SearchScreen.tsx';
 
@@ -125,4 +125,36 @@ test('a card the catalogue does not know can be entered with the name typed so f
   show(<ManualCardScreen />);
   expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Nachtschwärmer');
   expect(screen.getByLabelText<HTMLSelectElement>('Spiel').value).toBe('cyberpunk');
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Karte' }).checked).toBe(true);
+});
+
+test('after a search among products the form is about a product', async () => {
+  const user = userEvent.setup();
+  fakeServer({ [SEARCH]: { prints: [], next: null } });
+  const search = show(<SearchScreen />);
+  await user.selectOptions(screen.getByLabelText('Art'), 'Produkte');
+  await user.type(field(), 'Messebox');
+  await user.click(await screen.findByRole('button', { name: 'Selbst eintragen' }));
+  search.unmount();
+  show(<ManualCardScreen />);
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Produkt' }).checked).toBe(true);
+  expect(screen.queryByLabelText('Nummer')).toBe(null);
+});
+
+test('a product is added from the results like a card', async () => {
+  const user = userEvent.setup();
+  const box = sampleBox();
+  const server = fakeServer({
+    [SEARCH]: { prints: [box], next: null },
+    [PRINT]: box,
+    'POST /api/entries': { changeId: 5, rows: [sampleRow({ id: 9, printKey: box.key })], removed: [] },
+  });
+  show(<SearchScreen />);
+  await user.type(field(), 'etb');
+  await user.click(await screen.findByRole('button', { name: 'Testset Top-Trainer-Box hinzufügen' }));
+  await user.click(await screen.findByRole('button', { name: 'In die Sammlung' }));
+  expect(await screen.findByText('1 × Testset Top-Trainer-Box hinzugefügt')).toBeTruthy();
+  expect(server.sent('POST /api/entries')[0]!.body).toMatchObject({
+    ...{ printKey: box.key, variantKey: 'product', condition: 'SEALED', grader: null, lang: 'de' },
+  });
 });

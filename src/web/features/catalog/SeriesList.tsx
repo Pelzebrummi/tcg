@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { SetInfo } from '#shared/api.ts';
-import { cardsText } from '#shared/counts.ts';
+import { cardsText, productsText } from '#shared/counts.ts';
 import { formatDay } from '#shared/days.ts';
 import { setName } from '#shared/names.ts';
 import { router, setPath } from '../../app/router.ts';
@@ -12,14 +12,15 @@ import { Progress } from '../../ui/Progress.tsx';
 import css from './SeriesList.module.css';
 
 const SetRow = ({ set }: { set: SetInfo }) => {
-  const { key, code, released, prints, ownedPrints } = set;
+  const { key, code, released, prints, ownedPrints, products, ownedProducts } = set;
+  const own = ownedProducts > 0 && `${ownedProducts} von ${productsText(products)}${products === 1 ? '' : 'n'}`;
   return (
     <Row
       title={setName(set)}
-      detail={[code, released && formatDay(released)].filter(Boolean).join(', ')}
+      detail={[code, released && formatDay(released), own].filter(Boolean).join(', ')}
       value={
         <span className={css.count}>
-          {ownedPrints > 0 ? `${ownedPrints} von ${prints}` : cardsText(prints)}
+          {ownedPrints > 0 ? `${ownedPrints} von ${prints}` : prints > 0 ? cardsText(prints) : productsText(products)}
           {ownedPrints > 0 && <Progress value={ownedPrints / prints} />}
         </span>
       }

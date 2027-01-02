@@ -24,6 +24,10 @@
   grid-column: 1 / -1;
 }
 
+.more {
+  padding: 0 16px 6px;
+}
+
 .facts {
   display: flex;
   align-items: center;
