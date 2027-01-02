@@ -1,0 +1,228 @@
+/*
+ * An index card on the grey of the cabinet, as in the app. Its blue ruling is the progress. The colours are those of
+ * src/web/ui/tokens.css, and the font is put in by desktop/build.ts.
+ */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#dfe3e0, #1b2124);
+  --side: light-dark(#cbd0cc, #333d42);
+  --card: light-dark(#ffffff, #293236);
+  --edge: light-dark(#b3bbb6, #12171a);
+  --ruling: light-dark(#cfdceb, #3c4d60);
+  --margin: light-dark(#d0353f, #dc5760);
+  --ink: light-dark(#17201e, #ecf1ee);
+  --ink-2: light-dark(#4c5a55, #a9b5b0);
+  --pen: light-dark(#2c3fc0, #a3aeff);
+  --on-pen: light-dark(#ffffff, #141a3c);
+  --label: "Sofia Sans Condensed", Bahnschrift, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    15px / 1.45 "Segoe UI",
+    system-ui,
+    sans-serif;
+  user-select: none;
+  cursor: default;
+}
+button {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  flex: none;
+  height: 44px;
+  padding-left: 16px;
+  app-region: drag;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 20px var(--label);
+}
+.name svg {
+  width: 24px;
+}
+.window button {
+  width: 46px;
+  height: 44px;
+  background: none;
+  color: var(--ink-2);
+  app-region: no-drag;
+}
+.window button:focus-visible {
+  outline-offset: -4px;
+}
+.window button:hover {
+  background: var(--side);
+}
+.window button[data-action="close"]:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+.window svg {
+  width: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+main {
+  margin: 12px 40px 0;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 1.5px 0 var(--edge);
+}
+h1 {
+  padding: 18px 24px 12px;
+  border-bottom: 2px solid var(--margin);
+  font: 700 32px / 1.15 var(--label);
+}
+.lines {
+  padding: 0 24px 24px;
+}
+.line {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  height: 70px;
+  padding: 28px 0 0;
+  border-bottom: 3px solid var(--ruling);
+  background: none;
+  font-size: 17px;
+  text-align: left;
+}
+.line b {
+  font: 600 19px var(--label);
+  font-variant-numeric: tabular-nums;
+}
+.line.waits,
+.line.waits b {
+  color: var(--ink-2);
+}
+button.line b {
+  color: var(--pen);
+}
+.ink {
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  height: 3px;
+  background: var(--pen);
+  transition: width 0.2s linear;
+}
+.text {
+  min-height: 170px;
+  padding: 24px;
+  font-size: 17px;
+}
+
+.phone {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: 250px;
+  padding: 20px 24px;
+}
+.phone ol {
+  display: grid;
+  gap: 10px;
+  padding-left: 20px;
+  font-size: 16px;
+}
+.phone .address {
+  margin-top: 14px;
+  font: 600 22px var(--label);
+  user-select: text;
+  cursor: text;
+}
+.phone .hint {
+  margin-top: 14px;
+  color: var(--margin);
+  font-weight: 600;
+}
+.phone p + p {
+  margin-top: 10px;
+}
+/* Cameras read dark on light only. */
+.code {
+  flex: none;
+  align-self: center;
+  width: 210px;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin: auto 40px 0;
+  padding-bottom: 26px;
+}
+footer p {
+  max-width: 460px;
+  color: var(--ink-2);
+}
+footer label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--pen);
+}
+.buttons {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+.buttons button,
+.back {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: var(--side);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.buttons .primary {
+  min-width: 150px;
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink {
+    transition: none;
+  }
+}

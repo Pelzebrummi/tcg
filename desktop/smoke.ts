@@ -1,0 +1,490 @@
+/**
+ * Tries the Windows program like a person would and stops at the first thing that is wrong. Needs desktop:build before.
+ *
+ *   npm run desktop:smoke
+ *
+ * Everything happens in a folder of its own, and updates come from this script. Windows open while it runs. The server
+ * gets a proxy that does not exist, so it never fetches the catalogue, prices or pictures from their sources.
+ */
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttp, type Server } from 'node:http';
+import { type AddressInfo, connect, createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { ROOT } from '../src/server/config.ts';
+import { CSC, piece, type Release, unzip } from './build.ts';
+import { zip } from './zip.ts';
+
+const BUILT = path.join(ROOT, 'dist-desktop');
+const LOOK = path.join(ROOT, '.look');
+// Always the same, because the firewall of Windows asks once for every place a program runs from.
+const home = path.join(os.tmpdir(), 'kartei-smoke');
+const served = path.join(home, 'release');
+const program = path.join(home, 'Programs', 'Kartei');
+const exe = path.join(program, 'Kartei.exe');
+const own = path.join(home, 'Kartei');
+const settingsFile = path.join(own, 'einstellungen.json');
+
+const step = (text: string) => console.log(`--- ${text}`);
+const check = (isRight: boolean, text: string) => {
+  if (!isRight) throw new Error(text);
+};
+const json = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
+
+const listening = async (server: Server | ReturnType<typeof createServer>, host = '127.0.0.1') => {
+  server.listen(0, host);
+  await once(server, 'listening');
+  return (server.address() as AddressInfo).port;
+};
+const freePort = async () => {
+  const server = createServer();
+  const port = await listening(server);
+  server.close();
+  await once(server, 'close');
+  return port;
+};
+const until = async (what: string, isSo: () => boolean | Promise<boolean>, seconds = 30) => {
+  const end = Date.now() + seconds * 1000;
+  while (!(await isSo())) {
+    check(Date.now() < end, `After ${seconds} seconds still not: ${what}`);
+    await sleep(50);
+  }
+};
+const isReachable = (host: string, port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = connect(port, host);
+    const answer = (is: boolean) => {
+      socket.destroy();
+      resolve(is);
+    };
+    socket.on('connect', () => answer(true)).on('error', () => answer(false));
+    socket.setTimeout(1000, () => answer(false));
+  });
+
+// ---- the releases
+
+const original = json<Release>(path.join(BUILT, 'desktop.json'));
+let asked: string[] = [];
+/** Cuts the next download of this file in the middle. */
+let cut = '';
+const releases = createHttp((request, response) => {
+  const name = path.basename(request.url!);
+  asked.push(name);
+  const file = path.join(served, name);
+  if (!existsSync(file)) return void response.writeHead(404).end();
+  const size = readFileSync(file).length;
+  const from = Number(/^bytes=(\d+)-$/.exec(request.headers.range ?? '')?.[1] ?? 0);
+  response.writeHead(from ? 206 : 200, {
+    'content-length': size - from,
+    ...(from && { 'content-range': `bytes ${from}-${size - 1}/${size}` }),
+  });
+  if (from) asked.push(`${name} from ${from > 0 ? 'the middle' : 'the start'}`);
+  if (cut === name) {
+    cut = '';
+    createReadStream(file, { end: Math.floor(size / 2) })
+      .on('data', (part) => response.write(part))
+      .on('end', () => response.destroy());
+  } else createReadStream(file, { start: from }).pipe(response);
+});
+const releasesPort = await listening(releases);
+
+/** Offers a release. `edit` changes its files before. */
+const offer = async (
+  build: string,
+  { edit, change }: { edit?: (dir: string) => void; change?: (release: Release) => void } = {},
+): Promise<Release> => {
+  const release: Release = structuredClone(original);
+  release.build = build.padEnd(40, '0');
+  release.version = `${original.version.split('+')[0]}+${release.build.slice(0, 7)}`;
+  release.base = `http://127.0.0.1:${releasesPort}/`;
+  release.notes = `Probe ${build} <b>mit Zeichen</b>`;
+  const file = path.join(served, `app-${build}.zip`);
+  if (edit) {
+    const dir = path.join(home, `edit-${build}`);
+    unzip(path.join(BUILT, original.app.file), dir);
+    edit(dir);
+    await zip(dir, file);
+  } else cpSync(path.join(BUILT, original.app.file), file);
+  release.app = piece(file);
+  change?.(release);
+  writeFileSync(path.join(served, 'desktop.json'), JSON.stringify(release));
+  asked = [];
+  return release;
+};
+
+// ---- the program
+
+interface Run {
+  process: ChildProcess;
+  /** Of the installed program. The file from the downloads hands over to it. */
+  pid: number;
+  ended: Promise<unknown>;
+  browser: Browser;
+  launcher: Page;
+}
+let current: Run | null = null;
+
+const pageOf = async (browser: Browser, isWanted: (page: Page) => Promise<boolean>, seconds = 60): Promise<Page> => {
+  let found: Page | undefined;
+  await until(
+    'the window is there',
+    async () => {
+      for (const page of browser.contexts().flatMap((context) => context.pages())) {
+        if (await isWanted(page).catch(() => false)) found = page;
+      }
+      return found !== undefined;
+    },
+    seconds,
+  );
+  return found!;
+};
+
+const start = async (file = exe, updates = `http://127.0.0.1:${releasesPort}/desktop.json`): Promise<Run> => {
+  const debug = await freePort();
+  const child = spawn(file, [], {
+    cwd: home,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      KARTEI_HOME: home,
+      KARTEI_UPDATES: updates,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${debug}`,
+      NODE_USE_ENV_PROXY: '1',
+      HTTP_PROXY: 'http://127.0.0.1:9',
+      HTTPS_PROXY: 'http://127.0.0.1:9',
+      NO_PROXY: 'localhost,127.0.0.1',
+    },
+  });
+  const ended = once(child, 'exit');
+  const address = `http://127.0.0.1:${debug}`;
+  await until('the launcher shows something', () =>
+    fetch(`${address}/json/version`).then(
+      (answer) => answer.ok,
+      () => false,
+    ),
+  );
+  const browser = await chromium.connectOverCDP(address);
+  const launcher = await pageOf(browser, async (page) => (await page.title()) === 'Kartei Launcher');
+  const pid = Number(inProgram('$_.Id'));
+  current = { process: child, pid, ended, browser, launcher };
+  return current;
+};
+
+const title = ({ launcher }: Run, text: string, seconds = 90) =>
+  launcher.getByRole('heading', { name: text }).waitFor({ timeout: seconds * 1000 });
+const appOf = async ({ browser }: Run) => {
+  const page = await pageOf(browser, async (one) => one.url().startsWith('http://localhost:'));
+  await page.waitForLoadState();
+  return page;
+};
+const look = async (page: Page, name: string) => {
+  mkdirSync(LOOK, { recursive: true });
+  await page.screenshot({ path: path.join(LOOK, `launcher-${name}.png`) });
+};
+/** The installed program is started by others as well, so it is found by its place. */
+const inProgram = (command: string) => {
+  const find = `Get-Process Kartei -ErrorAction Ignore | Where-Object Path -like '${home}\\*'`;
+  return spawnSync('powershell.exe', ['-NoProfile', '-Command', `${find} | ForEach-Object { ${command} }`], {
+    encoding: 'utf8',
+  }).stdout;
+};
+/** Clicks the cross of the window of the app. Windows only tells it apart from "end task" when it is done like this. */
+const CLOSER = `using System; using System.Runtime.InteropServices;
+static class Closer {
+  delegate bool Each(IntPtr window, IntPtr more);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int what);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr what, IntPtr more);
+  static int Main(string[] args) {
+    var closed = 0;
+    EnumWindows((window, _) => {
+      uint process;
+      GetWindowThreadProcessId(window, out process);
+      // The launcher has no frame that could be pulled.
+      if (process == uint.Parse(args[0]) && IsWindowVisible(window) && (GetWindowLong(window, -16) & 0x40000) != 0) {
+        PostMessage(window, 0x112, (IntPtr)0xF060, IntPtr.Zero);
+        closed++;
+      }
+      return true;
+    }, IntPtr.Zero);
+    return closed == 1 ? 0 : 1;
+  }
+}`;
+const closer = path.join(home, 'closer.exe');
+const closeApp = async () => {
+  if (!existsSync(closer)) {
+    writeFileSync(path.join(home, 'closer.cs'), CLOSER);
+    execFileSync(CSC, ['/nologo', `/out:${closer}`, path.join(home, 'closer.cs')], { stdio: 'inherit' });
+  }
+  const id = current!.pid;
+  await until('the window of the app can be closed', () => spawnSync(closer, [String(id)]).status === 0, 10);
+};
+const gone = async (run: Run, port: number) => {
+  await until('the server has ended', async () => !(await isReachable('127.0.0.1', port)), 15);
+  if (run.process.exitCode === null) await Promise.race([run.ended, sleep(15_000)]);
+  await until('the program has ended', () => run.process.exitCode !== null, 1);
+  await run.browser.close();
+  current = null;
+};
+
+const api = (page: Page, url: string, body?: unknown) =>
+  page.evaluate(
+    async ([to, sent]) => {
+      const answer = await fetch(
+        to as string,
+        sent ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) } : {},
+      );
+      const text = await answer.text();
+      if (!answer.ok) throw new Error(`${to}: ${answer.status} ${text}`);
+      return text;
+    },
+    [url, body] as const,
+  );
+const add = (page: Page, name: string) =>
+  api(page, '/api/entries', {
+    requestId: `smoke-test-${name}`,
+    manual: { game: 'pokemon', name, setName: 'Test', number: null, rarity: null },
+  });
+const has = async (page: Page, name: string) => (await api(page, '/api/collection')).includes(name);
+const port = () => json<{ Port: number }>(settingsFile).Port;
+const installed = () => json<{ Version: string; Bad: string | null }>(path.join(program, 'installiert.json'));
+
+const run = async () => {
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  mkdirSync(served, { recursive: true });
+  for (const { file } of [original.launcher, original.runtime]) cpSync(path.join(BUILT, file), path.join(served, file));
+  mkdirSync(own, { recursive: true });
+  // Somebody may have a Kartei of their own on this computer.
+  writeFileSync(settingsFile, JSON.stringify({ Port: await freePort(), OpensAtOnce: true }));
+  const first = await offer('aaaaaaa');
+
+  step('A download that is cut off goes on where it stopped, and the program installs itself');
+  cut = original.runtime.file;
+  const loaded = path.join(home, 'Download');
+  mkdirSync(loaded);
+  cpSync(path.join(BUILT, 'Kartei.exe'), path.join(loaded, 'Kartei.exe'));
+  let now = await start(path.join(loaded, 'Kartei.exe'));
+  await title(now, 'Kartei wird eingerichtet');
+  await sleep(300);
+  await look(now.launcher, 'einrichten');
+  await title(now, 'Kartei ist bereit');
+  await look(now.launcher, 'bereit');
+  check(asked.includes(`${original.runtime.file} from the middle`), 'The download has started anew.');
+  check(existsSync(exe) && installed().Version === first.version, 'Nothing is installed.');
+  check(existsSync(path.join(home, 'Startmenü', 'Kartei.lnk')), 'The start menu has no entry.');
+  check(existsSync(path.join(home, 'Desktop', 'Kartei.lnk')), 'The desktop has no symbol.');
+
+  step('No phone gets in before there is an account');
+  await now.launcher.getByRole('button', { name: /^Handy/ }).click();
+  await now.launcher.getByRole('button', { name: 'Handy erlauben' }).click();
+  await now.launcher.getByText('Lege zuerst in Kartei dein Konto an').waitFor();
+  await now.launcher.getByRole('button', { name: 'Kartei öffnen' }).click();
+  let app = await appOf(now);
+  await api(app, '/api/setup', { name: 'Test', password: 'nur-ein-test' });
+  await add(app, 'Testkarte');
+  await app.goto(new URL('/mehr', app.url()).href);
+
+  step('The code opens Kartei over the address in the home network');
+  await app.getByRole('button', { name: /Handy verbinden/ }).click();
+  await now.launcher.getByRole('button', { name: 'Handy erlauben' }).click();
+  const code = now.launcher.getByRole('img', { name: /^QR-Code für http/ });
+  await code.waitFor();
+  const phoneUrl = (await code.getAttribute('aria-label'))!.replace('QR-Code für ', '');
+  await look(now.launcher, 'handy');
+  await look(app, 'app');
+  const { hostname } = new URL(phoneUrl);
+  check(hostname !== 'localhost' && !hostname.startsWith('127.'), `The code leads to ${hostname}.`);
+  const answers = await Promise.all(Array.from({ length: 30 }, () => fetch(phoneUrl).then((answer) => answer.text())));
+  check(
+    answers.every((text) => text.includes('<div id="root"')),
+    'The phone does not get the app.',
+  );
+  const login = await fetch(`${phoneUrl}api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: phoneUrl.slice(0, -1) },
+    body: JSON.stringify({ name: 'Test', password: 'nur-ein-test' }),
+  });
+  check(login.ok, `The phone cannot sign in: ${login.status}`);
+  await now.launcher.getByRole('button', { name: 'Nicht mehr erlauben' }).click();
+  await until('the phone is locked out', async () => !(await isReachable(hostname, port())), 5);
+  await now.launcher.getByRole('button', { name: 'Handy erlauben' }).click();
+  await code.waitFor();
+  await now.launcher.getByRole('button', { name: 'Schließen' }).click();
+
+  step('The code follows when the address changes, and waits while there is no network');
+  await app.getByRole('button', { name: /Handy verbinden/ }).click();
+  const pretend = path.join(home, 'adressen.txt');
+  for (const address of ['127.0.0.2', '127.0.0.3']) {
+    writeFileSync(pretend, address);
+    const moved = `http://${address}:${port()}/`;
+    await now.launcher.getByRole('img', { name: `QR-Code für ${moved}` }).waitFor({ timeout: 10_000 });
+    check((await fetch(moved)).ok, 'The new address leads nowhere.');
+  }
+  check(!(await isReachable('127.0.0.2', port())), 'The old address still works.');
+  writeFileSync(pretend, '');
+  await now.launcher.getByText('gerade in keinem WLAN').waitFor({ timeout: 10_000 });
+  rmSync(pretend);
+  await now.launcher.getByRole('img', { name: `QR-Code für ${phoneUrl}` }).waitFor({ timeout: 10_000 });
+  await now.launcher.getByRole('button', { name: 'Schließen' }).click();
+
+  step('With a phone allowed, closing the app leaves the code on the screen');
+  await closeApp();
+  await now.launcher.getByText('läuft für dein Handy weiter').waitFor();
+  check((await fetch(phoneUrl)).ok, 'The phone is cut off.');
+  await now.launcher
+    .getByRole('button', { name: 'Schließen' })
+    .click()
+    .catch(() => {});
+  // The first start was that of the file from the downloads, which has ended long ago.
+  await until('the server has ended', async () => !(await isReachable('127.0.0.1', port())), 15);
+  await now.browser.close();
+  await sleep(500);
+
+  step('Without internet Kartei starts anyway, and the phone is still allowed');
+  let began = Date.now();
+  now = await start(exe, 'http://127.0.0.1:9/desktop.json');
+  app = await appOf(now);
+  check(await has(app, 'Testkarte'), 'The card is gone.');
+  console.log(`    open after ${((Date.now() - began) / 1000).toFixed(1)} seconds`);
+  await until('the phone gets in', () => isReachable(hostname, port()), 5);
+  const second = spawn(exe, [], { env: { ...process.env, KARTEI_HOME: home }, stdio: 'ignore' });
+  check((await once(second, 'exit'))[0] === 0, 'A second start does not end.');
+  await api(app, '/api/entries', {
+    requestId: 'smoke-test-zwei',
+    manual: { game: 'pokemon', name: 'Zweite', setName: 'Test', number: null, rarity: null },
+  });
+  await closeApp();
+  await now.launcher.getByRole('button', { name: 'Nicht mehr erlauben' }).click();
+  await now.launcher.getByRole('button', { name: 'Handy erlauben' }).waitFor();
+  await now.launcher.getByRole('button', { name: 'Kartei öffnen' }).click();
+  await sleep(300);
+  await closeApp();
+  await gone(now, port());
+
+  step('An update keeps the collection, and a new launcher comes with it');
+  const next = await offer('bbbbbbb', {
+    change: (release) => {
+      release.launcher.id = 'another';
+    },
+  });
+  began = Date.now();
+  now = await start();
+  await title(now, 'Kartei wird aktualisiert');
+  await look(now.launcher, 'update');
+  check((await now.launcher.locator('b').count()) === 3, 'What is new has become markup.');
+  app = await appOf(now);
+  console.log(`    open after ${((Date.now() - began) / 1000).toFixed(1)} seconds`);
+  check(installed().Version === next.version, 'The update is not installed.');
+  check((await has(app, 'Testkarte')) && (await has(app, 'Zweite')), 'The update has lost cards.');
+  check(!asked.includes(original.runtime.file), 'The packages were fetched again.');
+  check(!existsSync(path.join(own, 'vor-update')), 'The copy from before is still there.');
+  await until('the new launcher is in place', () => existsSync(path.join(program, 'Kartei-alt.exe')), 20);
+  await closeApp();
+  await gone(now, port());
+
+  const destroy = (after: string) => (dir: string) =>
+    writeFileSync(
+      path.join(dir, 'src/server/main.ts'),
+      `import { writeFileSync } from 'node:fs';
+      writeFileSync(process.env.KARTEI_DATA + '/app.db', 'garbage '.repeat(1000));
+      ${after}`,
+    );
+
+  step('A version that does not start leads back to the old one, with all cards');
+  const broken = await offer('ccccccc', { edit: destroy('process.exit(1);') });
+  now = await start();
+  app = await appOf(now);
+  check(installed().Version === next.version && installed().Bad === broken.version, 'The broken version stays.');
+  check((await has(app, 'Testkarte')) && (await has(app, 'Zweite')), 'The way back has lost cards.');
+  await add(app, 'Dritte');
+  await closeApp();
+  await gone(now, port());
+  asked = [];
+  now = await start();
+  app = await appOf(now);
+  check(!asked.includes(broken.app.file), 'The broken version is tried again.');
+  check(await has(app, 'Dritte'), 'A card from after the failed update is gone.');
+  await closeApp();
+  await gone(now, port());
+
+  step('A power cut in the middle of an update leaves nothing broken');
+  const hanging = await offer('ddddddd', { edit: destroy("process.stdin.on('end', () => process.exit()).resume();") });
+  now = await start();
+  await until('the new version has damaged the data', () =>
+    readFileSync(path.join(own, 'daten', 'app.db'))
+      .subarray(0, 7)
+      .equals(Buffer.from('garbage')),
+  );
+  now.process.kill('SIGKILL');
+  await now.ended;
+  await now.browser.close();
+  check(installed().Version === next.version, `${hanging.version} counts as installed.`);
+  await sleep(1000);
+
+  step('An altered download is refused');
+  const altered = await offer('eeeeeee', {
+    change: (release) => {
+      release.app.sha256 = '0'.repeat(64);
+    },
+  });
+  now = await start();
+  app = await appOf(now);
+  check(installed().Version === next.version, `${altered.version} was installed.`);
+  check((await has(app, 'Testkarte')) && (await has(app, 'Dritte')), 'After the power cut cards are missing.');
+  await closeApp();
+  await gone(now, port());
+
+  step('Another program on the port does not matter');
+  const before = port();
+  const squatter = createServer().listen(before, '0.0.0.0');
+  await once(squatter, 'listening');
+  now = await start(exe, 'http://127.0.0.1:9/desktop.json');
+  app = await appOf(now);
+  check(port() !== before && new URL(app.url()).port === String(port()), 'The port is not another one.');
+  check(await has(app, 'Testkarte'), 'On another port the card is gone, or nobody is signed in.');
+  squatter.close();
+  await closeApp();
+  await gone(now, port());
+
+  step('Removing it keeps the collection');
+  const removal = spawn(exe, ['--uninstall', '--quiet'], {
+    env: { ...process.env, KARTEI_HOME: home },
+    stdio: 'ignore',
+  });
+  check((await once(removal, 'exit'))[0] === 0, 'It cannot be removed.');
+  await until('the program is gone', () => !existsSync(program), 20);
+  check(!existsSync(path.join(home, 'Startmenü', 'Kartei.lnk')), 'The entry in the start menu stays.');
+  check(existsSync(path.join(own, 'daten', 'app.db')), 'The collection is gone.');
+  check(
+    !/tcgcsv\.com antwortet/.test(readFileSync(path.join(own, 'protokoll.txt'), 'utf8')),
+    'The sources were asked.',
+  );
+};
+
+try {
+  await run();
+  step('Everything works');
+} catch (error) {
+  console.error(error);
+  const open = current as Run | null;
+  if (open) {
+    await look(open.launcher, 'fehler').catch(() => {});
+    inProgram('Stop-Process $_ -Force');
+  }
+  const log = path.join(own, 'protokoll.txt');
+  if (existsSync(log)) console.error(readFileSync(log, 'utf8').split('\n').slice(-60).join('\n'));
+  process.exitCode = 1;
+} finally {
+  releases.closeAllConnections();
+  releases.close();
+  await sleep(1500);
+  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+}
+// A connection to a window that is gone must not keep this process.
+process.exit();

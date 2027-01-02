@@ -1,0 +1,117 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Versioning;
+using System.Threading;
+using System.Windows.Forms;
+
+// The first is what Windows calls the program, for example when the firewall asks.
+[assembly: AssemblyTitle("Kartei")]
+[assembly: AssemblyProduct("Kartei")]
+[assembly: AssemblyVersion("1.0.0.0")]
+// Without it Windows treats the program like one from 2010, with old encryption and short paths.
+[assembly: TargetFramework(".NETFramework,Version=v4.8")]
+
+static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        AppDomain.CurrentDomain.AssemblyResolve += (_, wanted) =>
+        {
+            var bytes = Resource(new AssemblyName(wanted.Name).Name + ".dll");
+            return bytes == null ? null : Assembly.Load(bytes);
+        };
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13;
+        // Every phone holds a few connections, and each of them leads on to the server.
+        ServicePointManager.DefaultConnectionLimit = 100;
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+
+        bool isFirst;
+        using (var running = new Mutex(true, "Local\\" + Places.Id, out isFirst))
+        using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + Places.Id + "-zeigen"))
+        {
+            if (args.Contains("--uninstall")) return Uninstall(isFirst, args.Contains("--quiet"));
+            if (!isFirst)
+            {
+                show.Set();
+                return 0;
+            }
+            try
+            {
+                if (!Setup.IsInPlace)
+                {
+                    // The copy waits for this name to be free.
+                    running.ReleaseMutex();
+                    running.Dispose();
+                    Setup.MoveIn();
+                    return 0;
+                }
+                Run(show);
+                return 0;
+            }
+            catch (Exception error)
+            {
+                Log.Note(error.ToString());
+                MessageBox.Show("Kartei konnte nicht starten.\n\n" + error.Message, "Kartei", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
+        }
+    }
+
+    static int Uninstall(bool isFirst, bool isQuiet)
+    {
+        if (!isFirst)
+        {
+            if (!isQuiet)
+                MessageBox.Show("Kartei läuft noch. Schließe es und versuche es noch einmal.", "Kartei", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 1;
+        }
+        return Setup.Remove(isQuiet) ? 0 : 1;
+    }
+
+    /// <summary>A method of its own, because WebView2 can only be found once Main has said where.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Run(EventWaitHandle show)
+    {
+        Files.Drop(Places.OldExe);
+        var loader = Path.Combine(Places.Program, "WebView2Loader.dll");
+        var bytes = Resource("WebView2Loader.dll");
+        if (!File.Exists(loader) || new FileInfo(loader).Length != bytes.Length) File.WriteAllBytes(loader, bytes);
+        if (!LauncherWindow.CanOpen(Places.Program))
+        {
+            var answer = MessageBox.Show(
+                "Auf diesem PC fehlt ein Baustein von Windows, mit dem Kartei seine Fenster zeichnet: Microsoft Edge WebView2.\n\n" +
+                "Soll die Seite von Microsoft geöffnet werden? Lade dort den „Evergreen Bootstrapper“, führe ihn aus und öffne Kartei danach noch einmal.",
+                "Kartei", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (answer == DialogResult.Yes) Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/");
+            return;
+        }
+        Application.ThreadException += (_, error) => Log.Note(error.Exception.ToString());
+        var kartei = new Kartei(Text("id.txt"));
+        var calls = ThreadPool.RegisterWaitForSingleObject(show, (_, __) => kartei.ShowAgain(), null, -1, false);
+        Application.Run(kartei);
+        calls.Unregister(null);
+    }
+
+    public static byte[] Resource(string name)
+    {
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+        {
+            if (stream == null) return null;
+            var bytes = new byte[stream.Length];
+            for (var read = 0; read < bytes.Length;) read += stream.Read(bytes, read, bytes.Length - read);
+            return bytes;
+        }
+    }
+
+    public static string Text(string name)
+    {
+        return System.Text.Encoding.UTF8.GetString(Resource(name));
+    }
+}
