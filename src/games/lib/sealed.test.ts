@@ -39,6 +39,13 @@ describe('the kind of a product', () => {
     ['Cyberpunk Starter Decks', 'The Heist - Retail Starter Deck', 'deck'],
     ['Cyberpunk Box Sets', 'Alpha Kit', 'box'],
     ['Pokémon Puzzles', 'Something nobody sells yet', 'other'],
+    // TCGplayer has no categories, and its names have the kind in front.
+    ['', 'Starter Deck Display: The Heist - Beta', 'display'],
+    ['', 'Starter Deck: The Heist - Beta', 'deck'],
+    ['', 'Pre-Release Beta - Beta Event Kit Case', 'case'],
+    ['', 'Welcome to Night City - Pre-Release Kit', 'box'],
+    ['', 'Welcome to Night City - Retail Booster Box', 'display'],
+    ['', 'Welcome to Night City - Retail Booster Pack', 'booster'],
     ['Pokémon Coins', 'Pikachu Coin', null],
     ['Pokémon Lot', 'Lot of 100 cards', null],
     ['PCG Set', 'Obsidian Flames Master Set', null],

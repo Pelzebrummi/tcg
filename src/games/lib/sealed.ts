@@ -1,5 +1,6 @@
-import type { ProductType } from '#shared/products.ts';
+import { PRODUCT_NAMES, type ProductType } from '#shared/products.ts';
 import { fold } from '#shared/text.ts';
+import type { PriceRef, VariantInput } from '../types.ts';
 import type { TcgItem } from './tcgcsv.ts';
 
 /** The end of Cardmarket's category, which starts with the name of the game: "Pokémon Elite Trainer Boxes". */
@@ -16,6 +17,17 @@ const CATEGORIES: [RegExp, ProductType | null][] = [
   [/\bblisters?$/i, 'blister'],
 ];
 
+/** For names without a category, or with one nobody knows. */
+const NAMES: [RegExp, ProductType][] = [
+  [/\bbooster box\b/i, 'display'],
+  [/\bbooster bundle\b/i, 'bundle'],
+  [/\bblister\b/i, 'blister'],
+  [/\btin\b/i, 'tin'],
+  [/\bdeck\b/i, 'deck'],
+  [/\bbooster\b|\bpack\b/i, 'booster'],
+  [/\bbox\b|\bkit\b|\bcollection\b/i, 'box'],
+];
+
 /**
  * The kind of a product, null for what is not one: coins, lots and sets of singles. The name decides where it is clear,
  * because Cardmarket has boxes, their cases and booster bundles in one category. A "Pencil Case" and a "Case File" are
@@ -24,10 +36,10 @@ const CATEGORIES: [RegExp, ProductType | null][] = [
 export const productType = (category: string, name: string): ProductType | null => {
   const known = CATEGORIES.find(([end]) => end.test(category));
   if (known?.[1] === null) return null;
-  const type = known?.[1] ?? 'other';
   const plain = name.replace(/\([^)]*\)/g, ' ').trim();
-  if (/\b(box|booster|bundle|blister|tin|pack|deck|display) case$/i.test(plain)) return 'case';
-  if (/\bdisplay$/i.test(plain)) return 'display';
+  const type = known?.[1] ?? NAMES.find(([part]) => part.test(plain))?.[1] ?? 'other';
+  if (/\b(box|booster|bundle|blister|tin|pack|deck|display|kit) case$/i.test(plain)) return 'case';
+  if (/\bdisplay(?=$|:)/i.test(plain)) return 'display';
   if (/\belite trainer box\b/i.test(plain)) return 'etb';
   if (type === 'display' && /\bbooster bundle\b/i.test(plain)) return 'bundle';
   return type;
@@ -48,6 +60,13 @@ const WORDS: Record<ProductType, string[]> = {
 
 /** What people call such a product, whatever language its name is in. Belongs into PrintInput.aka. */
 export const searchWords = (type: ProductType): string[] => WORDS[type];
+
+/** The only variant of a product. Its conditions are what tells pieces apart. */
+export const productVariant = (type: ProductType, price: PriceRef): VariantInput => ({
+  key: 'product',
+  label: PRODUCT_NAMES[type],
+  price,
+});
 
 /** Says the same in the words of one shop. Every pattern stands between spaces, in this order. */
 const SAME: [RegExp, string][] = [
@@ -85,13 +104,13 @@ const keyOf = (name: string, idle: ReadonlySet<string> = new Set()): string => {
  * counts only when neither side has a second candidate: no picture is better than the one of another box. Names that
  * say the same come first, then names that do so without the words in `setNames`, which one of the shops leaves out.
  */
-export const pairOffers = (
+export const pairOffers = <Offer extends TcgItem>(
   products: readonly { id: number; name: string }[],
-  offers: readonly TcgItem[],
+  offers: readonly Offer[],
   setNames: readonly string[],
-): Map<number, TcgItem> => {
-  const pairs = new Map<number, TcgItem>();
-  const taken = new Set<TcgItem>();
+): Map<number, Offer> => {
+  const pairs = new Map<number, Offer>();
+  const taken = new Set<Offer>();
   const idle = new Set(setNames.flatMap((name) => keyOf(name).split(' ')));
   for (const key of [keyOf, (name: string) => keyOf(name, idle)]) {
     const open = products.filter(({ id }) => !pairs.has(id));

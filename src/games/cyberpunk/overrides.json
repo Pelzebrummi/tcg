@@ -67,5 +67,9 @@
       "print": null,
       "why": "in no catalogue yet"
     }
+  },
+  "sealed": {
+    "904786": { "tcgplayer": 718647, "name": "Pre-Release Beta Kit", "why": "TCGplayer calls it Beta Event Kit" },
+    "922305": { "tcgplayer": 727957, "name": "Pre-Release Retail Kit", "why": "TCGplayer lists it with the main set" }
   }
 }

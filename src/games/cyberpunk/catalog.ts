@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import { priceKey } from '#server/db/catalog-writer.ts';
 import { cardsText } from '#shared/counts.ts';
 import { fold, numberSort } from '#shared/text.ts';
-import { type CmProduct, cardmarketSingles, inSecondColumn } from '../lib/cardmarket.ts';
+import { type CmProduct, cardmarketSealed, cardmarketSingles, inSecondColumn } from '../lib/cardmarket.ts';
 import { knownPairs, type PairResult, pairByRank, type RankedPrint } from '../lib/pairing.ts';
 import { type TcgGroup, type TcgProduct, tcgcsvClient } from '../lib/tcgcsv.ts';
 import type { CatalogSource, CatalogWriter, PriceRef, SetInput, SourceIo, VariantInput } from '../types.ts';
 import { attributesOf, type CardName, finishOf, RARITIES, readName, readNumber } from './card.ts';
 import overrideFile from './overrides.json' with { type: 'json' };
+import { type Home, type Offer, writeProducts } from './products.ts';
 import setFile from './sets.json' with { type: 'json' };
 import { cardText, keywordsOf } from './text.ts';
 
@@ -82,16 +83,21 @@ const corrected = (product: TcgProduct): TcgProduct => ({
   ]),
 });
 
-const readCards = async (io: SourceIo): Promise<Card[]> => {
+/** Everything TCGplayer sells: the cards, and what has no number because it is sealed. */
+const readListings = async (io: SourceIo): Promise<{ cards: Card[]; offers: Offer[] }> => {
   const client = tcgcsvClient(io, TCG_CATEGORY);
   const groups = await client.groups();
-  const found: Card[] = [];
+  const cards: Card[] = [];
+  const offers: Offer[] = [];
   for (const [i, group] of groups.entries()) {
     io.progress(i / (groups.length + 1), `Karten werden geladen: ${group.name}`);
     for (const listed of await client.products(group.id)) {
-      if (!listed.attributes.has('Number')) continue;
+      if (!listed.attributes.has('Number')) {
+        offers.push({ ...listed, group: group.id });
+        continue;
+      }
       const product = corrected(listed);
-      found.push({
+      cards.push({
         product,
         group,
         name: readName(product.name),
@@ -99,7 +105,7 @@ const readCards = async (io: SourceIo): Promise<Card[]> => {
       });
     }
   }
-  return found;
+  return { cards, offers };
 };
 
 const inRange = (number: string, { from, to }: SetRow['groups'][number]): boolean =>
@@ -228,8 +234,9 @@ const writeSet = (out: CatalogWriter, set: SetInput, langs: string[], run: strin
 };
 
 const load: CatalogSource['load'] = async (io, out) => {
-  const all = await readCards(io);
+  const { cards: all, offers } = await readListings(io);
   io.progress(0.95, 'Preise werden zugeordnet');
+  const sealed = await cardmarketSealed(io, CARDMARKET.game);
   const market = (await cardmarketSingles(io, CARDMARKET)).map((product) => ({
     ...product,
     name: spelled(product.name),
@@ -239,9 +246,17 @@ const load: CatalogSource['load'] = async (io, out) => {
   // Products that belong to no card of the catalogue would only disturb the count.
   const offered = market.filter((product) => HAND_PAIRS[product.id]?.print !== null);
   const expansions = Map.groupBy(offered, (product) => product.expansion);
+  /** Every set of the table and every group beside it, for the products. */
+  const homes: Home[] = [];
 
   for (const set of SETS) {
     const own = placed.filter((card) => card.set === set);
+    const { code, series, name, langs } = set;
+    const run = RUNS[set.run] ?? set.run;
+    const released = own[0]?.group.released ?? null;
+    const input = { key: setKey(set), lang: langs[0]!, name, code: code.split('-')[0], series, released };
+    const groups = set.groups.map(({ id }) => id);
+    homes.push({ set: input, langs, run, expansion: set.expansion, groups, written: own.length > 0 });
     if (own.length === 0) continue;
     own.sort((a, b) => numberSort(a.number.card) - numberSort(b.number.card));
     const products = expansions.get(set.expansion) ?? [];
@@ -258,14 +273,7 @@ const load: CatalogSource['load'] = async (io, out) => {
         },
       };
     });
-    const { code, series, name, langs, run } = set;
-    writeSet(
-      out,
-      { key: setKey(set), lang: langs[0]!, name, code: code.split('-')[0], series, released: own[0]!.group.released },
-      langs,
-      RUNS[run] ?? run,
-      entries,
-    );
+    writeSet(out, input, langs, run, entries);
     // Cards that were imported before their group was in the table keep their place in the collection.
     for (const card of own) out.moved(looseKey(card), card.key);
     if (problem) {
@@ -276,10 +284,13 @@ const load: CatalogSource['load'] = async (io, out) => {
   }
 
   for (const [group, own] of Map.groupBy(loose, (card) => card.group)) {
+    const input = { key: groupKey(group), lang: 'en', name: group.name, code: group.code, released: group.released };
+    const langs = ['en'];
+    homes.push({ set: input, langs, run: null, expansion: null, groups: [group.id], written: true });
     writeSet(
       out,
-      { key: groupKey(group), lang: 'en', name: group.name, code: group.code, released: group.released },
-      ['en'],
+      input,
+      langs,
       null,
       own.map((card) => ({ key: looseKey(card), card, price: null })),
     );
@@ -287,6 +298,8 @@ const load: CatalogSource['load'] = async (io, out) => {
       `TCGplayer-Gruppe „${group.name}“ (${group.id}): ${cardsText(own.length)} noch keinem Set zugeordnet und deshalb ohne Preis, zum Beispiel „${own[0]!.name.name}“.`,
     );
   }
+
+  writeProducts(out, homes, sealed, offers);
 
   const familiar = new Set([...SETS.map((set) => String(set.expansion)), ...Object.keys(setFile.withoutCatalogue)]);
   for (const [expansion, products] of expansions) {
@@ -309,7 +322,7 @@ const TABLES = createHash('sha1')
   .slice(0, 8);
 
 export const catalog: CatalogSource = {
-  revision: `2 ${TABLES}`,
+  revision: `3 ${TABLES}`,
   minPrints: 500,
   version: (io) => tcgcsvClient(io, TCG_CATEGORY).version(),
   load,

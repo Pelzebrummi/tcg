@@ -36,7 +36,22 @@ const card = ({ id, number, name, rarity = 'C', type = 'Unit', more = {} }: Card
 });
 const envelope = (results: unknown[]) => ({ success: true, errors: [], results });
 
-const source = (groups: Record<number, Card[]>, products: Product[], previous?: Map<string, PriceRef>) => {
+/** A sealed product at Cardmarket. */
+interface Sealed {
+  id: number;
+  name: string;
+  expansion: number;
+  category?: string;
+}
+/** Cardmarket sells sets of singles in the same list. */
+const NO_PRODUCTS: Sealed[] = [{ id: 907079, name: 'Main Set', expansion: 6714, category: 'CPK Set' }];
+
+const source = (
+  groups: Record<number, Card[]>,
+  products: Product[],
+  sealed: Sealed[] = NO_PRODUCTS,
+  previous?: Map<string, PriceRef>,
+) => {
   const answers: Record<string, unknown> = {
     'https://tcgcsv.com/tcgplayer/92/groups': envelope(
       Object.keys(groups).map((id) => ({
@@ -49,6 +64,12 @@ const source = (groups: Record<number, Card[]>, products: Product[], previous?: 
     'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_23.json': {
       version: 1,
       products: products.map((p) => ({ idProduct: p.id, name: p.name, idExpansion: p.expansion ?? 6714 })),
+    },
+    'https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_23.json': {
+      version: 1,
+      products: sealed.map(({ id, name, expansion, category = 'Cyberpunk Booster Boxes' }) => ({
+        ...{ idProduct: id, name, idExpansion: expansion, categoryName: category },
+      })),
     },
     'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_23.json': {
       version: 1,
@@ -79,12 +100,12 @@ afterEach(() => {
 });
 
 /** Imports like the background job does and returns what the owner would be told. */
-const run = async (groups: Record<number, Card[]>, products: Product[]) => {
-  const io = source(groups, products, readPriceRefs(db, 'cyberpunk'));
+const run = async (groups: Record<number, Card[]>, products: Product[], sealed?: Sealed[]) => {
+  const io = source(groups, products, sealed, readPriceRefs(db, 'cyberpunk'));
   await importCatalog(db, 'cyberpunk', 1, (out) => catalog.load(io, out));
   return io.notes;
 };
-const prints = () =>
+const everything = () =>
   db
     .prepare(
       `SELECT p.*, s.key AS set_key, s.name AS set_name, s.code, s.series, s.released, v.key AS variant, v.label, v.finish,
@@ -92,6 +113,8 @@ const prints = () =>
        FROM print p JOIN card_set s ON s.id = p.set_id JOIN variant v ON v.print_id = p.id ORDER BY p.id`,
     )
     .all() as Record<string, string | number | null>[];
+const prints = () => everything().filter((row) => row.product === null);
+const products = () => everything().filter((row) => row.product !== null);
 const print = (key: string) => prints().find((row) => row.key === key);
 const market = () => Object.fromEntries(prints().map((row) => [row.key, row.cm_product]));
 
@@ -336,6 +359,86 @@ describe('something new at the sources', () => {
     const notes = await run({ [RETAIL]: [{ id: 30, number: '172', name: 'Moth', rarity: 'XX' }] }, kestrelMarket);
     expect(print('cyberpunk/MS01-WNC/retail/172')).toMatchObject({ rarity: 'XX', rarity_rank: 0 });
     expect(notes).toContain('Unbekannte Seltenheit „XX“, zum Beispiel bei „Moth“.');
+  });
+});
+
+describe('sealed products', () => {
+  const box: Sealed = { id: 904791, name: 'Welcome to Night City - Beta Booster Box', expansion: 6714 };
+  const offers: Card[] = [
+    ...kestrel.slice(0, 3),
+    { id: 714346, name: 'Welcome to Night City - Beta Booster Box', usd: 289.93 },
+    { id: 714347, name: 'Welcome to Night City - Beta Booster Pack', usd: 11.6 },
+  ];
+
+  test('belong to the set they are sold for, in its languages and with both prices and the picture', async () => {
+    const retail = [{ id: 714495, name: 'Welcome to Night City - Retail Booster Box', usd: 110 }];
+    const sold = [box, { id: 907977, name: 'Welcome to Night City - Retail Booster Box', expansion: 6761 }];
+    expect(
+      await run({ [BETA]: offers, [RETAIL]: [...retail, { id: 7, number: '018', name: 'Moth' }] }, kestrelMarket, sold),
+    ).toEqual([]);
+    expect(everything().find((row) => row.key === 'cyberpunk/products/904791')).toMatchObject({
+      ...{ product: 'display', name: 'Welcome to Night City - Beta Booster Box', number: null, rarity: null },
+      ...{ set_key: 'cyberpunk/MS01-WNC/beta', langs: 'en', image: '714346', attrs: '{"run":"Beta"}' },
+      ...{ refs: '{"cardmarket":904791,"tcgplayer":714346}', variant: 'product', label: 'Display', finish: null },
+      ...{ cm_product: 904791, cm_sub: '', tcg_product: 714346, tcg_sub: 'Normal' },
+    });
+    expect(everything().find((row) => row.key === 'cyberpunk/products/907977')).toMatchObject({
+      ...{ set_key: 'cyberpunk/MS01-WNC/retail', langs: 'en,fr', image: '714495' },
+    });
+    const count = db.prepare(`SELECT prints, products FROM card_set WHERE key = 'cyberpunk/MS01-WNC/beta'`);
+    expect(count.get()).toEqual({ prints: 3, products: 2 });
+  });
+
+  test('are found by what people call them', async () => {
+    await run({ [BETA]: offers }, kestrelMarket, [box]);
+    const find = db.prepare('SELECT count(*) FROM search WHERE names MATCH ?').pluck();
+    expect(find.get('"display"')).toBe(1);
+    expect(find.get('"booster box"')).toBe(1);
+  });
+
+  test('that only TCGplayer sells have its price, and keep their place once Cardmarket has them too', async () => {
+    const display = { id: 714417, name: 'Starter Deck Display: Embracing Power - Beta', usd: 127.5 };
+    await run({ [BETA]: kestrel.slice(0, 3), 24846: [display] }, kestrelMarket);
+    expect(products()).toMatchObject([
+      {
+        ...{ key: 'cyberpunk/products/tcg-714417', product: 'display', set_key: 'cyberpunk/SD02-EBP/beta' },
+        ...{ set_name: 'Embracing Power (Beta)', cm_product: null, tcg_product: 714417, image: '714417' },
+      },
+    ]);
+    const later = { id: 930000, name: 'Embracing Power - Beta Starter Deck Display', expansion: 6716 };
+    await run({ [BETA]: kestrel.slice(0, 3), 24846: [display] }, kestrelMarket, [later]);
+    expect(products().map((row) => row.key)).toEqual(['cyberpunk/products/930000']);
+    expect(db.prepare('SELECT new_key FROM moved WHERE old_key = ?').pluck().get('cyberpunk/products/tcg-714417')).toBe(
+      'cyberpunk/products/930000',
+    );
+  });
+
+  test('with different names at the two shops are paired by hand', async () => {
+    const kit = { id: 904786, name: 'Pre-Release Beta Kit', expansion: 6718, category: 'Cyberpunk Box Sets' };
+    const event = { id: 718647, name: 'Pre-Release Beta - Beta Event Kit', usd: 73.88 };
+    await run({ [BETA]: kestrel.slice(0, 3), 24880: [event] }, kestrelMarket, [kit]);
+    expect(products()).toMatchObject([
+      { key: 'cyberpunk/products/904786', product: 'box', cm_product: 904786, tcg_product: 718647, image: '718647' },
+    ]);
+  });
+
+  test('of an edition without cards, known or not, stand in a set of their own', async () => {
+    const demo = { id: 904782, name: 'The Heist - Demo Deck', expansion: 6720, category: 'Cyberpunk Starter Decks' };
+    const unknown = { id: 930001, name: 'Afterlife Booster Box', expansion: 7999 };
+    expect(await run({ [BETA]: kestrel.slice(0, 3) }, kestrelMarket, [demo, unknown])).toEqual([]);
+    expect(products()).toMatchObject([
+      { key: 'cyberpunk/products/904782', product: 'deck', set_key: 'cyberpunk/products', set_name: 'Sonderprodukte' },
+      { key: 'cyberpunk/products/930001', product: 'display', set_key: 'cyberpunk/products', langs: 'en', image: null },
+    ]);
+  });
+
+  test('of a group nobody has sorted yet stay with its cards', async () => {
+    const group = [
+      { id: 77, number: '001', name: 'Moth' },
+      { id: 78, name: 'Afterlife Booster Box', usd: 90 },
+    ];
+    await run({ [BETA]: kestrel.slice(0, 3), 25555: group }, kestrelMarket);
+    expect(products()).toMatchObject([{ key: 'cyberpunk/products/tcg-78', set_key: 'cyberpunk/group-25555' }]);
   });
 });
 
