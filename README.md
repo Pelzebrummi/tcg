@@ -10,8 +10,8 @@ Marktpreis in der Sammlung, und du siehst jederzeit, was sie wert ist.
   Sammlung. Du suchst sie wie eine Karte und gibst an, ob sie versiegelt, beschädigt oder geöffnet sind.
 - **Preise:** Jede Nacht kommen neue Marktpreise, für Karten und Produkte. Bei jedem steht, woher er stammt, und mit
   der Zeit entsteht ein Verlauf. Fehlt ein Preis, heißt das „kein Preis“ und nie 0 €.
-- **Auswertung:** Gesamtwert mit Verlauf, gefiltert und gruppiert bis hinunter zur einzelnen Karte, auf Wunsch Karten und
-  Produkte getrennt. Jede Auswertung lässt sich speichern und als PDF oder CSV ausgeben.
+- **Auswertung:** Gesamtwert mit Verlauf, gefiltert und gruppiert bis hinunter zur einzelnen Karte, auf Wunsch Karten
+  und Produkte getrennt. Jede Auswertung lässt sich speichern und als PDF oder CSV ausgeben.
 - **iPhone und Computer:** Auf dem iPhone liegt Kartei als App auf dem Home-Bildschirm und zeigt die Sammlung auch ohne
   Verbindung. Am Computer gibt es sie als große Tabelle.
 - **Privat:** Sammlung und Fotos bleiben auf deinem Server. Mehrere Personen können eigene Konten haben, jede mit ihrer
@@ -23,8 +23,8 @@ Marktpreis in der Sammlung, und du siehst jederzeit, was sie wert ist.
   englische Karte haben deshalb denselben Preis. Abschläge für den Zustand kannst du selbst einstellen.
 - Für koreanische, thailändische, indonesische und traditionell-chinesische Karten gibt es keine eigenen Preise. Kartei
   nimmt dann den der japanischen Karte, falls es einen gibt, und kennzeichnet ihn als Schätzung.
-- Der Marktpreis eines Produkts gilt für versiegelte Ware. Für beschädigte kannst du einen Abschlag einstellen, geöffnete
-  zählen nur mit, wenn du ihnen selbst einen Preis gibst.
+- Der Marktpreis eines Produkts gilt für versiegelte Ware. Für beschädigte kannst du einen Abschlag einstellen,
+  geöffnete zählen nur mit, wenn du ihnen selbst einen Preis gibst.
 - Die Kamera erkennt nur Karten. Produkte findest du über die Suche, und nur für einen Teil von ihnen gibt es ein Bild.
 - Die Oberfläche ist deutsch.
 
@@ -82,7 +82,7 @@ npm run desktop:build   # Windows-Version nach dist-desktop, nur unter Windows
 npm run desktop:smoke   # probiert sie aus, dabei gehen Fenster auf und zu
 ```
 
-Beim ersten Start lädt der Server rund 450 MB in den Ordner `data`.
+Beim ersten Start lädt der Server rund 520 MB in den Ordner `data`.
 
 | Ordner             | Inhalt                                                                        |
 | ------------------ | ----------------------------------------------------------------------------- |

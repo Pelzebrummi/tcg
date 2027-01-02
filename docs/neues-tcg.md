@@ -239,6 +239,9 @@ Darauf kommt es an:
   Karten im Querformat dürfen quer sein, Kartei zeigt sie ganz.
 - **Lieber kein Preis als ein falscher.** `pairByRank` ordnet nur zu, wenn Anzahl, Namen und Preise zusammenpassen. Sonst
   bleibt die Karte ohne Cardmarket-Preis, und `io.note` zeigt den Grund in der App unter „Daten und Preise“.
+- **Was nur fehlt, wird nachgeholt.** Lässt sich etwas Entbehrliches gerade nicht laden, zum Beispiel eine Liste mit
+  Bildern, melde es mit `io.incomplete`. Der Katalog gilt trotzdem, und Kartei liest ihn am nächsten Tag neu ein. Fehlt
+  etwas Wichtiges, lass den Import scheitern, dann bleibt der alte Katalog.
 - **Zuordnungen bleiben bestehen.** `knownPairs` liefert die bisherigen. Sie gelten weiter, solange es das Produkt unter
   diesem Namen gibt.
 - `revision` erhöhst du, wenn das Modul aus derselben Quelle etwas anderes macht, zum Beispiel andere Namen. Nur dann
