@@ -3,6 +3,7 @@ import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, pokemonSample, type TestContext, testContext } from '../testing.ts';
 import { importInstead, importMoreCards, own } from './sample.ts';
 import { type SearchQuery, searchPrints } from './search.ts';
+import { listSetCards } from './sets.ts';
 
 let ctx: TestContext;
 beforeAll(async () => {
@@ -167,6 +168,12 @@ describe('sealed products', () => {
   test('come first when the text is exactly their name', () => {
     expect(found('Optimale Ordnung Top-Trainer-Box')[0]).toBe(BOX);
     expect(found('Perfect Order Elite Trainer Box')[0]).toBe(ENGLISH_BOX);
+  });
+  test('begin with the plain one, while a set lists them by name', () => {
+    const [special, plain] = ['products/6001/de', 'products/6002/de'];
+    expect(found('top trainer box 151')).toEqual([plain, special]);
+    const listed = listSetCards(ctx, OWNER.id, 'pokemon/german/151')!.filter(({ product }) => product);
+    expect(listed.map(({ key }) => key)).toEqual([`pokemon/${special}`, `pokemon/${plain}`]);
   });
   test('can be all that is wanted, or be left out', () => {
     expect(found('optimale', { kind: 'product' })).toEqual([DISPLAY, BOX, ENGLISH_BOX]);

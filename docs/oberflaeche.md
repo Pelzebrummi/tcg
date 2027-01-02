@@ -30,7 +30,7 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `Screen` | `Screen` | Rahmen jeder Ansicht: Titel, Zurück, Knöpfe rechts oben, `pinned` für Suche und Filter |
 | `Paper` | `Paper`, `TabbedPaper` | Karteikarte, mit Titel und roter Linie oder mit Reitern |
 | `List` | `List`, `Row` | Zeilen auf einer Karte; `to` öffnet eine Ansicht, `href` eine fremde Seite, `onClick` tut etwas anderes oder vorher noch etwas, `action` ist ein eigener Knopf am Ende der Zeile |
-| `CardRow` | `CardRow` | Zeile mit Kartenbild, Name, Sprache und Nummer |
+| `CardRow` | `CardRow` | Zeile mit Bild, Name, Sprache und der Nummer, falls es eine gibt |
 | `Choice` | `Choices`, `Choice` | Zeilen zum Ankreuzen, mit `name` nur eine davon |
 | `fields` | `Fields`, `Field` mit `TextField`, `TextArea`, `MoneyField`, `NumberField`, `DateField`, `Select`, `Segmented`, `Switch`, `Stepper`; `SearchField` | Formulare als ausgefüllte Karte |
 | `form` | `goToNextField`, `goToProblem` | Eingabetaste springt ins nächste leere Feld, nach einem Fehler steht der Cursor im falschen Feld |
@@ -39,7 +39,7 @@ Auffallen darf genau das: Karte, Linie, Reiter. Alles andere bleibt ruhig.
 | `Sheet` | `Sheet`, `SheetFooter`, `useCloseSheet`, `ConfirmSheet` | Blatt von unten, am Desktop von rechts oder in der Mitte, mit `shape="large"` fast so groß wie das Fenster, wo man genau hinsehen muss: links das Bild, rechts in `--large-side` die Angaben; `SheetFooter` hält den Hauptknopf sichtbar |
 | `Toaster` | `toast` | Kurze Rückmeldung, mit „Rückgängig“ statt Nachfrage, auch über Strg+Z. Unter dem Zeiger oder mit dem Fokus bleibt sie stehen, mit `stays` am Desktop eine Minute |
 | `fileAway` | `fileAway` | Karte fliegt in den Reiter „Sammlung“, nachdem sie hinzugefügt wurde |
-| `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte. Ein großes zeigt zuerst das kleine aus der Liste und behält es ohne Verbindung. Eine Karte im Querformat trägt `data-landscape`: In Listen liegt sie in der Mitte ihres Platzes, um eine große nimmt der Platz mit `:has([data-landscape])` ihre Form an |
+| `CardPicture` | `CardPicture`, `pictureUrl` | Kartenbild in echten Maßen, leer als Karteikarte. Ein großes zeigt zuerst das kleine aus der Liste und behält es ohne Verbindung. Eine Karte im Querformat trägt `data-landscape`: In Listen liegt sie in der Mitte ihres Platzes, um eine große nimmt der Platz mit `:has([data-landscape])` ihre Form an. Ein versiegeltes Produkt (`product`, im Dokument `data-product`) steht immer ganz und ungedreht auf weißem Grund |
 | `Price` | `Amount`, `Change`, `PriceNote`, `GRADED_NOTE` | Beträge, Veränderungen und Herkunft, der Satz zu gegradeten Karten; Namen und Erklärungen der Hinweise stehen in `PRICE_FLAGS` in `src/shared/valuation.ts` |
 | `HeroAmount` | `HeroAmount` | Der eine große Betrag einer Karteikarte, wird kleiner statt umzubrechen |
 | `LangBadge` | `LangBadge` | Sprache in zwei Buchstaben |
@@ -55,11 +55,11 @@ Bausteine, die mehrere Bereiche brauchen, aber mehr wissen als `ui`:
 
 | Ordner | Bausteine | Wofür |
 | --- | --- | --- |
-| `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `VariantChoice`, `EditionField`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Sprache, Zustand, Stückzahl, Kauf, Lagerort |
+| `features/entry` | `AddSheet`, `EditSheet`, `EntryForm`, `VariantChoice`, `EditionField`, `ProductConditions`, `StateNote`, `CardHead`, `SaveBar`, `useDraft` | Hinzufügen und Bearbeiten: Variante, Sprache, Zustand, Stückzahl, Kauf, Lagerort. Ein Produkt (`product`) bekommt seine eigenen Zustände, und Variante und Grading fallen weg |
 | `app/useBack` | `useBack` | Zurück für Ansichten, die man von vielen Stellen öffnet |
 | `features/card` | `Caption`, `ValueHead`, `useQuantity` | Set und Nummer unter dem Bild, Wert als Überschrift einer Karteikarte, Stückzahl mit einem Mal speichern |
 | `features/filter` | `FilterBar`, `FilterSheet`, `useReportFields`, `fieldSections` | Filter für alles, was eine `ReportConfig` hat, und geordnete Feldlisten |
-| `features/catalog` | `useCardSearch`, `useKeptCardSearch`, `SearchBox`, `SearchResults`; `ManualCardForm` | Karten im Katalog suchen, in einem Blatt oder als Ansicht, die ihre Suche behält; Karten, die der Katalog nicht kennt |
+| `features/catalog` | `useCardSearch`, `useKeptCardSearch`, `SearchBox`, `SearchResults`; `ManualCardForm` | Karten und Produkte im Katalog suchen, in einem Blatt oder als Ansicht, die ihre Suche behält; selbst eintragen, was der Katalog nicht kennt |
 | `features/reports/link` | `reportPath(config)` | Öffnet die Auswertung mit genau diesem Filter |
 
 Styles stehen in CSS-Modulen neben der Komponente. Ein Baustein, der etwas nicht kann, wird erweitert und nicht
@@ -233,6 +233,12 @@ sie sich füllen. Nachgefragt wird nur, wenn sonst etwas verloren ginge. Ein feh
 die Preise sind, sagt `pricesFrom`, und es zählt der älteste der Spiele. Gezählt wird in „Karten“ (Stücke), verschiedene
 Karten heißen „verschiedene Karten“.
 
+Ein versiegeltes Produkt heißt „Produkt“ und nie „Karte“, hat keine Nummer und wird nicht gegradet. Gezählt wird
+getrennt: „12 Karten und 3 Produkte“. Nur wo dafür kein Platz ist, steht „15 Stück“. Wer kein Produkt hat, liest davon
+nichts. Die Wörter kommen aus `src/shared/counts.ts` und mit `kindWord` aus `src/shared/products.ts`, nie aus einer
+Abfrage in der Ansicht. Spalten und Filter, die nur Karten füllen, lässt `src/shared/report/kind.ts` weg, sobald nur
+Produkte zu sehen sind.
+
 ## Prüfen
 
 - `KARTEI_LOGIN=Demo:demo-passwort node tools/browser.ts sammlung` fotografiert eine Ansicht auf Telefon und Desktop, hell
@@ -243,7 +249,8 @@ Karten heißen „verschiedene Karten“.
   `node tools/demo/server.ts <Datenordner> --port 4300 --web 5300` startet Kartei darauf. Aus dem Internet kommen dabei
   nur Kartenbilder; Aufgaben und Kartenerkennung sind gespielt.
 - Tests benutzen `src/web/testing.tsx`: `show(<Ansicht />)`, `fakeServer({ 'GET /api/…': antwort })`,
-  `setCollection(zeilen)`, `samplePrint()`, dazu `sampleRow()` aus `src/shared/report/sample.ts`.
+  `setCollection(zeilen)`, `samplePrint()` und für ein Produkt `sampleBox()`, dazu `sampleRow()` und `sampleProduct()`
+  aus `src/shared/report/sample.ts`.
 - Auf dem Telefon auch mit 28, 34, 45 und 53 Pixeln Grundgröße prüfen und quer mit 193 Pixeln Höhe, so viel lässt die
   Tastatur übrig. Das Wichtigste davon prüft `tests/e2e/appearance.spec.ts`.
 - Zusätzlich zu prüfen: lange Namen, japanische und chinesische Namen, 0, 1 und 5000 Einträge, fehlende Bilder und

@@ -20,8 +20,9 @@ Alle Felder sind in `src/games/types.ts` und `src/shared/game.ts` beschrieben. F
 | Baustein | Aufgabe |
 | --- | --- |
 | `tcgcsv.ts` | Karten und Dollarpreise von TCGplayer über tcgcsv.com |
-| `cardmarket.ts` | Produkte und Preise aus den öffentlichen Dateien von Cardmarket |
+| `cardmarket.ts` | Karten, versiegelte Produkte und Preise aus den öffentlichen Dateien von Cardmarket |
 | `pairing.ts` | findet zu jeder Karte das Produkt bei Cardmarket |
+| `sealed.ts` | Art eines versiegelten Produkts und sein Bild bei TCGplayer |
 | `names.ts` | trennt Zusätze wie „(Parallel)“ vom Kartennamen |
 | `plain-text.ts` | macht aus dem Kartentext lesbaren Text |
 | `tcgplayer.ts` | Kartenbilder und Links zu den Shops |
@@ -85,7 +86,7 @@ export const meta: GameMeta = {
   ],
   requests: [
     { host: 'tcgcsv.com', about: 'One-Piece-Karten und Dollarpreise.' },
-    { host: 'downloads.s3.cardmarket.com', about: 'Die Preislisten von Cardmarket, immer im Ganzen.' },
+    { host: 'downloads.s3.cardmarket.com', about: 'Die Preis- und Produktlisten von Cardmarket, immer im Ganzen.' },
     { host: 'tcgplayer-cdn.tcgplayer.com', about: 'One-Piece-Bilder.' },
   ],
   notice: 'Kartei ist ein privates Werkzeug und steht in keiner Verbindung zu Bandai, Shueisha oder Toei Animation.',
@@ -257,6 +258,42 @@ Bei One Piece steht die Kartennummer im Produktnamen von Cardmarket, deshalb wir
 sie, übergib `pairByRank` alle Karten eines Sets auf einmal, vollständig und in der Reihenfolge der Nummern. So macht es
 `src/games/cyberpunk/catalog.ts`.
 
+### Displays, Booster und andere versiegelte Produkte
+
+Ein Spiel kommt auch ohne sie aus. Sollen sie dabei sein, gehört ans Ende von `load`:
+
+```ts
+    for (const { id, name, type, expansion } of await cardmarketSealed(io, 18)) {
+      const set = SETS.find((row) => row.expansion === expansion);
+      if (!set) continue;
+      out.print({
+        key: `onepiece/products/${id}`,
+        setKey: `onepiece/${set.code}`,
+        product: type,
+        langs: ['en'],
+        name,
+        aka: searchWords(type),
+        refs: { cardmarket: id },
+        variants: [productVariant(type, { cardmarket: { product: id, alt: false } })],
+      });
+    }
+```
+
+Dafür kommen `cardmarketSealed` aus `../lib/cardmarket.ts`, `productVariant` aus `../lib/sealed.ts` und `searchWords`
+aus `#shared/products.ts` dazu.
+
+- **`product` macht aus dem Eintrag ein Produkt,** ohne ist es eine Karte. Ein Produkt hat eigene Zustände, aber
+  weder Nummer noch Seltenheit noch Grading. Bei „x von y Karten“, bei `minPrints` und in der Kartenerkennung zählt es
+  nicht. Alle Arten stehen in `src/shared/products.ts`.
+- **Der Schlüssel nennt kein Set.** Neue Produkte stehen oft in der Liste, bevor jemand ihr Set eingetragen hat.
+  Zieht eines später um, bleibt es in der Sammlung dasselbe.
+- Münzen, Kartenposten und Sets aus Einzelkarten lässt `cardmarketSealed` weg. Die Preise kommen von selbst, sie
+  stehen in derselben Datei wie die der Karten.
+- Die Bilder liegen bei TCGplayer. `pairOffers` aus `sealed.ts` findet dort das Produkt mit demselben Namen, wenn es
+  genau eines ist. `src/games/cyberpunk/products.ts` zeigt das, und auch, wohin Produkte ohne Set gehören.
+- Bei tcgcsv.com ändert sich `version` jeden Tag, deshalb kommen neue Produkte mit dem nächsten Import von selbst.
+  Ändert sie sich bei einer anderen Quelle nur mit neuen Karten, gehört `sealedVersion` aus `cardmarket.ts` dazu.
+
 ## 4. `src/games/onepiece/index.ts`
 
 ```ts
@@ -361,7 +398,8 @@ deshalb ausgenommen. Nutze nur Quellen, die ihre Daten zum Herunterladen anbiete
 ## Neues Set für Cyberpunk
 
 Neue Sets meldet die App unter „Daten und Preise“: „TCGplayer-Gruppe … noch keinem Set zugeordnet“ oder
-„Cardmarket-Edition … ist noch unbekannt“. Die Karten sind dann schon da, nur ohne Preis. So bekommen sie ihren Platz:
+„Cardmarket-Edition … ist noch unbekannt“. Die Karten sind dann schon da, nur ohne Preis, und die versiegelten Produkte
+stehen unter „Sonderprodukte“. So bekommen sie ihren Platz:
 
 1. `node src/games/lib/find-sets.ts 92 23 <Gruppe>` zeigt die passende Edition. Gibt es ein Set in zwei Auflagen, haben
    beide dieselben Namen und oft ähnliche Preise. Dann entscheidet die Produktseite.
@@ -383,9 +421,14 @@ Neue Sets meldet die App unter „Daten und Preise“: „TCGplayer-Gruppe … n
    grenzen `from` und `to` die Nummern ein. `code` und `run` sind Teil des Schlüssels und bleiben danach, wie sie sind.
 3. `node src/games/lib/probe.ts cyberpunk` zeigt das Ergebnis.
 
-Karten, die schon in der Sammlung sind, ziehen beim nächsten Import von selbst um.
+Karten und Produkte, die schon in der Sammlung sind, ziehen beim nächsten Import von selbst um.
 
 Fehler in den Daten und einzelne Zuordnungen stehen in `src/games/cyberpunk/overrides.json`, immer mit dem Grund. Unter
 `pairs` steht links die Produktnummer bei Cardmarket und bei `print` der Schlüssel der Karte.
 
 Falsche und fehlende Cardmarket-Nummern von Pokémon-Karten stehen in `src/games/pokemon/overrides.json`.
+
+Versiegelte Produkte eines neuen Pokémon-Sets finden ihren Platz von selbst: vor dem Erscheinen über ihre Namen, danach
+über die Karten, die bei Cardmarket in derselben Edition stehen. Gibt es dort keine und landen die Produkte falsch,
+bekommt die Edition eine Zeile in `src/games/pokemon/expansions.json`. Was eine Trainer-Box oder ein Booster auf Deutsch
+heißt, steht in `src/games/pokemon/product-names.ts`.

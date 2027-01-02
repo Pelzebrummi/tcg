@@ -235,6 +235,7 @@ describe('a report with products', () => {
 
   test('can be narrowed to one kind right beside the other filters', async () => {
     const { user } = await openEvaluation(reportPath(config({ groupBy: ['set'] })), { cards });
+    expect(screen.getByRole('button', { name: 'Seltenheit' })).toBeTruthy();
     await user.click(await button('Karte oder Produkt'));
     const sheet = within(await screen.findByRole('dialog'));
     await user.click(sheet.getByRole('checkbox', { name: /Produkt/ }));
@@ -242,6 +243,9 @@ describe('a report with products', () => {
     await heading('Nur Produkte');
     expect(await screen.findByText('3 Produkte', { selector: 'p' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Einzelne Produkte' })).toBeTruthy();
+    // No product has a rarity.
+    expect(screen.queryByRole('button', { name: 'Seltenheit' })).toBe(null);
+    expect(screen.getByRole('button', { name: 'Produktart' })).toBeTruthy();
   });
 
   test('has columns and a name for the table that fit both', async () => {

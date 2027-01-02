@@ -1,5 +1,6 @@
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type APIRequestContext,
@@ -89,6 +90,21 @@ export const signIn = async ({ url }: Server, context: BrowserContext): Promise<
   if (!created.ok()) throw new Error(`No account: ${await created.text()}`);
   await admin.dispose();
   return personOf(url, context.request, name);
+};
+
+/** Saves the open report with the buttons of the desktop, or through the menu on the phone. */
+export const saveReport = async (page: Page, format: 'PDF' | 'CSV', isMobile: boolean) => {
+  const file = page.waitForEvent('download', { timeout: 40_000 });
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Speichern und teilen' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: `Als ${format}` })
+      .click();
+    await page.getByRole('button', { name: 'Herunterladen' }).click({ timeout: 30_000 });
+  } else await page.getByRole('button', { name: `Als ${format}` }).click();
+  const download = await file;
+  return { name: download.suggestedFilename(), content: await readFile(await download.path()) };
 };
 
 interface Fixtures {

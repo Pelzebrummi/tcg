@@ -4,12 +4,8 @@
 }
 .choices {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  /* Closer together on a narrow phone, so that all three stay in one line down to 360 pixels. */
+  gap: 0 clamp(8px, 50vw - 172px, 20px);
   font-size: var(--size-bar);
-}
-@container style(--large-text: 1px) {
-  .choices {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
 }

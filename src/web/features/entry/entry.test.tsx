@@ -562,7 +562,9 @@ describe('editing a product', () => {
     const save = await openForm('Speichern');
     const part = within(screen.getByText('Gilt für').parentElement!);
     await user.click(part.getByRole('button', { name: 'Eins weniger' }));
+    expect(screen.getByText('Das andere bleibt, wie es ist.')).toBeTruthy();
     await user.click(part.getByRole('button', { name: 'Eins weniger' }));
+    expect(screen.getByText('Die anderen 2 bleiben, wie sie sind.')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: /^Geöffnet/ }));
     expect(save.parentElement!.textContent).toContain('kein Preis');
     await user.click(save);
@@ -846,7 +848,7 @@ describe('editing an entry', () => {
     const save = await openForm('Speichern');
     const part = screen.getByText('Gilt für').parentElement!;
     await user.click(within(part).getByRole('button', { name: 'Eins weniger' }));
-    expect(screen.getByText('Die anderen 1 bleiben, wie sie sind.')).toBeTruthy();
+    expect(screen.getByText('Die andere bleibt, wie sie ist.')).toBeTruthy();
     expect(screen.queryByLabelText('Stückzahl')).toBe(null);
     await user.click(screen.getByRole('radio', { name: 'PO' }));
     await user.click(save);
@@ -892,7 +894,7 @@ describe('editing an entry', () => {
     await user.type(screen.getByLabelText('Notiz'), 'Vom Flohmarkt');
     await user.click(screen.getAllByRole('button', { name: 'Eins weniger' }).at(-1)!);
     const save = await closeAndReturn('Speichern');
-    expect(screen.getByText('Die anderen 1 bleiben, wie sie sind.')).toBeTruthy();
+    expect(screen.getByText('Die andere bleibt, wie sie ist.')).toBeTruthy();
     await user.click(save);
     expect(await screen.findByText('3 von 4 geändert')).toBeTruthy();
     expect(server.sent(PATCH)[0]!.body).toEqual({ note: 'Vom Flohmarkt', count: 3, seen: row.updatedAt });

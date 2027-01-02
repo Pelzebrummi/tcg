@@ -4,19 +4,20 @@ Kartei baut auf der Arbeit vieler anderer auf. Diese Liste nennt, was im Image `
 im Release `scan-v1` steckt, und woher der Server im Betrieb seine Daten holt. Sie liegt auch im Image unter
 `/app/THIRD-PARTY.md`.
 
-**Nicht enthalten** sind Kartenbilder, der Kartenkatalog und Preise, weder im Repository noch im Image oder im Release.
-Jeder Server holt sie im Betrieb selbst bei den [Quellen](#quellen-im-betrieb) und behält sie im eigenen Datenordner.
+**Nicht enthalten** sind Bilder von Karten und Produkten, der Katalog und Preise, weder im Repository noch im Image oder
+im Release. Jeder Server holt sie im Betrieb selbst bei den [Quellen](#quellen-im-betrieb) und behält sie im eigenen
+Datenordner.
 
 ## Quellen im Betrieb
 
-| Quelle                                                                                                                                | Was der Server dort holt                        | Bedingungen                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [CardCorpus](https://cardcorpus.com), [Datensatz auf GitHub](https://github.com/cardcorpus/pokemon-card-dataset)                      | Katalog der Pokémon-Karten                      | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kartei übernimmt einen Teil der Angaben und ordnet sie neu. |
-| `img.cardcorpus.com`                                                                                                                  | Bilder der Pokémon-Karten                       | Die Rechte liegen bei den Verlagen, siehe [Marken](#marken-und-karten).                                                |
-| [Cardmarket](https://www.cardmarket.com)                                                                                              | Produktlisten und Preislisten                   | Cardmarket bietet die Dateien allen zum Herunterladen an.                                                              |
-| [tcgcsv.com](https://tcgcsv.com)                                                                                                      | Cyberpunk-Karten und Dollarpreise von TCGplayer | Der Betreiber verlangt keine Erlaubnis und bittet um höchstens einen Abruf am Tag.                                     |
-| `tcgplayer-cdn.tcgplayer.com`                                                                                                         | Bilder der Cyberpunk-Karten                     | Die Rechte liegen bei den Verlagen, siehe [Marken](#marken-und-karten).                                                |
-| [Europäische Zentralbank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Wechselkurs für Dollarpreise                    | Frei nutzbar mit Angabe der Quelle.                                                                                    |
+| Quelle                                                                                                                                | Was der Server dort holt                                              | Bedingungen                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [CardCorpus](https://cardcorpus.com), [Datensatz auf GitHub](https://github.com/cardcorpus/pokemon-card-dataset)                      | Katalog der Pokémon-Karten                                            | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kartei übernimmt einen Teil der Angaben und ordnet sie neu. |
+| `img.cardcorpus.com`                                                                                                                  | Bilder der Pokémon-Karten                                             | Die Rechte liegen bei den Verlagen, siehe [Marken](#marken-und-karten).                                                |
+| [Cardmarket](https://www.cardmarket.com)                                                                                              | Produktlisten und Preislisten                                         | Cardmarket bietet die Dateien allen zum Herunterladen an.                                                              |
+| [tcgcsv.com](https://tcgcsv.com)                                                                                                      | Cyberpunk-Karten, versiegelte Produkte und Dollarpreise von TCGplayer | Der Betreiber verlangt keine Erlaubnis und bittet um höchstens einen Abruf am Tag.                                     |
+| `tcgplayer-cdn.tcgplayer.com`                                                                                                         | Bilder der Cyberpunk-Karten und der versiegelten Produkte             | Die Rechte liegen bei den Verlagen, siehe [Marken](#marken-und-karten).                                                |
+| [Europäische Zentralbank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Wechselkurs für Dollarpreise                                          | Frei nutzbar mit Angabe der Quelle.                                                                                    |
 
 ## Kartenerkennung
 

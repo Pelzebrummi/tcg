@@ -43,6 +43,12 @@ const NO_PRICE: PriceInfo = { value: null, origin: null, day: null, flags: [] };
 const fieldsOf = (row: CollectionRow): EntryFields =>
   Object.fromEntries(FIELDS.map((field) => [field, row[field]])) as unknown as EntryFields;
 
+/** What a change for only some of the pieces means for the rest of them. */
+const othersStay = (count: number, { product }: CollectionRow): string => {
+  if (count > 1) return `Die anderen ${count} bleiben, wie sie sind.`;
+  return product ? 'Das andere bleibt, wie es ist.' : 'Die andere bleibt, wie sie ist.';
+};
+
 interface Entered {
   /** The entry the form is about. */
   row: CollectionRow;
@@ -157,11 +163,7 @@ const EditForm = ({ start, onSaved }: EditFormProps) => {
           <Fields>
             <Field
               label="Gilt für"
-              note={
-                isPart
-                  ? `Die anderen ${before.quantity - count} bleiben, wie sie sind.`
-                  : 'Für alle. Weniger teilt den Eintrag.'
-              }
+              note={isPart ? othersStay(before.quantity - count, row) : 'Für alle. Weniger teilt den Eintrag.'}
             >
               <Stepper label="Anzahl der geänderten Stücke" value={count} max={before.quantity} onChange={setCount} />
             </Field>

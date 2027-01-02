@@ -235,6 +235,19 @@ describe('cards and products in one collection', () => {
     await waitFor(() => expect(tableIds()).toHaveLength(4));
   });
 
+  test('have on their own only columns and filters that say something about products', async () => {
+    open(all);
+    // One is a filter, the other one the head of a column.
+    const named = (name: string) => screen.queryAllByRole('button', { name }).length;
+    expect([named('Seltenheit'), named('Nummer'), named('Variante'), named('Produktart')]).toEqual([2, 1, 1, 0]);
+    fireEvent.click(choice('Produkte'));
+    await waitFor(() => expect(tableIds()).toEqual([3, 4]));
+    expect([named('Seltenheit'), named('Nummer'), named('Variante'), named('Produktart')]).toEqual([0, 0, 0, 2]);
+    fireEvent.click(choice('Karten'));
+    await waitFor(() => expect(tableIds()).toEqual([2, 1]));
+    expect([named('Seltenheit'), named('Nummer'), named('Variante'), named('Produktart')]).toEqual([2, 1, 1, 0]);
+  });
+
   test('begin with the first product, before that nothing speaks of any', async () => {
     open(cards);
     expect(screen.queryByRole('radio', { name: 'Produkte' })).toBe(null);

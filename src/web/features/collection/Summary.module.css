@@ -22,9 +22,11 @@
   color: color-mix(in srgb, var(--pen) 45%, transparent);
 }
 @container style(--large-text: 1px) {
+  .summary {
+    white-space: normal;
+  }
   .summary button {
     text-align: right;
-    white-space: normal;
   }
 }
 /*

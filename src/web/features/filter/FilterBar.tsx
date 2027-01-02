@@ -3,6 +3,7 @@ import { type ReactNode, useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import type { FieldId, ReportConfig } from '#shared/report/config.ts';
 import { describeReport } from '#shared/report/describe.ts';
+import { isOnlyProducts } from '#shared/report/kind.ts';
 import { Chip, Chips } from '../../ui/Chip.tsx';
 import { useReportFields } from './filters.ts';
 
@@ -33,6 +34,8 @@ export const FilterBar = (props: FilterBarProps) => {
     [config, fields, rows, hidden],
   );
   const isSet = (id: FieldId) => active.some(({ index }) => config.filters[index]!.field === id);
+  // No product has a rarity. What tells them apart at a glance is their type.
+  const near = isOnlyProducts(config) ? quick.map((id) => (id === 'rarity' ? 'product' : id)) : quick;
   return (
     <Chips label="Filter">
       {children}
@@ -50,7 +53,7 @@ export const FilterBar = (props: FilterBarProps) => {
           {text.length > 42 ? `${text.slice(0, 40)} …` : text}
         </Chip>
       ))}
-      {quick.map((id) => {
+      {near.map((id) => {
         const field = fields.find((entry) => entry.id === id);
         return (
           field &&

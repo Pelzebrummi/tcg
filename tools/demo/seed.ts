@@ -1,11 +1,11 @@
 /**
  * Fills a data folder with a made-up collection, for development and screenshots.
  *
- *   node tools/demo/seed.ts <data folder> [number of entries, usually 400]
+ *   node tools/demo/seed.ts <data folder> [number of cards, usually 400]
  *
  * The folder needs an imported catalogue: start the server on it once, or copy a catalog.db into it. The account is
- * called Demo, its password is DEMO_PASSWORD below. Cards and today's prices are real, everything in the past is a
- * random walk. An existing account is never touched.
+ * called Demo, its password is DEMO_PASSWORD below. Cards, products and today's prices are real, everything in the past
+ * is a random walk. An existing account is never touched.
  */
 import path from 'node:path';
 import { GAMES } from '#games/index.ts';
@@ -15,13 +15,13 @@ import { createFolders, loadConfig, paths } from '#server/config.ts';
 import type { AppContext } from '#server/context.ts';
 import { openCatalogDb, openDatabases } from '#server/db/open.ts';
 import type { ChangeResult } from '#shared/api.ts';
-import { CONDITIONS, type Condition } from '#shared/conditions.ts';
+import { type CardCondition, CONDITIONS, PRODUCT_CONDITIONS, type ProductCondition } from '#shared/conditions.ts';
 import { addDays, dayFromNumber, dayNumber, dayOf } from '#shared/days.ts';
 
 export const DEMO_PASSWORD = 'demo-passwort';
 
 const [folder, count = '400'] = process.argv.slice(2);
-if (!folder) throw new Error('Aufruf: node tools/demo/seed.ts <Datenordner> [Anzahl Einträge]');
+if (!folder) throw new Error('Aufruf: node tools/demo/seed.ts <Datenordner> [Anzahl Karten]');
 const ENTRIES = Number(count);
 const DAYS = 365;
 
@@ -100,7 +100,7 @@ const variantsOf = db.prepare(
   `SELECT p.key AS printKey, v.key AS variantKey, p.langs, pr.value FROM cat.print p
    JOIN cat.variant v ON v.print_id = p.id
    LEFT JOIN cat.price pr ON pr.source = 'cardmarket' AND pr.product = v.cm_product AND pr.sub = v.cm_sub
-   WHERE p.set_id = ?`,
+   WHERE p.set_id = ? AND p.product IS NULL`,
 );
 interface Choice {
   printKey: string;
@@ -118,11 +118,11 @@ for (const [game, lang, number] of SETS) {
 }
 if (boxes.length === 0) throw new Error('In diesem Ordner fehlt noch der Kartenkatalog.');
 
-const CONDITION_WEIGHTS: readonly (readonly [Condition, number])[] = CONDITIONS.map((condition) => [
+const CONDITION_WEIGHTS: readonly (readonly [CardCondition, number])[] = CONDITIONS.map((condition) => [
   condition,
   { MT: 6, NM: 72, EX: 12, GD: 5, LP: 3, PL: 1, PO: 1 }[condition],
 ]);
-const entries = Array.from({ length: ENTRIES }, () => {
+const cards = Array.from({ length: ENTRIES }, () => {
   const box = pick(boxes);
   // Of three cards the most valuable is kept, as collectors do.
   const card = [pick(box), pick(box), pick(box)].sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[
@@ -158,9 +158,60 @@ const entries = Array.from({ length: ENTRIES }, () => {
       note: random() < 0.04 ? 'Kleiner Kratzer auf der Rückseite, beim Tausch erwähnen.' : null,
     },
   };
-}).sort((a, b) => a.day.localeCompare(b.day));
+});
 
-/** Entry id to the day it was added. Two entries with the same card and condition become one. */
+// ---- And which boxes -----------------------------------------------------------------------------------------------
+
+const sealedOf = db.prepare(
+  `SELECT p.key AS printKey, v.key AS variantKey, p.langs, pr.value FROM cat.print p
+   JOIN cat.card_set s ON s.id = p.set_id JOIN cat.variant v ON v.print_id = p.id
+   JOIN cat.price pr ON pr.source = 'cardmarket' AND pr.product = v.cm_product AND pr.sub = v.cm_sub
+   WHERE p.game = ? AND s.lang = ? AND p.product IS NOT NULL AND pr.value BETWEEN 1500 AND 60000
+   ORDER BY s.released DESC, p.key LIMIT 200`,
+);
+const SEALED_WEIGHTS: readonly (readonly [ProductCondition, number])[] = PRODUCT_CONDITIONS.map((condition) => [
+  condition,
+  { SEALED: 84, DAMAGED: 8, OPENED: 8 }[condition],
+]);
+const shelf = [
+  ['pokemon', 'de', 14],
+  ['pokemon', 'en', 4],
+  ['pokemon', 'ja', 3],
+  ['cyberpunk', 'en', 3],
+].flatMap(([game, lang, number]) => {
+  const all = sealedOf.all(game, lang) as Choice[];
+  return all.length === 0 ? [] : Array.from({ length: Number(number) }, () => pick(all));
+});
+const products = shelf.map((box) => {
+  const day = addDays(today, -Math.floor(DAYS * random() ** 0.8));
+  return {
+    day,
+    payload: {
+      printKey: box.printKey,
+      variantKey: box.variantKey,
+      lang: pick(box.langs.split(',')),
+      condition: weighted(SEALED_WEIGHTS),
+      grader: null,
+      grade: null,
+      quantity: weighted([
+        [1, 75],
+        [2, 15],
+        [6, 10],
+      ]),
+      location: weighted([
+        ['Schrank', 5],
+        ['Keller', 3],
+        [null, 2],
+      ]),
+      paid: random() < 0.8 ? Math.round(box.value! * (0.6 + random() * 0.6)) : null,
+      paidOn: null as string | null,
+      note: null,
+    },
+  };
+});
+const entries = [...cards, ...products].sort((a, b) => a.day.localeCompare(b.day));
+
+/** Entry id to the day it was added. Two entries with the same card or product and condition become one. */
 const added = new Map<number, string>();
 for (const [index, { day, payload }] of entries.entries()) {
   const answer = await app.inject({
@@ -181,7 +232,7 @@ snapshotDay(ctx, today);
 // ---- An invented past ----------------------------------------------------------------------------------------------
 
 const last = dayNumber(today);
-const products = db
+const priced = db
   .prepare(
     `SELECT DISTINCT e.id, e.added_at, e.quantity, d.value AS worth, pr.source, pr.product, pr.sub, pr.value
      FROM main.entry e JOIN main.entry_day d ON d.entry_id = e.id AND d.day = :today
@@ -222,7 +273,7 @@ const walkOf = (key: string): number[] => {
 };
 
 catalog.transaction(() => {
-  for (const { source, product, sub, value } of products) {
+  for (const { source, product, sub, value } of priced) {
     if (source === null || value === null) continue;
     let before = 0;
     const walk = walkOf(`${product}|${sub}`);
@@ -236,7 +287,7 @@ catalog.transaction(() => {
 })();
 catalog.close();
 db.transaction(() => {
-  for (const { id, added_at, quantity, worth, product, sub } of products) {
+  for (const { id, added_at, quantity, worth, product, sub } of priced) {
     const walk = walkOf(`${product}|${sub}`);
     const first = dayNumber(dayOf(new Date(added_at)));
     for (let day = first; day < last; day++)
@@ -257,5 +308,5 @@ const { value, pieces } = db
 await app.close();
 db.close();
 console.log(
-  `${added.size} Einträge mit ${pieces} Karten im Wert von ${(value / 100).toFixed(2)} € seit ${dayFromNumber(last - DAYS)}.`,
+  `${added.size} Einträge mit ${pieces} Stück im Wert von ${(value / 100).toFixed(2)} € seit ${dayFromNumber(last - DAYS)}.`,
 );

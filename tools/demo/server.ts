@@ -82,13 +82,14 @@ const pretendJobs = (failing: string[]): Jobs => {
 const pretendRecogniser = (db: Db, results: string[]): Recogniser => {
   const owned = db.prepare(
     `SELECT DISTINCT p.id, p.key FROM main.entry e JOIN cat.print p ON p.key = e.print_key
-     WHERE p.image IS NOT NULL AND p.card_group IS NOT NULL ORDER BY p.key`,
+     WHERE p.image IS NOT NULL AND p.card_group IS NOT NULL AND p.product IS NULL ORDER BY p.key`,
   );
   const alike = db.prepare(
     `SELECT key FROM (
        SELECT o.key, 1 AS near FROM cat.print p JOIN cat.print o ON o.card_group = p.card_group AND o.game = p.game
        WHERE p.id = :id
-       UNION ALL SELECT o.key, 2 FROM cat.print p JOIN cat.print o ON o.set_id = p.set_id WHERE p.id = :id
+       UNION ALL SELECT o.key, 2 FROM cat.print p JOIN cat.print o ON o.set_id = p.set_id AND o.product IS NULL
+       WHERE p.id = :id
      ) WHERE key <> :key GROUP BY key ORDER BY min(near), key LIMIT 11`,
   );
   let photos = 0;

@@ -98,6 +98,13 @@ describe('with sealed products', () => {
     );
   });
 
+  test('a file with nothing but products has no column for what only cards have', () => {
+    const filters = [{ field: 'kind', op: 'in' as const, values: ['product'] }];
+    expect(csv(rows, ['name', 'number', 'rarity', 'variant', 'condition'], { filters })).toBe(
+      "Name;Produktart;Zustand\r\n'=Box;Top-Trainer-Box;Versiegelt\r\n",
+    );
+  });
+
   test('a file that says it already, or that has only cards, stays as it is', () => {
     expect(csv(rows, ['name', 'product'])).toBe("Name;Produktart\r\nGlut;\r\n'=Box;Top-Trainer-Box\r\n");
     expect(csv(rows.slice(0, 1), ['name'])).toBe('Name\r\nGlut\r\n');

@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useMemo } from 'react';
 import type { CollectionRow } from '#shared/card.ts';
 import type { ReportField } from '#shared/report/field.ts';
+import { columnsFor } from '#shared/report/kind.ts';
 import { useWide } from '../../app/screen.ts';
 import type { PictureGrid } from '../../ui/usePictureGrid.ts';
 import { useReportFields } from '../filter/filters.ts';
@@ -59,8 +60,11 @@ export const Cards = ({
   const figure = hiddenFigure(fields.find(({ id }) => id === shown.sort[0]!.field));
   // What the dividers say does not need a column as well.
   const tableFields = useMemo(
-    () => columns.flatMap((id) => (id === divided ? [] : (fields.find((field) => field.id === id) ?? []))),
-    [columns, divided, fields],
+    () =>
+      columnsFor(shown, columns).flatMap((id) =>
+        id === divided ? [] : (fields.find((field) => field.id === id) ?? []),
+      ),
+    [shown, columns, divided, fields],
   );
   const onSort = useCallback((field: ReportField) => onArrange({ sort: sortBy(sort, field) }), [onArrange, sort]);
 

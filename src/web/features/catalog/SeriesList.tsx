@@ -14,13 +14,15 @@ import css from './SeriesList.module.css';
 const SetRow = ({ set }: { set: SetInfo }) => {
   const { key, code, released, prints, ownedPrints, products, ownedProducts } = set;
   const own = ownedProducts > 0 && `${ownedProducts} von ${productsText(products)}${products === 1 ? '' : 'n'}`;
+  // A set that has only products, such as one that is announced, counts them where others count cards.
+  const all = prints > 0 ? cardsText(prints) : own || productsText(products);
   return (
     <Row
       title={setName(set)}
-      detail={[code, released && formatDay(released), own].filter(Boolean).join(', ')}
+      detail={[code, released && formatDay(released), prints > 0 && own].filter(Boolean).join(', ')}
       value={
         <span className={css.count}>
-          {ownedPrints > 0 ? `${ownedPrints} von ${prints}` : prints > 0 ? cardsText(prints) : productsText(products)}
+          {ownedPrints > 0 ? `${ownedPrints} von ${prints}` : all}
           {ownedPrints > 0 && <Progress value={ownedPrints / prints} />}
         </span>
       }

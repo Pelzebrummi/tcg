@@ -109,7 +109,7 @@ const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlySe
 /**
  * All matching prints, best first. Every word must fit a name, the number, or the code or name of the set.
  * Exact numbers and names come first, then matches that need the set's name last, within that cards before products, the
- * preferred language or the one behind the code, then the newest set.
+ * preferred language or the one behind the code, then the newest set, and there the shortest name of a type of product.
  */
 const findIds = (
   { db, games }: Pick<AppContext, 'db' | 'games'>,
@@ -151,7 +151,7 @@ const findIds = (
     });
     for (const [which, ids] of [
       ['card', set.prints],
-      ['product', set.products],
+      ['product', set.shortestFirst],
     ] as const) {
       if (kind && kind !== which) continue;
       const isProduct = which === 'product';

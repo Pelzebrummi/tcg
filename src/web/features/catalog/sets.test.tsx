@@ -70,6 +70,7 @@ test('products count beside the cards of a set and never among them', async () =
       aSet({ key: 'pokemon/german/c', name: 'Wintersonne', products: 6, ownedProducts: 2 }),
       aSet({ key: 'pokemon/german/b', name: 'Sonderprodukte', series: null, prints: 0, products: 822 }),
       aSet({ key: 'pokemon/german/a', name: 'Nachtlicht', products: 9 }),
+      aSet({ key: 'pokemon/german/d', name: 'Demnächst', code: null, prints: 0, products: 18, ownedProducts: 1 }),
     ],
   });
   show(<SetsScreen />);
@@ -80,8 +81,13 @@ test('products count beside the cards of a set and never among them', async () =
   expect(special.textContent).toContain('822 Produkte');
   expect(special.textContent).not.toContain('Karten');
   expect(screen.getByText('Nachtlicht').closest('li')!.textContent).not.toContain('Produkt');
+  // Without cards their place is free, so it is said there and not twice.
+  const announced = screen.getByText('Demnächst').closest('li')!;
+  expect(announced.textContent).toContain('1 von 18 Produkten');
+  expect(announced.textContent).not.toContain('18 Produkte1');
+  expect(announced.textContent!.match(/Produkt/g)).toHaveLength(1);
   await user.click(screen.getByRole('button', { name: 'Nur angefangene' }));
-  expect(names()).toEqual([expect.stringContaining('Wintersonne')]);
+  expect(names()).toEqual([expect.stringContaining('Wintersonne'), expect.stringContaining('Demnächst')]);
 });
 
 test('a reload finds every set where it was, because it knows the heights of the series above', async () => {

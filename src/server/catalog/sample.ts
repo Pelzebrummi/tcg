@@ -39,6 +39,13 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   out.print(card(mew, 'de', '006', 'Glurak ex', { ...zard, number: '006/165', rarityRank: 5 }));
   out.print(card(mew, 'de', '151', 'Mew ex', { number: '151/165' }));
   out.print(card(mewEn, 'en', '199', 'Charizard ex', { ...zard, nameAlt: 'Glurak ex', number: '199/165' }));
+  for (const [id, name] of [
+    ['6001', '151 Pokémon-Center-Top-Trainer-Box'],
+    ['6002', '151 Top-Trainer-Box'],
+  ] as const) {
+    const variants = [{ key: 'product', label: 'Top-Trainer-Box' }];
+    out.print({ product: 'etb', key: `pokemon/products/${id}/de`, setKey: mew, langs: ['de'], name, variants });
+  }
   out.print(card(ja, 'ja', '201', 'リザードンex', { ...zard, nameAlt: 'Glurak ex', number: '201/165' }));
   out.print(card(ja, 'ja', '150', 'R団のミュウツー', { nameAlt: 'Team Rockets Mewtu', number: '150/165' }));
   out.print(card(later, 'de', '7', 'Glurak ex', { ...zard, reprint: true }));

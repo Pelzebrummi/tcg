@@ -6,10 +6,12 @@ Marktpreis in der Sammlung, und du siehst jederzeit, was sie wert ist.
 
 - **Scannen:** Dein Server erkennt die Karte auf dem Foto und nennt auch Alternativen. Gespeichert wird erst, wenn du
   bestätigst. Karten lassen sich auch ohne Foto suchen oder selbst anlegen.
-- **Preise:** Jede Nacht kommen neue Marktpreise. Bei jedem steht, woher er stammt. Fehlt einer, heißt das „kein Preis“
-  und nie 0 €.
-- **Auswertung:** Gesamtwert mit Verlauf, gefiltert und gruppiert bis hinunter zur einzelnen Karte. Jede Auswertung lässt
-  sich speichern und als PDF oder CSV ausgeben.
+- **Versiegelte Produkte:** Displays, Top-Trainer-Boxen, Booster und andere Produkte beider Spiele stehen in derselben
+  Sammlung. Du suchst sie wie eine Karte und gibst an, ob sie versiegelt, beschädigt oder geöffnet sind.
+- **Preise:** Jede Nacht kommen neue Marktpreise, für Karten und Produkte. Bei jedem steht, woher er stammt, und mit
+  der Zeit entsteht ein Verlauf. Fehlt ein Preis, heißt das „kein Preis“ und nie 0 €.
+- **Auswertung:** Gesamtwert mit Verlauf, gefiltert und gruppiert bis hinunter zur einzelnen Karte, auf Wunsch Karten und
+  Produkte getrennt. Jede Auswertung lässt sich speichern und als PDF oder CSV ausgeben.
 - **iPhone und Computer:** Auf dem iPhone liegt Kartei als App auf dem Home-Bildschirm und zeigt die Sammlung auch ohne
   Verbindung. Am Computer gibt es sie als große Tabelle.
 - **Privat:** Sammlung und Fotos bleiben auf deinem Server. Mehrere Personen können eigene Konten haben, jede mit ihrer
@@ -21,7 +23,10 @@ Marktpreis in der Sammlung, und du siehst jederzeit, was sie wert ist.
   englische Karte haben deshalb denselben Preis. Abschläge für den Zustand kannst du selbst einstellen.
 - Für koreanische, thailändische, indonesische und traditionell-chinesische Karten gibt es keine eigenen Preise. Kartei
   nimmt dann den der japanischen Karte, falls es einen gibt, und kennzeichnet ihn als Schätzung.
-- Die Oberfläche ist deutsch. Versiegelte Produkte wie Booster und Displays kennt Kartei nicht.
+- Der Marktpreis eines Produkts gilt für versiegelte Ware. Für beschädigte kannst du einen Abschlag einstellen, geöffnete
+  zählen nur mit, wenn du ihnen selbst einen Preis gibst.
+- Die Kamera erkennt nur Karten. Produkte findest du über die Suche, und nur für einen Teil von ihnen gibt es ein Bild.
+- Die Oberfläche ist deutsch.
 
 ## Was du brauchst
 
@@ -52,11 +57,11 @@ Adresse mit HTTPS, iPhone, automatische Updates, Sicherung und Hilfe bei Problem
 ## Quellen und Hinweise
 
 Die Angaben zu den Karten stammen von [CardCorpus](https://cardcorpus.com) (CC BY 4.0) und beim Cyberpunk TCG von
-TCGplayer über [tcgcsv.com](https://tcgcsv.com). Die Rechte an den Kartenbildern liegen bei den Verlagen. Preise kommen
-von Cardmarket und ersatzweise von TCGplayer, umgerechnet zum Kurs der Europäischen Zentralbank. Die Kartenerkennung
-benutzt Modelle von CardCorpus (Built with DINOv3) und PP-OCRv6. Alle Bestandteile mit ihren Lizenzen stehen in
-[THIRD-PARTY.md](THIRD-PARTY.md). In diesem Repository liegen weder Kartenbilder noch Preislisten, beides holt jeder
-Server selbst.
+TCGplayer über [tcgcsv.com](https://tcgcsv.com). Versiegelte Produkte stehen in den Listen von Cardmarket, ihre Bilder
+kommen von TCGplayer. Die Rechte an allen Bildern liegen bei den Verlagen. Preise kommen von Cardmarket und ersatzweise
+von TCGplayer, umgerechnet zum Kurs der Europäischen Zentralbank. Die Kartenerkennung benutzt Modelle von CardCorpus
+(Built with DINOv3) und PP-OCRv6. Alle Bestandteile mit ihren Lizenzen stehen in [THIRD-PARTY.md](THIRD-PARTY.md). In
+diesem Repository liegen weder Bilder von Karten und Produkten noch Preislisten, beides holt jeder Server selbst.
 
 Kartei ist ein inoffizielles, privates Projekt. Es steht in keiner Verbindung zu Nintendo, Creatures, GAME FREAK, The
 Pokémon Company, CD PROJEKT RED, WeirdCo, Cardmarket oder TCGplayer und wird von keinem davon unterstützt. Alle Marken
@@ -89,6 +94,7 @@ Beim ersten Start lädt der Server rund 450 MB in den Ordner `data`.
 | `docker`, `unraid` | Container und Vorlage für Unraid                                              |
 | `desktop`          | Launcher und Paket für Windows                                                |
 
-Warum etwas so ist, steht im [Entwurf](docs/superpowers/specs/2026-12-29-kartei-design.md). Jeder neue Stand auf `main`
-wird geprüft, als Image gebaut und ausprobiert. Erst danach bekommt er den Namen `latest`. Anschließend entsteht daraus die
+Warum etwas so ist, steht im [Entwurf](docs/superpowers/specs/2026-12-29-kartei-design.md) und für versiegelte Produkte
+in [einem eigenen](docs/superpowers/specs/2027-01-02-versiegelte-produkte-design.md). Jeder neue Stand auf `main` wird
+geprüft, als Image gebaut und ausprobiert. Erst danach bekommt er den Namen `latest`. Anschließend entsteht daraus die
 Windows-Version. Wie Releases auf beiden Wegen laufen, steht in [CLAUDE.md](CLAUDE.md).
