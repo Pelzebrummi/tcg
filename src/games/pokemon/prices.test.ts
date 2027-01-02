@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
+import { cardmarketSingles } from '../lib/cardmarket.ts';
 import { fakeSource } from '../lib/testing.ts';
 import { card, type MarketplaceCard, type RawCard } from './dataset.ts';
 import {
+  CARDMARKET,
   type ColumnChoice,
   columnChoice,
   estimateFromJapanese,
@@ -116,17 +118,9 @@ test('the column follows the sales, and the finish when there are none', async (
       priceGuides: [row(1, 2, null), row(2, null, 2), row(3, 2, 3)],
     },
   });
-  const column = await columnChoice(source);
+  const column = columnChoice(await cardmarketSingles(source, CARDMARKET));
   expect([column(1, true), column(2, false)]).toEqual([false, true]);
   expect([column(3, true), column(3, false), column(4, true), column(99, false)]).toEqual([true, false, true, false]);
-  expect(source.notes).toEqual([]);
-});
-
-test('without the price file the finish decides and the owner learns about it', async () => {
-  const source = fakeSource({});
-  const column = await columnChoice(source);
-  expect([column(1, true), column(1, false)]).toEqual([true, false]);
-  expect(source.notes).toHaveLength(1);
 });
 
 const english = cardWith({

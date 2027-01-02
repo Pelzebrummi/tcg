@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { importCatalog, priceKey } from '../db/catalog-writer.ts';
-import { pokemonSample } from '../testing.ts';
+import { pokemonProducts, pokemonSample } from '../testing.ts';
 import { createSourceIo } from './source-io.ts';
 import { type FakeInternet, fakeInternet, sampleGame, type TestWork, testWork } from './testing.ts';
 
@@ -64,4 +64,16 @@ test('gives the previous prices also while the import has already emptied the ta
   expect(refs?.get(priceKey('pokemon/german/perfect-order/012', 'holo'))).toEqual({
     cardmarket: { product: 1012, alt: false },
   });
+});
+
+test('gives only the previous prices of the part that was asked for', async () => {
+  await importCatalog(work.db, 'pokemon', 1, async (out) => {
+    await pokemonSample(out);
+    await pokemonProducts(out);
+  });
+  const io = createSourceIo(work);
+  const products = [...io.previousPrices('pokemon/products/').keys()];
+  expect(products).toContain(priceKey('pokemon/products/5001/de', 'product'));
+  expect(products.filter((key) => !key.startsWith('pokemon/products/'))).toEqual([]);
+  expect(io.previousPrices().size).toBeGreaterThan(products.length);
 });

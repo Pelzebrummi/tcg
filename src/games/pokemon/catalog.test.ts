@@ -10,10 +10,7 @@ import { type Db, openCatalogDb } from '#server/db/open.ts';
 import { fakeSource } from '../lib/testing.ts';
 import { catalog } from './catalog.ts';
 import { pokemon } from './index.ts';
-import { sampleFiles, sampleZip } from './testing.ts';
-
-const RELEASE = 'https://github.com/cardcorpus/pokemon-card-dataset/releases/latest/download';
-const SUM = 'ab'.repeat(32);
+import { RELEASE, SUM, sampleFiles, sampleShops, sampleSource, sampleZip, shopAnswers } from './testing.ts';
 
 let dir: string;
 let db: Db;
@@ -28,21 +25,9 @@ afterEach(() => {
   rmSync(dir, { recursive: true });
 });
 
-const sourceOf = (zip: Buffer, signal = new AbortController().signal) => {
-  const file = path.join(dir, 'dataset.zip');
-  writeFileSync(file, zip);
-  return Object.assign(fakeSource({ [`${RELEASE}/SHA256SUMS`]: `${SUM}  cardcorpus-dataset.zip\n` }), {
-    signal,
-    download: async (url: string, _name: string, check?: { sha256: string }) => {
-      if (url !== `${RELEASE}/cardcorpus-dataset.zip` || check?.sha256 !== SUM) throw new Error('unexpected download');
-      return file;
-    },
-  });
-};
-
 /** Runs a real import and returns the messages for the owner. */
 const run = async (files: ReturnType<typeof sampleFiles>): Promise<string[]> => {
-  const source = sourceOf(sampleZip(files));
+  const source = sampleSource(dir, { files });
   await importCatalog(db, 'pokemon', 1, (out) => catalog.load(source, out));
   return source.notes;
 };
@@ -52,7 +37,7 @@ const print = (key: string): Record<string, unknown> => {
   return { ...row, attrs: JSON.parse(row.attrs!), refs: JSON.parse(row.refs!) };
 };
 const prices = () => readPriceRefs(db, 'pokemon');
-const count = () => db.prepare('SELECT count(*) FROM print').pluck().get();
+const count = () => db.prepare('SELECT count(*) FROM print WHERE product IS NULL').pluck().get();
 const cardsOf = (files: ReturnType<typeof sampleFiles>, name: string) =>
   files[name]!.cards as Record<string, unknown>[];
 
@@ -139,7 +124,9 @@ test('a set without a marketplace file has no prices, but all cards', async () =
   files['marketplaces/english/alpha.json'] = { cards: 'changed' };
   await run(files);
   expect(count()).toBe(7);
-  expect([...prices().keys()]).toEqual(['pokemon/german/alpha/001|normal']);
+  expect([...prices().keys()].filter((key) => !key.includes('/products/'))).toEqual([
+    'pokemon/german/alpha/001|normal',
+  ]);
 });
 
 test('a finish the import does not know keeps its English name', async () => {
@@ -160,7 +147,8 @@ test('the printed text is stored with German labels', async () => {
 
 test('cards that moved are passed on, removed ones and variants are not', async () => {
   await run(sampleFiles());
-  expect(db.prepare('SELECT * FROM moved ORDER BY 1').raw().all()).toEqual([
+  const moved = db.prepare("SELECT * FROM moved WHERE old_key NOT LIKE 'pokemon/products/%' ORDER BY 1");
+  expect(moved.raw().all()).toEqual([
     ['pokemon/german/alpha/01', 'pokemon/german/alpha/001', 'pokemon'],
     ['pokemon/german/alpha/1b', 'pokemon/german/alpha/001', 'pokemon'],
   ]);
@@ -215,7 +203,7 @@ test('says which file has another format', async () => {
 test('a cancelled import leaves the old catalogue', async () => {
   await run(sampleFiles());
   const cancel = new AbortController();
-  const source = sourceOf(sampleZip(), cancel.signal);
+  const source = sampleSource(dir, { signal: cancel.signal });
   await expect(
     importCatalog(db, 'pokemon', 1, (out) =>
       catalog.load(source, {
@@ -240,10 +228,11 @@ test('an import whose process is killed leaves the old catalogue', async () => {
     `import { importCatalog } from ${url('../../server/db/catalog-writer.ts')};
      import { openCatalogDb } from ${url('../../server/db/open.ts')};
      import { catalog } from ${url('./catalog.ts')};
+     const answers = ${JSON.stringify(shopAnswers())};
      const source = {
        signal: new AbortController().signal,
        text: async () => '${SUM}  cardcorpus-dataset.zip',
-       json: async () => { throw new Error('offline'); },
+       json: async (url) => answers[url],
        download: async () => ${JSON.stringify(path.join(dir, 'dataset.zip'))},
        progress: () => {},
        note: () => {},
@@ -264,12 +253,18 @@ test('an import whose process is killed leaves the old catalogue', async () => {
   expect(count()).toBe(7);
 });
 
-test('the version is the checksum of the release', async () => {
-  const source = (sums: string) => fakeSource({ [`${RELEASE}/SHA256SUMS`]: sums });
-  expect(
-    await catalog.version(source(`${'0'.repeat(64)}  other.zip\n${SUM.toUpperCase()}  cardcorpus-dataset.zip\r\n`)),
-  ).toBe(SUM);
-  await expect(catalog.version(source('<html>Not found</html>'))).rejects.toThrow(
+test('the version changes with the checksum of the release and with the list of products', async () => {
+  const release = `${'0'.repeat(64)}  other.zip\n${SUM.toUpperCase()}  cardcorpus-dataset.zip\r\n`;
+  const versionOf = (sums: string, shops = sampleShops()) =>
+    catalog.version(fakeSource({ ...shopAnswers(shops), [`${RELEASE}/SHA256SUMS`]: sums }));
+  const version = await versionOf(release);
+  expect(version).toContain(SUM);
+  expect(await versionOf(release)).toBe(version);
+  expect(await versionOf(release.replaceAll('AB', 'CD'))).not.toBe(version);
+  const more = sampleShops();
+  more.sealed.push({ id: 5003, name: 'Alpha Booster', category: 'Pokémon Booster', expansion: 10 });
+  expect(await versionOf(release, more)).not.toBe(version);
+  await expect(versionOf('<html>Not found</html>')).rejects.toThrow(
     'CardCorpus nennt keine Prüfsumme für den Datensatz.',
   );
 });
@@ -282,4 +277,12 @@ test('addresses of pictures and the product page', () => {
     { label: 'Cardmarket', url: 'https://www.cardmarket.com/de/Pokemon/Products?idProduct=5' },
   ]);
   expect(pokemon.cardLinks({ key: 'k', name: 'n', refs: {} })).toEqual([]);
+});
+
+test('the picture and the links of a product', () => {
+  expect(pokemon.imageUrl('655001', 480)).toBe('https://tcgplayer-cdn.tcgplayer.com/product/655001_in_1000x1000.jpg');
+  expect(pokemon.cardLinks({ key: 'k', name: 'n', refs: { cardmarket: 5001, tcgplayer: 655001 } })).toEqual([
+    { label: 'Cardmarket', url: 'https://www.cardmarket.com/de/Pokemon/Products?idProduct=5001' },
+    { label: 'TCGplayer', url: 'https://www.tcgplayer.com/product/655001' },
+  ]);
 });

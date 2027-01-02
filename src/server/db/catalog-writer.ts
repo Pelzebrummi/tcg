@@ -40,14 +40,14 @@ const searchNames = (own: (string | null)[], aka: string[]): string => {
   return `\n${[...names].join('\n')}\n${[...others].map((name) => `\t${name}`).join('')}`;
 };
 
-export const readPriceRefs = (db: Db, game: string): Map<string, PriceRef> => {
+export const readPriceRefs = (db: Db, game: string, under = ''): Map<string, PriceRef> => {
   const rows = db
     .prepare(
       `SELECT p.key AS print, v.key AS variant, v.cm_product, v.cm_sub, v.tcg_product, v.tcg_sub, v.estimate
        FROM variant v JOIN print p ON p.id = v.print_id
-       WHERE p.game = ? AND (v.cm_product IS NOT NULL OR v.tcg_product IS NOT NULL)`,
+       WHERE p.game = ? AND p.key >= ? AND p.key < ? AND (v.cm_product IS NOT NULL OR v.tcg_product IS NOT NULL)`,
     )
-    .iterate(game) as Iterable<{
+    .iterate(game, under, `${under}\u{10ffff}`) as Iterable<{
     print: string;
     variant: string;
     cm_product: number | null;

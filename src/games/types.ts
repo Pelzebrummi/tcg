@@ -58,8 +58,11 @@ export interface SourceIo {
   progress(part: number, message: string): void;
   /** Collected and shown on the status page, German. For problems the owner should know. */
   note(message: string): void;
-  /** Price references of the current catalogue, keyed by print key and variant key. */
-  previousPrices(): Map<string, PriceRef>;
+  /**
+   * Price references of the current catalogue, keyed by print key and variant key. With `under` only those whose key
+   * begins with it.
+   */
+  previousPrices(under?: string): Map<string, PriceRef>;
 }
 
 export interface CatalogWriter {

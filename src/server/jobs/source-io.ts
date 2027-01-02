@@ -57,11 +57,11 @@ export const createSourceIo = (work: Work): SourceIo => {
       events.progress(value, message);
     },
     note: events.note,
-    previousPrices: () => {
+    previousPrices: (under) => {
       // The import has already emptied the tables on its own connection; another one still sees the last state.
       const reader = new BetterSqlite3(work.catalogFile, { readonly: true });
       try {
-        return readPriceRefs(reader, work.module.meta.id);
+        return readPriceRefs(reader, work.module.meta.id, under);
       } finally {
         reader.close();
       }

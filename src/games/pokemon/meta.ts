@@ -38,16 +38,18 @@ export const meta: GameMeta = {
   attribution: [
     { label: 'Kartendaten und Bilder: CardCorpus (CC BY 4.0)', url: 'https://cardcorpus.com' },
     { label: 'Preise: Cardmarket', url: 'https://www.cardmarket.com/de/Pokemon' },
-    { label: 'Ersatzpreise: TCGplayer über tcgcsv.com', url: 'https://tcgcsv.com' },
+    { label: 'Ersatzpreise und Produktbilder: TCGplayer über tcgcsv.com', url: 'https://tcgcsv.com' },
   ],
   requests: [
     { host: 'github.com', about: 'Der Katalog aller Pokémon-Karten.' },
-    { host: 'downloads.s3.cardmarket.com', about: 'Die Preislisten von Cardmarket, immer im Ganzen.' },
+    { host: 'downloads.s3.cardmarket.com', about: 'Die Preis- und Produktlisten von Cardmarket, immer im Ganzen.' },
     {
       host: 'tcgcsv.com',
-      about: 'Dollarpreise der Pokémon-Sets, in denen einer deiner Karten ein Cardmarket-Preis fehlt.',
+      about:
+        'Die Produktlisten von TCGplayer, um Bilder versiegelter Produkte zu finden. Dollarpreise nur für die Pokémon-Sets, in denen dir ein Cardmarket-Preis fehlt.',
     },
-    { host: 'img.cardcorpus.com', about: 'Pokémon-Bilder.' },
+    { host: 'img.cardcorpus.com', about: 'Bilder der Pokémon-Karten.' },
+    { host: 'tcgplayer-cdn.tcgplayer.com', about: 'Bilder versiegelter Pokémon-Produkte.' },
   ],
   notice:
     'Kartei ist ein privates Werkzeug und steht in keiner Verbindung zu Nintendo, Creatures, GAME FREAK oder The Pokémon Company.',

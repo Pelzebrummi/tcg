@@ -1,4 +1,8 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { fakeSource } from '../lib/testing.ts';
+import type { PriceRef, SourceIo } from '../types.ts';
 
 // A tiny invented dataset for the tests. Not imported by the app.
 
@@ -180,11 +184,18 @@ export const sampleFiles = (): Record<string, Json> => ({
       },
     ],
   },
-  'sets/german/alpha.json': set('german/alpha', 'Erste Ordnung', 'de', 'german/mega-evolution', [
-    card('001', 'Webarak', 'Spinarak', 'de', {
-      variants: [variant('normal', 'non_holo'), variant('reverse', 'reverse_holo')],
-    }),
-  ]),
+  'sets/german/alpha.json': set(
+    'german/alpha',
+    'Erste Ordnung',
+    'de',
+    'german/mega-evolution',
+    [
+      card('001', 'Webarak', 'Spinarak', 'de', {
+        variants: [variant('normal', 'non_holo'), variant('reverse', 'reverse_holo')],
+      }),
+    ],
+    { englishName: 'Alpha' },
+  ),
   'marketplaces/german/alpha.json': {
     cards: { '001': { cardmarket: [100], variants: { normal: { cardmarket: { product: 100 } } } } },
   },
@@ -227,3 +238,123 @@ export const sampleZip = (files: Record<string, Json> = sampleFiles(), compress 
     ),
     compress,
   );
+
+/** What the two shops sell in the tests, as far as the import looks at it. */
+export interface SampleShops {
+  /** Cardmarket's number of a card and of its expansion. */
+  singles: [product: number, expansion: number][];
+  sealed: { id: number; name: string; category?: string; expansion: number }[];
+  /** TCGplayer's groups. Only cards have a number. Everything has a picture unless it says so. */
+  groups: {
+    category: 3 | 85;
+    id: number;
+    name: string;
+    released?: string;
+    items: { id: number; name: string; number?: string; images?: number }[];
+  }[];
+}
+
+/** Expansion 10 is the set Alpha in both languages, expansion 20 the Japanese Beta. */
+export const sampleShops = (): SampleShops => ({
+  singles: [
+    [100, 10],
+    [200, 20],
+    [201, 20],
+  ],
+  sealed: [
+    { id: 5001, name: 'Alpha Elite Trainer Box', category: 'Pokémon Elite Trainer Boxes', expansion: 10 },
+    { id: 5002, name: 'Beta Booster Box', category: 'Pokémon Display', expansion: 20 },
+  ],
+  groups: [
+    {
+      category: 3,
+      id: 9,
+      name: 'ME01: Alpha',
+      items: [
+        { id: 900, name: 'Spinarak', number: '001/003' },
+        { id: 655001, name: 'Alpha Elite Trainer Box' },
+      ],
+    },
+  ],
+});
+
+const CARDMARKET = 'https://downloads.s3.cardmarket.com/productCatalog';
+const TCGCSV = 'https://tcgcsv.com/tcgplayer';
+
+/** The files of both shops by address. */
+export const shopAnswers = ({ singles, sealed, groups }: SampleShops = sampleShops()): Record<string, unknown> => {
+  const listed = (results: unknown[]) => ({ success: true, results });
+  const groupsOf = (category: number) =>
+    listed(
+      groups
+        .filter((group) => group.category === category)
+        .map(({ id, name, released }) => ({ groupId: id, name, publishedOn: `${released ?? '2026-03-27'}T00:00:00` })),
+    );
+  return {
+    [`${CARDMARKET}/productList/products_singles_6.json`]: {
+      version: 1,
+      products: singles.map(([idProduct, idExpansion]) => ({ idProduct, name: `Card ${idProduct}`, idExpansion })),
+    },
+    [`${CARDMARKET}/priceGuide/price_guide_6.json`]: {
+      version: 1,
+      priceGuides: singles.map(([idProduct]) => ({ idProduct, trend: 1 })),
+    },
+    [`${CARDMARKET}/productList/products_nonsingles_6.json`]: {
+      version: 1,
+      products: sealed.map(({ id, name, category = 'Pokémon Box Set', expansion }) => ({
+        idProduct: id,
+        name,
+        categoryName: category,
+        idExpansion: expansion,
+      })),
+    },
+    [`${TCGCSV}/3/groups`]: groupsOf(3),
+    [`${TCGCSV}/85/groups`]: groupsOf(85),
+    ...Object.fromEntries(
+      groups.map(({ category, id, items }) => [
+        `${TCGCSV}/${category}/${id}/products`,
+        listed(
+          items.map(({ id: productId, name, number, images = 1 }) => ({
+            productId,
+            name,
+            imageCount: images,
+            extendedData: number ? [{ name: 'Number', value: number }] : [],
+          })),
+        ),
+      ]),
+    ),
+  };
+};
+
+export const RELEASE = 'https://github.com/cardcorpus/pokemon-card-dataset/releases/latest/download';
+export const SUM = 'ab'.repeat(32);
+
+/** Everything an import asks for. The dataset goes into `dir`. */
+export const sampleSource = (
+  dir: string,
+  {
+    files = sampleFiles(),
+    shops = shopAnswers(),
+    previous,
+    signal = new AbortController().signal,
+  }: {
+    files?: Record<string, Json>;
+    shops?: Record<string, unknown>;
+    previous?: Map<string, PriceRef>;
+    signal?: AbortSignal;
+  } = {},
+): SourceIo & { notes: string[] } => {
+  const file = path.join(dir, 'dataset.zip');
+  writeFileSync(file, sampleZip(files));
+  return Object.assign(
+    fakeSource({ [`${RELEASE}/SHA256SUMS`]: `${SUM}  cardcorpus-dataset.zip\n`, ...shops }, previous),
+    {
+      signal,
+      download: async (url: string, _name: string, check?: { sha256: string }) => {
+        if (url !== `${RELEASE}/cardcorpus-dataset.zip` || check?.sha256 !== SUM)
+          throw new Error('unexpected download');
+        return file;
+      },
+    },
+  );
+};
