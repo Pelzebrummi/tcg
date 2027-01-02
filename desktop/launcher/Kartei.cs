@@ -31,6 +31,10 @@ class Kartei : ApplicationContext
     AppWindow app;
     CancellationTokenSource stop = new CancellationTokenSource();
     bool hasFailedUpdate, isEnding, isPhoneShown;
+    /// <summary>The server has answered, and nobody is about to stop it.</summary>
+    bool isUp;
+    /// <summary>A click is still at work. Another one, like the second of a double click, must not get in between.</summary>
+    bool isBusy;
     string phoneHint, folderHint;
     /// <summary>What the owner has picked and not confirmed yet.</summary>
     string nextProgram = Places.Program, nextData = Places.Data;
@@ -112,7 +116,7 @@ class Kartei : ApplicationContext
         {
             await Task.Run(() =>
             {
-                Updater.Clean(installed);
+                Updater.Clean(installed, news == null || news.Version == installed.Version || news.Version == installed.Bad);
                 if (news != null) Updater.RenewLauncher(news, launcherId);
             });
         }
@@ -276,6 +280,7 @@ class Kartei : ApplicationContext
 
     async Task StopServer()
     {
+        isUp = false;
         if (phone != null) phone.Turn(false);
         network.Stop();
         var running = server;
@@ -286,7 +291,8 @@ class Kartei : ApplicationContext
     /// <summary>During the start the waiting method notices by itself.</summary>
     void OnDied()
     {
-        if (isEnding || app == null) return;
+        if (isEnding || !isUp) return;
+        isUp = false;
         Fail(new Trouble("Kartei ist unerwartet stehen geblieben. Deine Sammlung ist gespeichert."));
     }
 
@@ -294,7 +300,7 @@ class Kartei : ApplicationContext
     {
         if (app == null)
         {
-            var window = new AppWindow(server.Address, settings);
+            var window = new AppWindow(server.Address, installed.Version, settings);
             window.PhoneWanted += PresentPhone;
             window.FoldersWanted += PresentFolders;
             window.FormClosing += OnAppClosing;
@@ -408,7 +414,7 @@ class Kartei : ApplicationContext
         var buttons = new List<object>();
         if (isChanged) buttons.Add(Button("Abbrechen", "folders-keep", false));
         else if (server == null) buttons.Add(Button("Noch einmal versuchen", "retry", true));
-        if (isChanged) buttons.Add(Button(isThere ? "Wechseln" : isMissing ? "Neu beginnen" : "Umziehen", "folders-move", true));
+        if (isChanged) buttons.Add(Button(isThere ? "Wechseln" : isMissing ? "Neu beginnen" : "Umziehen", isMissing ? "folders-new" : "folders-move", true));
         launcher.Present(new
         {
             title = "Ordner",
@@ -453,6 +459,7 @@ class Kartei : ApplicationContext
             PresentSetup();
             return;
         }
+        Move.ClearUnfinished(nextData);
         Places.Choose(nextProgram, nextData, Folders.HasCollection(nextData));
         IsChosen = true;
         End();
@@ -464,23 +471,21 @@ class Kartei : ApplicationContext
         var from = Places.Data;
         var to = nextData;
         var wasUsed = Places.IsDataUsed;
-        if (!Folders.HasCollection(from))
-        {
-            // The old folder is out of reach, so there is nothing to take along and nothing to go back to.
-            Places.Choose(Places.Program, to, Folders.HasCollection(to));
-            await Restart();
-            return;
-        }
+        // The drive may have gone since the card was shown. An empty collection is only begun when the card said so.
+        if (!Folders.HasCollection(from)) throw new MissingFolder();
+        launcher.Present(Steps(Title, "", "", Step("Dateien kopieren", "wartet", 0), Step("Kartei starten", "wartet", 0)));
         await CloseApp();
         await StopServer();
-        var move = Folders.HasCollection(to) ? null : new Move(from, to);
+        if (isEnding) return;
+        Move move = null;
         string problem = null;
         try
         {
             // Some time may have gone by since the folder was picked.
-            if (Folders.ForData(to, Places.Program) != to) throw new Trouble("In dem Ordner liegt inzwischen etwas anderes.");
-            if (move != null)
+            if (Folders.ForData(to, Places.Program) != to) throw Move.Occupied();
+            if (!Folders.HasCollection(to))
             {
+                move = new Move(from, to);
                 Action<double, string> show = (share, value) => launcher.Present(Steps(Title, "Schalte den PC währenddessen nicht aus.", "",
                     Step("Dateien kopieren", value, share), Step("Kartei starten", share < 1 ? "wartet" : "läuft", share < 1 ? 0 : 0.3)));
                 show(0.001, "beginnt");
@@ -493,6 +498,7 @@ class Kartei : ApplicationContext
                 }));
                 show(1, "fertig");
             }
+            if (isEnding) return;
             Places.Choose(Places.Program, to, Folders.HasCollection(to));
             await Launch(installed);
             var started = server;
@@ -524,6 +530,18 @@ class Kartei : ApplicationContext
         PresentReady();
     }
 
+    /// <summary>The old folder is out of reach, so there is nothing to take along and nothing to go back to.</summary>
+    async Task BeginAnew()
+    {
+        if (!Folders.HasCollection(Places.Data))
+        {
+            if (Folders.ForData(nextData, Places.Program) != nextData) throw Move.Occupied();
+            Move.ClearUnfinished(nextData);
+            Places.Choose(Places.Program, nextData, Folders.HasCollection(nextData));
+        }
+        await Restart();
+    }
+
     async Task CloseApp()
     {
         if (app == null) return;
@@ -553,6 +571,13 @@ class Kartei : ApplicationContext
             : Updater.IsFull(error) ? "Auf der Festplatte ist zu wenig Platz. Kartei braucht etwa 2 GB."
             : "Windows meldet: " + error.Message;
         if (app != null) app.Hide();
+        if (!launcher.IsLoaded)
+        {
+            // The card itself is what does not work.
+            MessageBox.Show(reason + "\n\nMehr dazu steht in " + Places.Log, "Kartei", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            End();
+            return;
+        }
         launcher.Present(new
         {
             title = "Das hat nicht geklappt",
@@ -566,8 +591,12 @@ class Kartei : ApplicationContext
 
     async void OnClick(string action)
     {
+        // These are there to end what is going on.
+        var isFree = action == "cancel" || action == "later" || action == "log";
+        if (isBusy && !isFree) return;
         try
         {
+            if (!isFree) isBusy = true;
             switch (action)
             {
                 case "cancel":
@@ -602,6 +631,9 @@ class Kartei : ApplicationContext
                 case "folders-move":
                     await MoveData();
                     break;
+                case "folders-new":
+                    await BeginAnew();
+                    break;
                 case "phone":
                     PresentPhone();
                     break;
@@ -630,10 +662,19 @@ class Kartei : ApplicationContext
         {
             Fail(error);
         }
+        finally
+        {
+            if (!isFree) isBusy = false;
+        }
     }
 
     async Task Restart()
     {
+        if (!Setup.IsInPlace)
+        {
+            PresentSetup();
+            return;
+        }
         await CloseApp();
         launcher.Present(Steps("Kartei startet", "", "", Step("Nach Updates sehen", "", 0), Step("Kartei starten", "", 0)));
         await StopServer();
@@ -657,9 +698,10 @@ class Kartei : ApplicationContext
         settings.Save();
     }
 
-    /// <summary>What was allowed stays allowed after every start.</summary>
+    /// <summary>Call it once the server runs. What was allowed stays allowed after every start.</summary>
     async Task ResumePhone()
     {
+        isUp = true;
         if (settings.Phone) await AllowPhone(true);
         phoneHint = null;
     }
@@ -710,6 +752,7 @@ class Kartei : ApplicationContext
     {
         if (isEnding) return;
         isEnding = true;
+        Program.Ending.Set();
         stop.Cancel();
         try
         {

@@ -13,6 +13,7 @@ import {
   createReadStream,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -246,10 +247,16 @@ const closeApp = async () => {
   const id = current!.pid;
   await until('the window of the app can be closed', () => spawnSync(closer, [String(id)]).status === 0, 10);
 };
+const isAlive = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
 const gone = async (run: Run, port: number) => {
   await until('the server has ended', async () => !(await isReachable('127.0.0.1', port)), 15);
-  if (run.process.exitCode === null) await Promise.race([run.ended, sleep(15_000)]);
-  await until('the program has ended', () => run.process.exitCode !== null, 1);
+  await until('the program has ended', () => !isAlive(run.pid), 15);
   await run.browser.close();
   current = null;
 };
@@ -400,6 +407,16 @@ const run = async () => {
   check(await has(app, 'Testkarte'), 'The card is gone.');
   console.log(`    open after ${((Date.now() - began) / 1000).toFixed(1)} seconds`);
   await until('the phone gets in', () => isReachable(hostname, port()), 5);
+  // Closed by mistake and opened again at once, while the first one is still at its end.
+  await closeApp();
+  await now.launcher.getByRole('button', { name: 'Schließen' }).click();
+  const closing = now;
+  now = await start(exe, 'http://127.0.0.1:9/desktop.json');
+  check(now.pid !== closing.pid && !isAlive(closing.pid), 'Two of them run at the same time.');
+  await closing.browser.close();
+  app = await appOf(now);
+  check(await has(app, 'Testkarte'), 'The card is gone after opening it again at once.');
+  await until('the phone gets in again', () => isReachable(hostname, port()), 5);
   const second = spawn(exe, [], { env: { ...process.env, KARTEI_HOME: home }, stdio: 'ignore' });
   check((await once(second, 'exit'))[0] === 0, 'A second start does not end.');
   await api(app, '/api/entries', {
@@ -411,6 +428,8 @@ const run = async () => {
   await now.launcher.getByRole('button', { name: 'Handy erlauben' }).waitFor();
   await now.launcher.getByRole('button', { name: 'Kartei öffnen' }).click();
   await sleep(300);
+  app = await appOf(now);
+  await app.evaluate("caches.open('from the old version').then(() => true)");
   await closeApp();
   await gone(now, port());
 
@@ -429,6 +448,8 @@ const run = async () => {
   console.log(`    open after ${((Date.now() - began) / 1000).toFixed(1)} seconds`);
   check(installed().Version === next.version, 'The update is not installed.');
   check((await has(app, 'Testkarte')) && (await has(app, 'Zweite')), 'The update has lost cards.');
+  // Otherwise the window would show the old app first, and ask for a reload.
+  check(!(await app.evaluate("caches.has('from the old version')")), 'The window still shows the old version.');
   check(!asked.includes(original.runtime.file), 'The packages were fetched again.');
   check(!existsSync(path.join(data, 'vor-update')), 'The copy from before is still there.');
   await until('the new launcher is in place', () => existsSync(path.join(program, 'Kartei-alt.exe')), 20);
@@ -504,13 +525,33 @@ const run = async () => {
   await app.goto(new URL('/mehr', app.url()).href);
   await app.getByRole('button', { name: /Ordner der Sammlung/ }).click();
   const old = data;
+  mkdirSync(path.join(old, 'photos', 'probe'), { recursive: true });
+  for (let i = 0; i < 400; i++) writeFileSync(path.join(old, 'photos', 'probe', `${i}.jpg`), 'x'.repeat(50_000));
   const moved = path.join(home, 'Neue Platte');
   await pick(/^Sammlung/, moved);
   await now.launcher.getByText('ziehen um').waitFor();
   await look(now.launcher, 'umzug');
+  // Somebody puts something into the folder before the click. It is theirs, and the collection stays where it is.
+  mkdirSync(moved, { recursive: true });
+  const foreign = path.join(moved, 'fremd.txt');
+  writeFileSync(foreign, 'nicht anfassen');
   await now.launcher.getByRole('button', { name: 'Umziehen' }).click();
+  await now.launcher.getByText('inzwischen etwas anderes').waitFor();
+  check(existsSync(foreign), 'A refused move has deleted a foreign file.');
+  check(existsSync(path.join(old, 'app.db')), 'A refused move has touched the collection.');
+  rmSync(foreign);
+  // What an interrupted attempt leaves behind does not get in the way.
+  writeFileSync(path.join(moved, 'umzug-nicht-fertig.txt'), 'app.db');
+  writeFileSync(path.join(moved, 'app.db'), 'only the half');
+  await pick(/^Sammlung/, moved);
+  await now.launcher.getByText('ziehen um').waitFor();
+  await now.launcher.getByRole('button', { name: 'Umziehen' }).evaluate((button: { click(): void }) => {
+    button.click();
+    button.click();
+  });
   await title(now, 'Kartei ist bereit');
   data = moved;
+  check(readdirSync(path.join(data, 'photos', 'probe')).length === 400, 'Photos are missing after the move.');
   check(existsSync(path.join(data, 'app.db')) && !existsSync(old), 'The collection has not moved as a whole.');
   check(existsSync(path.join(path.dirname(old), 'fremd.txt')), 'A foreign file next to it is gone.');
   await now.launcher.getByRole('button', { name: 'Kartei öffnen' }).click();

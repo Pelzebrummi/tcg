@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!docs", "!dist", "!dist-desktop", "!**/*.svg"]
+    "includes": ["**", "!docs", "!desktop", "!dist", "!dist-desktop", "!**/*.svg"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -43,7 +43,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/server/log.ts", "tools/**", "desktop/**", "docker/**", "tests/**"],
+      "includes": ["src/server/log.ts", "tools/**", "docker/**", "tests/**"],
       "linter": {
         "rules": {
           "suspicious": {

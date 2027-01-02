@@ -35,13 +35,15 @@ static class Program
         bool isFirst;
         using (var running = new Mutex(true, "Local\\" + Places.Id, out isFirst))
         using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\" + Places.Id + "-zeigen"))
+        using (Ending = new EventWaitHandle(false, EventResetMode.ManualReset, "Local\\" + Places.Id + "-endet"))
         {
             if (args.Contains("--uninstall")) return Uninstall(isFirst, args.Contains("--quiet"));
-            if (!isFirst)
+            if (!isFirst && !TakeOver(running))
             {
                 show.Set();
                 return 0;
             }
+            Ending.Reset();
             try
             {
                 // Somebody who opens the file from the downloads again wants Kartei, not another one.
@@ -69,6 +71,27 @@ static class Program
                 return 1;
             }
         }
+    }
+
+    /// <summary>Set as soon as this program is on its way out. Its windows are gone by then, but not its server.</summary>
+    public static EventWaitHandle Ending { get; private set; }
+
+    /// <summary>Waits for a Kartei that is about to end. False when one runs that stays.</summary>
+    static bool TakeOver(Mutex running)
+    {
+        while (Ending.WaitOne(0))
+        {
+            try
+            {
+                if (running.WaitOne(200)) return true;
+            }
+            catch (AbandonedMutexException)
+            {
+                // It has ended without giving the name back, and that counts as well.
+                return true;
+            }
+        }
+        return false;
     }
 
     static int Uninstall(bool isFirst, bool isQuiet)

@@ -13,7 +13,10 @@ permissions: {}
 
 # One release after another, and of those that wait only the newest is kept.
 concurrency:
-  group: desktop-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  # Checks of pull requests end up here as well. In the group of main they would push out a release that waits.
+  group: >-
+    desktop-${{ github.event_name == 'pull_request' && github.ref ||
+    (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -47,6 +50,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run desktop:check
       # Day, time and commit, like the tags of the image.
       - id: name
         run: echo "release=desktop-$(TZ=Europe/Berlin date +%Y.%m.%d-%H%M)-${COMMIT::7}" >> "$GITHUB_OUTPUT"

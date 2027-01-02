@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 /// <summary>Where everything lies. Program and collection are apart, so that removing the program keeps the cards.</summary>
@@ -84,20 +85,46 @@ static class Files
         }
     }
 
+    /// <summary>
+    /// Copies a file and waits until the disk has it. Without that a power cut can leave an empty copy behind, although
+    /// everything that came after it is there.
+    /// </summary>
+    public static void Copy(string from, string to)
+    {
+        using (var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var target = new FileStream(to, FileMode.CreateNew))
+        {
+            source.CopyTo(target, 1 << 20);
+            target.Flush(true);
+        }
+        File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(from));
+    }
+
+    public static void WriteText(string file, string text)
+    {
+        using (var stream = new FileStream(file, FileMode.Create))
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            stream.Write(bytes, 0, bytes.Length);
+            stream.Flush(true);
+        }
+    }
+
     /// <summary>Complete or not at all, also when the power goes.</summary>
     public static void Write(string file, object value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file));
         var next = file + ".neu";
-        using (var stream = new FileStream(next, FileMode.Create))
-        {
-            var bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(value));
-            stream.Write(bytes, 0, bytes.Length);
-            stream.Flush(true);
-        }
+        WriteText(next, new JavaScriptSerializer().Serialize(value));
         // File.Replace would do it in two steps, and in between there is no file.
         const int Replace = 1, WriteThrough = 8;
-        if (!MoveFileEx(next, file, Replace | WriteThrough)) throw new IOException(file, Marshal.GetHRForLastWin32Error());
+        // A virus scanner may be looking at the old one.
+        for (var attempt = 1; !MoveFileEx(next, file, Replace | WriteThrough); attempt++)
+        {
+            var reason = Marshal.GetHRForLastWin32Error();
+            if (attempt == 20) throw new IOException(file, reason);
+            Thread.Sleep(100);
+        }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -127,6 +154,8 @@ class Settings
     public bool OpensAtOnce { get; set; }
     public int[] Window { get; set; }
     public bool Maximized { get; set; }
+    /// <summary>The version the window has shown last.</summary>
+    public string Shown { get; set; }
 
     public Settings()
     {
@@ -134,9 +163,17 @@ class Settings
         OpensAtOnce = true;
     }
 
+    /// <summary>Not being able to remember a window or a switch is no reason to stop.</summary>
     public void Save()
     {
-        Files.Write(Places.Settings, this);
+        try
+        {
+            Files.Write(Places.Settings, this);
+        }
+        catch (Exception error)
+        {
+            Log.Note("Die Einstellungen sind nicht gespeichert: " + error.Message);
+        }
     }
 }
 

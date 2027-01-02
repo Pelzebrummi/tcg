@@ -63,9 +63,10 @@ Schließe Kartei, öffne **Windows PowerShell** und füge das ein. Ersetze `NAME
 
 ```powershell
 $o = Get-Content "$env:LOCALAPPDATA\Kartei\ordner.json" -Encoding UTF8 | ConvertFrom-Json
+$i = Get-Content "$($o.Program)\installiert.json" -Encoding UTF8 | ConvertFrom-Json
+$r = "$($o.Program)\versionen\runtime-$($i.Runtime)"
 $env:KARTEI_DATA = $o.Data; $env:KARTEI_DESKTOP = '1'
-$node = Get-Item "$($o.Program)\versionen\*\node.exe"
-& $node (Get-Item "$($node.Directory)\*\src\server\cli\password.ts") NAME
+& "$r\node.exe" "$r\$($i.Version -replace '[^\w.]', '-')\src\server\cli\password.ts" NAME
 ```
 
 Danach steht dort ein neues Passwort.

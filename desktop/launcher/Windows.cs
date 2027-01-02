@@ -122,8 +122,10 @@ abstract class WebWindow : Form
 /// <summary>The index card that shows what is going on. What it looks like is in ui/.</summary>
 class LauncherWindow : WebWindow
 {
-    bool isLoaded;
     string last;
+
+    /// <summary>Until then nobody sees what is presented.</summary>
+    public bool IsLoaded { get; private set; }
 
     /// <summary>What the owner has clicked, for example "retry".</summary>
     public event Action<string> Clicked;
@@ -179,7 +181,7 @@ class LauncherWindow : WebWindow
         Web.CoreWebView2.NavigationCompleted += (_, __) => ready.TrySetResult(true);
         Web.CoreWebView2.NavigateToString(Program.Text("launcher.html"));
         await ready.Task;
-        isLoaded = true;
+        IsLoaded = true;
         if (last != null) Web.CoreWebView2.PostWebMessageAsJson(last);
     }
 
@@ -189,22 +191,23 @@ class LauncherWindow : WebWindow
         var next = new JavaScriptSerializer().Serialize(card);
         if (next == last) return;
         last = next;
-        if (isLoaded) Web.CoreWebView2.PostWebMessageAsJson(next);
+        if (IsLoaded) Web.CoreWebView2.PostWebMessageAsJson(next);
     }
 }
 
 /// <summary>Kartei itself in a window of its own.</summary>
 class AppWindow : WebWindow
 {
-    readonly string address;
+    readonly string address, version;
     readonly Settings settings;
 
     /// <summary>What the menu of the app asks the launcher for, see src/web/app/launcher.ts.</summary>
     public event Action PhoneWanted, FoldersWanted;
 
-    public AppWindow(string address, Settings settings)
+    public AppWindow(string address, string version, Settings settings)
     {
         this.address = address;
+        this.version = version;
         this.settings = settings;
         MinimumSize = new Size((int)(380 * Density), (int)(480 * Density));
         Center(1280, 860);
@@ -245,6 +248,13 @@ class AppWindow : WebWindow
             Log.Note("Das Fenster ist abgestürzt: " + failure.ProcessFailedKind);
             if (failure.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) web.Reload();
         };
+        if (settings.Shown != version)
+        {
+            // What the app keeps for times without a server would come up first, and that is the old version.
+            await web.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.ServiceWorkers | CoreWebView2BrowsingDataKinds.CacheStorage);
+            settings.Shown = version;
+            settings.Save();
+        }
         var ready = new TaskCompletionSource<bool>();
         web.NavigationCompleted += (_, __) => ready.TrySetResult(true);
         web.Navigate(address);

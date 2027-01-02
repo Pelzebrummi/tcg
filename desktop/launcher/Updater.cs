@@ -245,10 +245,10 @@ static class Updater
         }
     }
 
-    /// <summary>Everything but the version in use.</summary>
-    public static void Clean(Installed installed)
+    /// <summary>Everything but the version in use, and what has been loaded of one that is still to come.</summary>
+    public static void Clean(Installed installed, bool isUpToDate)
     {
-        Files.Drop(Places.Downloads);
+        if (isUpToDate) Files.Drop(Places.Downloads);
         if (!Directory.Exists(Places.Versions)) return;
         foreach (var dir in Directory.GetDirectories(Places.Versions).Where(dir => dir != installed.RuntimeDir)) Files.Drop(dir);
         foreach (var dir in Directory.GetDirectories(installed.RuntimeDir))
@@ -286,7 +286,8 @@ static class Updater
 /// <summary>The databases from before an update, for the case that the new version does not start.</summary>
 static class Before
 {
-    static readonly string Marker = Path.Combine(Places.Before, "version.txt");
+    /// <summary>Not a fixed value, because the collection can move while the program runs.</summary>
+    static string Marker { get { return Path.Combine(Places.Before, "version.txt"); } }
     static readonly string[] Names =
     {
         "app.db", "app.db-wal", "catalog.db", "catalog.db-wal",
@@ -304,9 +305,9 @@ static class Before
         foreach (var name in Names)
         {
             var file = Path.Combine(Places.Data, name);
-            if (File.Exists(file)) File.Copy(file, Path.Combine(Places.Before, name));
+            if (File.Exists(file)) Files.Copy(file, Path.Combine(Places.Before, name));
         }
-        File.WriteAllText(Marker + ".neu", version);
+        Files.WriteText(Marker + ".neu", version);
         File.Move(Marker + ".neu", Marker);
     }
 
@@ -325,7 +326,7 @@ static class Before
             foreach (var name in Names)
             {
                 var copy = Path.Combine(Places.Before, name);
-                if (File.Exists(copy)) File.Copy(copy, Path.Combine(Places.Data, name));
+                if (File.Exists(copy)) Files.Copy(copy, Path.Combine(Places.Data, name));
             }
         }
         // The marker first: a copy without it is never used.

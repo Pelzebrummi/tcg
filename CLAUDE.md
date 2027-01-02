@@ -10,7 +10,7 @@ Module (`src/games`). Überblick im [README](README.md), Gestaltung in [docs/obe
 - Nie von Code aus aufrufen: `cyberpunktcg.com`, `netdeck.gg`, `api.netdeck.gg`, `www.cardmarket.com`. `tcgcsv.com`
   höchstens einmal in 24 Stunden je Datei, auch beim Ausprobieren.
 - Das Repository ist öffentlich: keine Kartenbilder, Preise, Testfotos oder persönlichen Angaben.
-- Vor jedem Commit `npm run check`.
+- Vor jedem Commit `npm run check`, nach Änderungen in `desktop/` auch `npm run desktop:check`.
 
 ## Releases: ein Stand, zwei Wege
 
@@ -23,11 +23,13 @@ Module (`src/games`). Überblick im [README](README.md), Gestaltung in [docs/obe
 
 Der Windows-Weg beginnt erst, wenn der Ablauf `CI` auf `main` erfolgreich war. Scheitert er, bekommt der Heimserver sein
 Image trotzdem. Das soll so bleiben: **Für die Windows-Version nie etwas an `ci.yml`, `Dockerfile` oder `docker/` ändern.**
+Deshalb prüft `npm run check`, das auch `CI` benutzt, den Ordner `desktop/` nicht. Dafür gibt es `npm run desktop:check`.
 
 So läuft ein Release:
 
 1. `npm run check`, `npm run build` und `npm run test:e2e`.
-2. Auf einem Windows-PC `npm run desktop:build` und `npm run desktop:smoke`. Dabei gehen Fenster auf und zu.
+2. Auf einem Windows-PC `npm run desktop:check`, `npm run desktop:build` und
+   `npm run desktop:smoke`. Dabei gehen Fenster auf und zu.
 3. Einen Pull Request öffnen. Dort werden Image und Windows-Version gebaut und ausprobiert.
 4. Nach der Freigabe auf `main` bringen. Der Betreff des letzten Commits steht im Launcher hinter „Neu:“, also muss ihn
    verstehen, wer Kartei nur benutzt.

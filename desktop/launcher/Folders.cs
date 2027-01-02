@@ -221,11 +221,17 @@ class Folders
 /// <summary>Brings the collection into another folder. The old one stays complete until Kartei runs with the new one.</summary>
 class Move
 {
-    /// <summary>Lies in a folder as long as the copy in it is not complete.</summary>
+    /// <summary>
+    /// Lies in a folder as long as the copy in it is not complete, and names every file that belongs to the copy. Nothing
+    /// else in the folder is ever deleted.
+    /// </summary>
     public const string Marker = "umzug-nicht-fertig.txt";
+    /// <summary>A server that was tried with the copy leaves these next to it.</summary>
+    static readonly string[] Leftovers = { "app.db-wal", "app.db-shm", "catalog.db-wal", "catalog.db-shm" };
 
     readonly string from, to;
-    readonly List<string> files = new List<string>();
+    List<string> files = new List<string>();
+    bool hasBegun;
 
     public Move(string from, string to)
     {
@@ -236,22 +242,25 @@ class Move
     /// <summary>The server must not run.</summary>
     public void Copy(Action<long, long> progress)
     {
-        // What an interrupted attempt has left here is only a copy.
-        if (File.Exists(Path.Combine(to, Marker))) Empty(to);
-        Directory.CreateDirectory(to);
-        File.WriteAllText(Path.Combine(to, Marker), "Kartei zieht gerade hierher um.");
-        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
-            files.Add(file.Substring(from.Length).TrimStart('\\'));
+        ClearUnfinished(to);
+        files = Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories)
+            .Select(file => file.Substring(from.Length).TrimStart('\\')).ToList();
+        if (files.Any(name => File.Exists(Path.Combine(to, name)))) throw Occupied();
         var total = files.Sum(name => new FileInfo(Path.Combine(from, name)).Length);
         if (new DriveInfo(Path.GetPathRoot(to)).AvailableFreeSpace < total + 200000000)
             throw new Trouble("Auf dem neuen Laufwerk ist zu wenig Platz für die Sammlung.");
+        Directory.CreateDirectory(to);
+        Mark();
+        hasBegun = true;
         long done = 0;
         foreach (var name in files)
         {
             var source = Path.Combine(from, name);
             var target = Path.Combine(to, name);
             Directory.CreateDirectory(Path.GetDirectoryName(target));
-            File.Copy(source, target);
+            // What is in there can be loaded again, and waiting for the disk takes long with thousands of pictures.
+            if (name.StartsWith("cache\\", StringComparison.Ordinal)) File.Copy(source, target);
+            else Files.Copy(source, target);
             // Nobody has the time to compare thousands of pictures, but the collection itself must be right.
             var isRight = name.EndsWith(".db", StringComparison.Ordinal) || name.EndsWith("-wal", StringComparison.Ordinal)
                 ? HashOf(source) == HashOf(target)
@@ -260,7 +269,21 @@ class Move
             done += new FileInfo(source).Length;
             progress(done, total);
         }
+        // Once more as a whole. After this the server runs there, and moves photos by itself.
+        var missing = files.FirstOrDefault(name => !File.Exists(Path.Combine(to, name)));
+        if (missing != null) throw new Trouble("Beim Kopieren ist eine Datei verschwunden: " + missing);
         File.Delete(Path.Combine(to, Marker));
+        if (!Folders.HasCollection(to)) throw new Trouble("Die Sammlung ist nicht im neuen Ordner angekommen.");
+    }
+
+    public static Trouble Occupied()
+    {
+        return new Trouble("In dem Ordner liegt inzwischen etwas anderes.");
+    }
+
+    void Mark()
+    {
+        Files.WriteText(Path.Combine(to, Marker), string.Join("\n", files.Concat(Leftovers)));
     }
 
     static string HashOf(string file)
@@ -272,14 +295,30 @@ class Move
     /// <summary>The copy is not needed after all.</summary>
     public void TakeBack()
     {
+        if (!hasBegun) return;
         // First this, so that the rest never looks like a collection.
-        if (Directory.Exists(to)) File.WriteAllText(Path.Combine(to, Marker), "");
-        Empty(to);
+        Mark();
+        ClearUnfinished(to);
+    }
+
+    /// <summary>Removes what an interrupted move has left, before anything else may use the folder.</summary>
+    public static void ClearUnfinished(string dir)
+    {
+        var marker = Path.Combine(dir, Marker);
+        if (!File.Exists(marker)) return;
+        foreach (var name in File.ReadAllLines(marker).Where(name => name != ""))
+        {
+            var file = Path.Combine(dir, name);
+            if (Folders.IsInside(file, dir)) File.Delete(file);
+        }
+        foreach (var inner in Directory.GetDirectories(dir)) DropEmpty(inner);
+        File.Delete(marker);
     }
 
     /// <summary>Removes exactly what was copied. Anything else in the old folder is not ours to delete.</summary>
     public void DropOld()
     {
+        if (!Folders.HasCollection(to)) return;
         // The collection last: until then the old folder would still do.
         foreach (var name in files.OrderBy(name => name == "app.db")) Files.Drop(Path.Combine(from, name));
         DropEmpty(from);
@@ -296,12 +335,5 @@ class Move
         {
             Log.Note("Leerer Ordner bleibt: " + error.Message);
         }
-    }
-
-    static void Empty(string dir)
-    {
-        if (!Directory.Exists(dir)) return;
-        foreach (var inner in Directory.GetDirectories(dir)) Files.Drop(inner);
-        foreach (var file in Directory.GetFiles(dir).OrderBy(file => Path.GetFileName(file) == Marker)) Files.Drop(file);
     }
 }
