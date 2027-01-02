@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { importCatalog } from '../db/catalog-writer.ts';
 import { openCatalogDb } from '../db/open.ts';
 import { GUEST, OWNER, pokemonSample, type TestContext, testContext } from '../testing.ts';
-import { importMoreCards, own } from './sample.ts';
+import { importInstead, importMoreCards, own } from './sample.ts';
 import { type SearchQuery, searchPrints } from './search.ts';
 
 let ctx: TestContext;
@@ -150,6 +149,40 @@ describe('filters', () => {
   });
 });
 
+describe('sealed products', () => {
+  const [BOX, ENGLISH_BOX, DISPLAY] = ['products/5001/de', 'products/5001/en', 'products/5002/de'];
+
+  test('are found by the set and what they are, in both languages and as people call them', () => {
+    expect(found('optimale ordnung display')).toEqual([DISPLAY]);
+    expect(found('perfect order booster box')).toEqual([DISPLAY]);
+    expect(found('etb')).toEqual([BOX, ENGLISH_BOX]);
+    expect(found('optimale top trainer box')).toEqual([BOX, ENGLISH_BOX]);
+    expect(found('por etb', { lang: 'en' })).toEqual([ENGLISH_BOX]);
+  });
+  test('come after the cards that fit as well as they do', () => {
+    const cards = ['001', '012', '086', '120'].map((number) => `german/perfect-order/${number}`);
+    expect(found('optimale ordnung')).toEqual([...cards, DISPLAY, BOX, ENGLISH_BOX]);
+    expect(found('por')).toEqual([...cards, DISPLAY, BOX, ENGLISH_BOX]);
+  });
+  test('come first when the text is exactly their name', () => {
+    expect(found('Optimale Ordnung Top-Trainer-Box')[0]).toBe(BOX);
+    expect(found('Perfect Order Elite Trainer Box')[0]).toBe(ENGLISH_BOX);
+  });
+  test('can be all that is wanted, or be left out', () => {
+    expect(found('optimale', { kind: 'product' })).toEqual([DISPLAY, BOX, ENGLISH_BOX]);
+    expect(found('optimale', { kind: 'card' })).toHaveLength(4);
+    expect(found('', { set: 'pokemon/german/perfect-order', kind: 'product' })).toEqual([DISPLAY, BOX]);
+  });
+  test('have no number anyone could hit by accident', () => {
+    for (const typed of ['5001', '0', '70', '72', '0a']) expect(found(typed, { kind: 'product' }), typed).toEqual([]);
+  });
+  test('say what they are', () => {
+    const [box] = search('etb').prints;
+    expect(box).toMatchObject({ product: 'etb', number: null, variants: [{ label: 'Top-Trainer-Box' }] });
+    expect(search('silvarro').prints.every((print) => print.product === null)).toBe(true);
+  });
+});
+
 test('lists a whole set by number, page by page without gaps or repetitions', () => {
   const pages = [];
   let offset: number | null = 0;
@@ -219,10 +252,7 @@ test('counts what the user owns, also under a renamed key', () => {
 
 test('sees a new import at once', async () => {
   expect(found('glurak')).not.toEqual([]);
-  const db = openCatalogDb(ctx.paths.catalogDb);
-  db.exec(`DELETE FROM print WHERE game = 'pokemon'; UPDATE card_set SET prints = 0`);
-  await importCatalog(db, 'pokemon', 1, pokemonSample);
-  db.close();
+  await importInstead(ctx, pokemonSample);
   expect(found('glurak')).toEqual([]);
   expect(found('por 12')).toEqual(['german/perfect-order/012']);
 });

@@ -86,6 +86,7 @@ export const manualTarget = (
   const card: CardFacts = {
     game: manual.game,
     lang,
+    product: null,
     name: manual.name,
     nameAlt: null,
     number: manual.number,

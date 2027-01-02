@@ -329,8 +329,14 @@ export const buildSamples = async (
   const p = paths(dir);
   createFolders(p);
   const cat: Db = openCatalogDb(p.catalogDb);
-  await importCatalog(cat, 'pokemon', 1, pokemonSample);
-  await importCatalog(cat, 'cyberpunk', 1, cyberpunkSample);
+  await importCatalog(cat, 'pokemon', 1, async (out) => {
+    await pokemonSample(out);
+    await pokemonProducts(out);
+  });
+  await importCatalog(cat, 'cyberpunk', 1, async (out) => {
+    await cyberpunkSample(out);
+    await cyberpunkProducts(out);
+  });
   cat.close();
   setPrice(p, 'cardmarket', 1001, '', 5);
   setPrice(p, 'cardmarket', 1001, 'alt', 20);
@@ -339,6 +345,8 @@ export const buildSamples = async (
   setPrice(p, 'cardmarket', 2012, '', 300);
   setPrice(p, 'cardmarket', 9011, '', 2500);
   setPrice(p, 'cardmarket', 9111, '', 1200);
+  setPrice(p, 'cardmarket', 5001, '', 6000);
+  setPrice(p, 'cardmarket', 9500, '', 9500);
   setPrice(p, 'tcgplayer', 715168, 'Foil', 160000);
 
   const db = openDatabases(p);

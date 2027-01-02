@@ -52,6 +52,7 @@ describe('adding', () => {
       printKey: SPINARAK,
       game: 'pokemon',
       lang: 'de',
+      product: null,
       name: 'Webarak',
       nameAlt: null,
       number: '001/088',

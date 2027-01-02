@@ -14,6 +14,8 @@ export interface SearchQuery {
   lang?: string;
   /** Key of a set. */
   set?: string;
+  /** Leaves the other kind out. */
+  kind?: 'card' | 'product';
   offset?: number;
 }
 
@@ -106,12 +108,12 @@ const termsOf = (q: string, codes: ReadonlySet<string | null>, langs: ReadonlySe
 
 /**
  * All matching prints, best first. Every word must fit a name, the number, or the code or name of the set.
- * Exact numbers and names come first, then matches that need the set's name last, within that the preferred language or
- * the one behind the code, then the newest set.
+ * Exact numbers and names come first, then matches that need the set's name last, within that cards before products, the
+ * preferred language or the one behind the code, then the newest set.
  */
 const findIds = (
   { db, games }: Pick<AppContext, 'db' | 'games'>,
-  { q, game, lang, set: setKey }: SearchQuery,
+  { q, game, lang, set: setKey, kind }: SearchQuery,
   preferred: Record<string, string>,
 ): number[] => {
   const index = cardIndex(db);
@@ -147,15 +149,27 @@ const findIds = (
       if (set.code === word) code |= 1 << i;
       else if (inSetName(set, word)) named |= 1 << i;
     });
-    for (const id of set.prints) {
-      const own = fits[id - index.minId]! | code;
-      if ((own | named) !== all) continue;
-      const langs = langsOf(index, set, id);
-      if (lang && !langs.includes(lang)) continue;
-      const foreign = words.length > 0 && !langs.includes(printed.get(set.game) ?? preferred[set.game] ?? '');
-      const rank = (words.length + 1 - exact[id - index.minId]!) * 4 + (own === all ? 0 : 2) + (foreign ? 1 : 0);
-      ranks[rank] ??= [];
-      ranks[rank].push(id);
+    for (const [which, ids] of [
+      ['card', set.prints],
+      ['product', set.products],
+    ] as const) {
+      if (kind && kind !== which) continue;
+      const isProduct = which === 'product';
+      for (const id of ids) {
+        // A product is called after its set. That alone must not bring every box before the cards.
+        const own = (isProduct ? fits[id - index.minId]! & ~named : fits[id - index.minId]!) | code;
+        if ((own | named) !== all) continue;
+        const langs = langsOf(index, set, id);
+        if (lang && !langs.includes(lang)) continue;
+        const foreign = words.length > 0 && !langs.includes(printed.get(set.game) ?? preferred[set.game] ?? '');
+        const rank =
+          (words.length + 1 - exact[id - index.minId]!) * 8 +
+          (own === all ? 0 : 4) +
+          (isProduct ? 2 : 0) +
+          (foreign ? 1 : 0);
+        ranks[rank] ??= [];
+        ranks[rank].push(id);
+      }
     }
   }
   return ranks.flat();

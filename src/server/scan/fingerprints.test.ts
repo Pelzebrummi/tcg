@@ -9,7 +9,7 @@ import { DIM } from './engine/fingerprint.ts';
 import { knownImages, loadGallery, writeGallery } from './engine/gallery.ts';
 import { readNewPictures } from './fingerprints.ts';
 
-/** The pictures of the sample catalogue, newest set first. */
+/** The pictures of the cards in the sample catalogue, newest set first. Its sealed products have pictures as well. */
 const NEWEST_FIRST = ['715054', '715168', '714100', 'aa01', 'aa12', 'aa120', 'aa86', 'cc12', 'bb12'];
 const DAY = 86_400_000;
 
@@ -84,6 +84,16 @@ test('one run takes a limited number, and pictures of variants come after cards 
   expect(asked()).toEqual(NEWEST_FIRST.slice(4, 8));
   await run({ perRun: 4 });
   expect(asked()).toEqual(['bb12', 'vv1']);
+});
+
+test('pictures of sealed products are never read, or the recognition would mistake a card for a box', async () => {
+  await run();
+  const products = ctx.db.prepare(
+    'SELECT DISTINCT image FROM cat.print WHERE product IS NOT NULL AND image IS NOT NULL',
+  );
+  const images = products.pluck().all() as string[];
+  expect(images.toSorted()).toEqual(['655001', '714495']);
+  expect(asked().filter((image) => images.includes(image))).toEqual([]);
 });
 
 test('a picture that cannot be read stops nobody and is tried again on some later days, but not for ever', async () => {

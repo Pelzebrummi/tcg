@@ -57,6 +57,7 @@ export const sampleRow = (changes: Partial<CollectionRow> = {}): CollectionRow =
   printKey: 'pokemon/german/testset/001',
   game: 'pokemon',
   lang: 'de',
+  product: null,
   name: 'Flammpfote',
   nameAlt: null,
   number: '001/100',

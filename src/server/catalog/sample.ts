@@ -1,7 +1,7 @@
 import type { CatalogWriter, PrintInput } from '#games/types.ts';
 import { importCatalog } from '../db/catalog-writer.ts';
 import { openCatalogDb } from '../db/open.ts';
-import { cyberpunkSample, pokemonSample, type TestContext } from '../testing.ts';
+import { cyberpunkProducts, cyberpunkSample, pokemonProducts, pokemonSample, type TestContext } from '../testing.ts';
 
 // Shared by the tests of this folder. Not imported by the app.
 
@@ -18,6 +18,7 @@ const card = (setKey: string, lang: string, id: string, name: string, more: Part
 /** Made-up cards on top of the common sample: short names, promos, reprints and a set of more than one page. */
 const moreCards = async (out: CatalogWriter): Promise<void> => {
   await pokemonSample(out);
+  await pokemonProducts(out);
   const set = (key: string, lang: string, name: string, code: string | null, released: string | null) => {
     out.set({ key: `pokemon/${key}`, lang, name, code, released });
     return `pokemon/${key}`;
@@ -52,11 +53,28 @@ const moreCards = async (out: CatalogWriter): Promise<void> => {
   for (let i = 1; i <= 130; i++) out.print(card(big, 'de', String(i).padStart(3, '0'), `Testmon ${i % 7}`));
 };
 
+/** Replaces everything there is of Pokémon. Without forgetting the numbers a much smaller catalogue would be refused. */
+export const importInstead = async (
+  { paths }: Pick<TestContext, 'paths'>,
+  load: (out: CatalogWriter) => Promise<void>,
+): Promise<void> => {
+  const db = openCatalogDb(paths.catalogDb);
+  try {
+    db.exec(`UPDATE card_set SET prints = 0, products = 0 WHERE game = 'pokemon'`);
+    await importCatalog(db, 'pokemon', 1, load);
+  } finally {
+    db.close();
+  }
+};
+
 export const importMoreCards = async (ctx: TestContext): Promise<void> => {
   const db = openCatalogDb(ctx.paths.catalogDb);
   try {
     await importCatalog(db, 'pokemon', 1, moreCards);
-    await importCatalog(db, 'cyberpunk', 1, cyberpunkSample);
+    await importCatalog(db, 'cyberpunk', 1, async (out) => {
+      await cyberpunkSample(out);
+      await cyberpunkProducts(out);
+    });
   } finally {
     db.close();
   }

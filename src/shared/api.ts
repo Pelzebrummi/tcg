@@ -155,7 +155,7 @@ export interface ValueChange {
 
 // ---- Catalogue -----------------------------------------------------------------------------------------------------
 
-/** GET /api/catalog/search?q=&game=&lang=&set=&offset= */
+/** GET /api/catalog/search?q=&game=&lang=&set=&kind=&offset= where kind is card, product or empty for both. */
 export interface SearchResult {
   prints: PrintSummary[];
   /** Offset for the next page, null at the end. */
@@ -164,12 +164,15 @@ export interface SearchResult {
 
 /** GET /api/catalog/sets?game=&lang= */
 export interface SetInfo extends SetRef {
+  /** Cards. Products never count as such, so that a set can be complete without them. */
   prints: number;
-  /** Distinct prints of the set the user owns. */
+  /** Distinct cards of the set the user owns. */
   ownedPrints: number;
+  products: number;
+  ownedProducts: number;
 }
 
-/** GET /api/catalog/set?key= answers with every card of the set, by number. */
+/** GET /api/catalog/set?key= answers with every card of the set, by number, and then with its products. */
 export type SetAnswer = PrintSummary[];
 
 /** GET /api/catalog/print?key= */
