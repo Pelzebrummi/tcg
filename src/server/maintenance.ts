@@ -1,3 +1,4 @@
+import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { dayOf } from '#shared/days.ts';
 import type { Paths } from './config.ts';
@@ -5,6 +6,7 @@ import { MigrationError } from './db/open.ts';
 import { faultOf } from './faults.ts';
 import { usableCopy } from './jobs/backup.ts';
 import { log } from './log.ts';
+import { IS_DESKTOP, PLACE } from './place.ts';
 
 interface Trouble {
   reason: string;
@@ -16,7 +18,6 @@ interface Trouble {
 
 const AGAIN = 'Kartei versucht es jede Minute noch einmal und startet von selbst, sobald es klappt.';
 const UNCHANGED = 'Deine Sammlung ist unverändert.';
-const SEE_LOG = 'Der genaue Grund steht im Protokoll des Containers.';
 
 /** Back to the newest copy that fits. The present database moves to a folder of its own, so nothing is overwritten. */
 const restore = (p: Paths, intro: string): string[] => {
@@ -31,12 +32,12 @@ const restore = (p: Paths, intro: string): string[] => {
   const time = now.toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).replace(' ', '-').replaceAll(':', '');
   return [
     `${intro} Was du seitdem eingetragen hast, fehlt dann.`,
-    'Stoppe den Container.',
-    `Lege im Datenordner den Ordner app-alt-${time} an und verschiebe app.db dorthin, auch app.db-wal und ` +
+    PLACE.stop,
+    `Lege ${PLACE.dataFolder(path.dirname(p.appDb))} den Ordner app-alt-${time} an und verschiebe app.db dorthin, auch app.db-wal und ` +
       'app.db-shm, falls es sie gibt.',
     `Kopiere backups/${copy} in den Datenordner und nenne die Kopie app.db.`,
-    'Starte den Container.',
-    'Als Befehle stehen diese Schritte in der Installationsanleitung unter „Wiederherstellen“.',
+    PLACE.start,
+    ...(PLACE.guide ? [PLACE.guide] : []),
   ];
 };
 
@@ -64,10 +65,7 @@ const troubleOf = (error: unknown, p: Paths): Trouble => {
   if (fault === 'forbidden') {
     return {
       reason: 'Kartei darf im Datenordner nicht lesen oder schreiben.',
-      advice: [
-        'Prüfe in den Einstellungen des Containers den Pfad bei /config und lass PUID und PGID auf 99 und 100.',
-        AGAIN,
-      ],
+      advice: [PLACE.checkFolder, AGAIN],
       passes: true,
     };
   }
@@ -83,13 +81,14 @@ const troubleOf = (error: unknown, p: Paths): Trouble => {
     return {
       reason: 'Das Update konnte die Datenbank nicht auf den neuen Stand bringen.',
       advice: [
-        `${UNCHANGED} Sobald Watchtower eine korrigierte Version installiert hat, startet Kartei von selbst wieder.`,
-        `Willst du nicht warten, installiere die vorige Version. ${SEE_LOG}`,
+        `${UNCHANGED} ${PLACE.corrected}`,
+        // The launcher has already gone back to the previous version where there is one.
+        IS_DESKTOP ? PLACE.seeLog : `Willst du nicht warten, installiere die vorige Version. ${PLACE.seeLog}`,
       ],
       passes: false,
     };
   }
-  return { reason: 'Kartei konnte nicht starten.', advice: [SEE_LOG, AGAIN], passes: true };
+  return { reason: 'Kartei konnte nicht starten.', advice: [PLACE.seeLog, AGAIN], passes: true };
 };
 
 const createPage = (trouble: () => Trouble, version: string): FastifyInstance => {

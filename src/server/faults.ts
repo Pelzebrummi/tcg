@@ -1,3 +1,5 @@
+import { PLACE } from './place.ts';
+
 /** What is wrong with the data folder when the file system or SQLite refuses to work with it. */
 export type Fault = 'full' | 'forbidden' | 'damaged';
 
@@ -21,6 +23,6 @@ export const FAULT_MESSAGES: Record<Fault, string> = {
   forbidden: 'Kartei darf im Datenordner nicht schreiben.',
   // openDatabases keeps the promise. Which of the two databases is damaged cannot be told from the error.
   damaged:
-    'Die Datenbank ist beschädigt. Starte den Container neu, das repariert den Kartenkatalog. ' +
+    `Die Datenbank ist beschädigt. ${PLACE.restart}, das repariert den Kartenkatalog. ` +
     'Kommt die Meldung danach wieder, ist deine Sammlung betroffen: Stelle dann eine Sicherung wieder her.',
 };

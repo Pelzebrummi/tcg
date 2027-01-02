@@ -9,34 +9,39 @@ import { startSchedule } from './jobs/schedule.ts';
 import { log } from './log.ts';
 import { openOrExplain } from './maintenance.ts';
 import { createNet } from './net.ts';
+import { IS_DESKTOP } from './place.ts';
 import { createRecogniser } from './scan/client.ts';
 import { checkStorage } from './status/storage.ts';
 
 const config = loadConfig();
 const p = paths(config.dataDir);
 
-/** An empty host stands for all addresses. Unlike '::' it also works when the kernel does not know IPv6. */
-const listen = (app: FastifyInstance) => app.listen({ host: '', port: config.port });
+/**
+ * An empty host stands for all addresses. Unlike '::' it also works when the kernel does not know IPv6.
+ * In the desktop program the launcher decides whether phones in the home network may come in.
+ */
+const listen = (app: FastifyInstance) => app.listen({ host: IS_DESKTOP ? 'localhost' : '', port: config.port });
 
 /** Ends what is running at the moment. */
 let stop: () => Promise<void> = async () => {};
 let stopping = false;
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.on(signal, () => {
-    if (stopping) return;
-    stopping = true;
-    log.info('Kartei wird beendet.');
-    // Docker allows ten seconds before it kills the process.
-    setTimeout(() => process.exit(1), 8000).unref();
-    stop().then(
-      () => process.exit(0),
-      (error) => {
-        log.error('Beim Beenden ist etwas schiefgegangen', error);
-        process.exit(1);
-      },
-    );
-  });
-}
+const end = () => {
+  if (stopping) return;
+  stopping = true;
+  log.info('Kartei wird beendet.');
+  // Docker allows ten seconds before it kills the process, and so does the launcher.
+  setTimeout(() => process.exit(1), 8000).unref();
+  stop().then(
+    () => process.exit(0),
+    (error) => {
+      log.error('Beim Beenden ist etwas schiefgegangen', error);
+      process.exit(1);
+    },
+  );
+};
+for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, end);
+// Windows knows no signals. The launcher closes the pipe instead, and that also happens when it dies.
+if (IS_DESKTOP) process.stdin.on('end', end).on('error', end).resume();
 
 const open = async () => {
   createFolders(p);

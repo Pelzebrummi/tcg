@@ -3,6 +3,7 @@ import { hashPassword, readablePassword } from '../auth/passwords.ts';
 import { allUsers, replacePassword, userByName } from '../auth/users.ts';
 import { loadConfig, paths } from '../config.ts';
 import { openAppDb } from '../db/open.ts';
+import { PLACE } from '../place.ts';
 
 // For a forgotten password: docker exec <container> node src/server/cli/password.ts <Name>
 
@@ -28,7 +29,7 @@ const main = async (name: string) => {
     process.stdout.write(
       `Neues Passwort für ${user.name}: ${password}\n` +
         'Alle Geräte dieses Kontos sind abgemeldet. Ändere das Passwort nach dem Anmelden unter Mehr, Konto.\n' +
-        'Meldet die App noch zu viele Fehlversuche, warte bis zu 15 Minuten oder starte den Container neu.\n',
+        `Meldet die App noch zu viele Fehlversuche, warte bis zu 15 Minuten oder ${PLACE.again}.\n`,
     );
   } finally {
     db.close();

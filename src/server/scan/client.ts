@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Paths } from '../config.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { log } from '../log.ts';
+import { PLACE } from '../place.ts';
 import { manifestIn, modelsPresent } from './engine/files.ts';
 import type { Reply, Request, Setup } from './engine/protocol.ts';
 import type { Recogniser, Recognition } from './types.ts';
@@ -14,7 +15,7 @@ const unavailable = (message: string) => new HttpError(503, 'recognition-unavail
 const failed = (message: string) => new HttpError(500, 'recognition-failed', message);
 /** On Windows a killed process sometimes hangs in the system and never reports its end. */
 const DYING_MS = 1000;
-const NO_START = 'Die Kartenerkennung konnte nicht starten. Hilft ein zweiter Versuch nicht, starte den Container neu.';
+const NO_START = `Die Kartenerkennung konnte nicht starten. Hilft ein zweiter Versuch nicht, ${PLACE.again}.`;
 
 /** More than four threads hardly help, and the server needs a core for itself. */
 const threads = Math.min(4, Math.max(2, os.availableParallelism()));

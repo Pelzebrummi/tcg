@@ -10,6 +10,7 @@ import { registerCollection } from './collection/routes.ts';
 import type { AppContext } from './context.ts';
 import { notFound, registerErrors } from './http.ts';
 import { registerImages } from './images/routes.ts';
+import { IS_DESKTOP } from './place.ts';
 import { registerReports } from './reports/routes.ts';
 import { registerScans } from './scan/routes.ts';
 import { registerSettings } from './settings/routes.ts';
@@ -58,7 +59,8 @@ export const createApp = async (ctx: AppContext): Promise<FastifyInstance> => {
   const app = Fastify({
     // Behind Tailscale or a reverse proxy, address and protocol of the browser arrive in x-forwarded headers. They are
     // believed only when they come from this machine, another container or the home network.
-    trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
+    // The launcher of the desktop program passes on what phones send as it is, so there they count for nothing.
+    trustProxy: IS_DESKTOP ? false : ['loopback', 'linklocal', 'uniquelocal'],
     bodyLimit: 2 * 1024 * 1024,
     // For receiving a request, not for the answer. The app itself gives up on the upload of a photo after 60 s.
     requestTimeout: 120_000,
