@@ -74,7 +74,13 @@ abstract class WebWindow : Form
 
     protected async Task Prepare()
     {
-        if (environment == null) environment = CoreWebView2Environment.CreateAsync(null, Places.Browser);
+        if (environment == null)
+        {
+            var options = new CoreWebView2EnvironmentOptions();
+            // Only for tests. The variable WebView2 has for this is ignored in a program with the rights of an administrator.
+            if (Places.Test != null) options.AdditionalBrowserArguments = Environment.GetEnvironmentVariable("KARTEI_BROWSER") ?? "";
+            environment = CoreWebView2Environment.CreateAsync(null, Places.Browser, options);
+        }
         await Web.EnsureCoreWebView2Async(await environment);
         browser = (int)Web.CoreWebView2.BrowserProcessId;
         var settings = Web.CoreWebView2.Settings;

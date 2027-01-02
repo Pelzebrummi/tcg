@@ -171,7 +171,7 @@ const start = async (file = exe, updates = `http://127.0.0.1:${releasesPort}/des
       ...process.env,
       KARTEI_HOME: home,
       KARTEI_UPDATES: updates,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${debug}`,
+      KARTEI_BROWSER: `--remote-debugging-port=${debug}`,
       NODE_USE_ENV_PROXY: '1',
       HTTP_PROXY: 'http://127.0.0.1:9',
       HTTPS_PROXY: 'http://127.0.0.1:9',
